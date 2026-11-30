@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>这声法槌从哪来？ · 法庭拟音台</title>
+  <style>
+    :root {color-scheme: light;--ink:#282530;--soft:#625962;--paper:#f8f4ea;--copper:#a3452f;--line:#c8bda9;--plum:#39303d}
+    * {box-sizing:border-box}
+    [hidden] {display:none!important}
+    body {margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif}
+    main {width:min(100% - 48px,960px);margin:0 auto;padding:42px 0 34px}
+    header {display:flex;align-items:center;gap:10px;color:#87422f;font-weight:700}
+    header::before {content:"";width:2em;height:4px;background:var(--copper)}
+    h1 {font-size:clamp(2rem,5.8vw,4.4rem);line-height:1.17;letter-spacing:-.055em;margin:9px 0 12px}
+    .intro {margin:0 0 22px;color:var(--soft);font-size:clamp(1rem,2.3vw,1.22rem)}
+    .desk {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(230px,1fr);align-items:start;gap:25px}
+    .screen {position:relative;background:#211d20;aspect-ratio:16/9;overflow:hidden}
+    .screen video, .screen img {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+    .caption {font-size:.83rem;color:var(--soft);margin:8px 0 0}
+    h2 {font-size:1.08rem;margin:0 0 10px}
+    .listen,.guess {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    button {font:inherit;font-weight:700;cursor:pointer;color:var(--ink);min-height:46px;padding:.45em .8em;background:transparent;border:1px solid #918879;border-radius:5px}
+    button:focus-visible,a:focus-visible {outline:3px solid #ad482c;outline-offset:3px}
+    button:disabled {cursor:default;opacity:.48}
+    .listen button {background:var(--plum);border-color:var(--plum);color:#fff1d7}
+    .listen button.playing {background:#93402c;border-color:#93402c}
+    .question {margin:20px 0 8px}
+    #status {min-height:1.55em;margin:9px 0 0;color:#6f4738;font-size:.87rem}
+    #answer {margin:24px 0 0;border-top:2px solid var(--ink);padding-top:16px}
+    #answer h2 {font-size:1.45rem;margin-bottom:6px}
+    #answer p {margin:5px 0}
+    .actions {display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+    #compare {background:var(--plum);color:white;border-color:var(--plum)}
+    details {font-size:.89rem;color:var(--soft);margin-top:14px}
+    summary {cursor:pointer}a {color:#80452b}
+    @media(max-width:690px) {main{width:min(100% - 32px,560px);padding:23px 0}.desk{grid-template-columns:1fr;gap:18px}.intro{margin-bottom:15px}.question{margin-top:13px}#answer {margin-top:18px}}
+    @media(prefers-reduced-motion:reduce) {*,*::before,*::after{scroll-behavior:auto!important}}
+  </style>
+</head>
+<body><main>
+  <header>法庭拟音台</header>
+  <h1>哪一声是钥匙落桌？</h1>
+  <p class="intro">同一记落槌，配了两段实录。听完 A、B，猜猜钥匙藏在哪一段。</p>
+  <div class="desk">
+    <div>
+      <div class="screen">
+        <img src="media/gavel.jpg" alt="银发审判长举起金色法槌">
+        <video id="clip" aria-label="法槌落下的同一段画面" playsinline preload="auto" poster="media/gavel.jpg" hidden></video>
+        <audio id="sound" preload="none"></audio>
+      </div>
+      <p class="caption">画面取自《赛博法庭》 · AI 辅助制作</p>
+    </div>
+    <div>
+      <h2>听两个版本</h2>
+      <div class="listen"><button id="listen-a" type="button">▶ 听 A</button><button id="listen-b" type="button">▶ 听 B</button></div>
+      <p id="status" role="status" aria-live="polite">A 和 B 都可以反复听。</p>
+      <h2 class="question">你觉得钥匙是哪一段？</h2>
+      <div class="guess"><button id="guess-a" type="button" disabled>我猜 A</button><button id="guess-b" type="button" disabled>我猜 B</button></div>
+    </div>
+  </div>
+  <section id="answer" hidden aria-live="polite">
+    <h2 id="verdict"></h2>
+    <p><strong>A · 钥匙串落在木桌上。</strong> 主撞击之后，还有几下细碎的金属声。</p>
+    <p><strong>B · 木勺落在台面上。</strong> 勺子在层压板台面上弹了几下，响声短而干。</p>
+    <div class="actions"><button id="compare" type="button">连听 A → B</button><button id="reset" type="button">重新盲听</button></div>
+    <p><a href="media/blind-ab.mp4">打开两版对比短片</a> · <a href="media/blind-ab.wav">打开纯音频</a></p>
+    <details><summary>查看两段实录的出处</summary>
+      <p>A《key_drop 04.wav》由 Ayavaron 录制。<a href="https://freesound.org/people/Ayavaron/sounds/126492/">原始作品</a></p>
+      <p>B《hit - wooden spoon - dropped onto counter 02.wav》由 Anthousai 录制。<a href="https://freesound.org/people/Anthousai/sounds/406279/">原始作品</a></p>
+      <p>两段实录均以 <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> 公开。本次调整了音量和入点。</p>
+      <p>画面角色为弱音ハク，原案 CAFFEIN / Crypton Future Media。沿用第 019 期非商业同人画面。</p>
+    </details>
+  </section>
+</main><script src="player.js"></script></body>
+</html>

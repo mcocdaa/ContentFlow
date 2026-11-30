@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>便利店配音间</title>
+  <link rel="stylesheet" href="stage.css">
+  <script src="stage.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>便利店<span>配音间</span></h1>
+      <p>她推了下眼镜。是想吃鱼丸，还是看出了小票上的问题？</p>
+      <a class="watch-show" href="media/solo-show.mp4"><span aria-hidden="true">▶</span> 播放完整节目</a>
+    </header>
+    <h2>自己给这段配音</h2>
+    <div class="workspace">
+      <section class="screen" aria-label="片段预览">
+        <div class="monitor">
+          <video id="clip" playsinline muted preload="auto" poster="media/fish.jpg"
+            src="media/take-a.mp4" aria-label="先看鱼丸，再看弱音推眼镜"></video>
+          <span id="slate">A · 鱼丸</span>
+          <div id="subtitle" hidden></div>
+        </div>
+        <div class="progress"><span id="elapsed"></span></div>
+        <div class="under-screen">
+          <span id="play-state" role="status">等待播放</span>
+          <span class="counter"><span id="time">0.0</span> / 5.0 秒</span>
+        </div>
+      </section>
+      <form id="controls">
+        <fieldset>
+          <legend>剪哪一版？</legend>
+          <div class="choices">
+            <label><input type="radio" name="take" value="a" checked><span>A · 鱼丸</span></label>
+            <label><input type="radio" name="take" value="b"><span>B · 小票</span></label>
+          </div>
+        </fieldset>
+        <div class="line-field">
+          <label for="line">替她接一句</label>
+          <textarea id="line" maxlength="24" rows="2">这颗归我，汤你们分。</textarea>
+          <small id="author">工作室示范台词</small>
+        </div>
+        <fieldset>
+          <legend>什么时候开口？</legend>
+          <div class="choices timing">
+            <label><input type="radio" name="delay" value="0" checked><span>一推眼镜</span></label>
+            <label><input type="radio" name="delay" value="0.5"><span>晚半秒</span></label>
+          </div>
+        </fieldset>
+        <div id="import-wave" hidden>
+          <label for="wave" id="wave-label">附上这句的本地 WAV</label>
+          <input type="file" id="wave" accept=".wav,audio/wav,audio/x-wav" aria-describedby="wave-note">
+          <small id="wave-note" role="status"></small>
+        </div>
+        <label class="voice-control"><input id="voice" type="checkbox"><span id="voice-status">正在检查中文语音…</span></label>
+        <div class="actions">
+          <button id="play" type="submit">▶ 播放这一版</button>
+          <button id="stop" type="button" disabled>停止</button>
+        </div>
+      </form>
+    </div>
+    <p class="encore"><a href="../gavel_foley/index.html">返场 · 猜猜这记法槌是用什么敲的</a></p>
+    <footer>配音练习画面取自第 018 期《四毛钱关东煮》，AI 辅助制作。
+      <a href="https://www.bilibili.com/video/BV1CqyhzWEhR/" target="_blank" rel="noopener noreferrer">原片与借物表 ↗</a>
+    </footer>
+  </main>
+</body>
+</html>

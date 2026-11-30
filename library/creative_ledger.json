@@ -201,6 +201,16 @@
       "archetype": "real_time_ten_minute_guided_writing_timer",
       "setting": "海岸写作室，一只青绿色专注钟和一张每阶段翻页的手边工作单。",
       "meme_source": "延续023切屏监工讨论的写作启动难题，改成能跟完一轮的海边陪伴练习。"
+    },
+    {
+      "project_id": "028_haku_same_character",
+      "date": "2026-12-04",
+      "status": "scheduled",
+      "archetype": "cross_episode_character_recognition_replay",
+      "setting": "从便利店账台切到法庭审判席，同一位角色在双画面对看片中推眼镜、举槌。",
+      "meme_source": "《四毛钱关东煮》和《赛博法庭》评论区各有一位观众询问角色辨认，其中一位也问了补帧对动作节奏的影响。",
+      "schedule_at": "2026-12-04T18:30:00+08:00",
+      "bvid": "BV1fJ1pzoEK1"
     }
   ]
 }

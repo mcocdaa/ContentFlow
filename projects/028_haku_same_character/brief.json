@@ -1,0 +1,42 @@
+{
+  "project_id": "028_haku_same_character",
+  "name": "便利店查账的和法庭敲槌的，是同一个人吗？",
+  "tagline": "一张小票，一把法槌，你从哪个瞬间认出了她？",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "target_duration_sec": 90,
+  "min_duration_sec": 60,
+  "description": "《关东煮》的观众问换镜头后怎么认人，《赛博法庭》的观众问审判长是谁。把两期真实镜头放在一起，先让观众猜，再用眼镜、刘海和角色表核对。最后用同一次推眼镜的原始镜头和第 018 期交付成片回答补帧问题。",
+  "creative_spec": {
+    "archetype": "cross_episode_character_recognition_replay",
+    "setting": "从便利店账台切到法庭审判席，同一位角色在双画面对看片中推眼镜、举槌。",
+    "meme_source": "《四毛钱关东煮》和《赛博法庭》评论区各有一位观众询问角色辨认，其中一位也问了补帧对动作节奏的影响。",
+    "interaction": "开场先猜是不是同一个人，第 5.5 秒揭晓。后段在同一动作的第 1 秒和第 2 秒暂停，观察指尖与镜桥。",
+    "track": "trio_sitcom"
+  },
+  "source_episodes": [
+    {
+      "episode": "018",
+      "bvid": "BV1CqyhzWEhR",
+      "scene": "第 4 幕，弱音在便利店推红框眼镜并接管财务。补帧对照使用同一幕的原始素材与已交付成片。"
+    },
+    {
+      "episode": "019",
+      "bvid": "BV1hsyHzrEzW",
+      "scene": "第 6 幕，审判长在法庭举槌，镜头随后切到她向前指的近景。"
+    }
+  ],
+  "deliverables": {
+    "final_video": "delivery/Ep028_同一个人_final.mp4",
+    "cover": "delivery/Ep028_同一个人_cover.jpg",
+    "cover_16x9": "delivery/Ep028_同一个人_cover.jpg",
+    "cover_4x3": "delivery/Ep028_同一个人_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep028_同一个人_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true
+  },
+  "bilibili_web_category": "动画"
+}

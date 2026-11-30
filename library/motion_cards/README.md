@@ -4,6 +4,8 @@
 
 ## 用真实操作制作教程
 
+[便利店配音间](convenience_dub/index.html)首页可直接播放工作室自编的完整节目，也能换词试配，听一句话晚半秒说出口的效果。[法庭拟音台](gavel_foley/index.html)可单独盲听同一记落槌的两种录音，揭晓后查看录音出处。[现场试验与复盘](../../docs/LIVE_PROGRAM_TRIO_SHOW.md#小场试验--便利店配音间)
+
 | 示例 | 可复用入口 | 如何核对画面与结果 |
 | --- | --- | --- |
 | 025　透明 PNG 动画课（180 秒时间线） | [课程画面](../../projects/025_whale_png_motion_lab/design/episode/index.html) · [可独立打开的实验室](../../projects/025_whale_png_motion_lab/delivery/鲸鱼娘透明像素实验室.html) · [取样与动效代码](../../projects/025_whale_png_motion_lab/demo/motion.js) | 切换底色，看半透明发梢和烘进像素的白边；再比较绕脚底与绕图心旋转的差别。课程与工具共同使用 `whaleMotion.sampler`、`pose` 和 `sprite`。 |
