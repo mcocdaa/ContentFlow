@@ -101,6 +101,15 @@ flock -x /tmp/cf-operations.lock ./.venv/bin/python .agents/skills/bilibili-vira
 
 其他明确的参数错误可按脱敏的 `code` 和 `reason` 修正。若原回执为 `rejected`、已修正原因并再次只读确认平台无同稿，才使用 `--submit --retry-rejected` 显式发起一次提交。该参数不适用于上述 412 流程。
 
+### 官网网页表单投稿（`official_web`）实测避坑清单（026–029 验证）
+
+1. **门禁路径与时间戳要求**：`schedule_after_queue.py` 硬门禁读取 `output/quality_check.json`（非 `delivery/quality_report.json`），且校验最终 MP4 与双封面文件的 `mtime <= evaluated_at`。
+2. **旧接口 `21001` 切换官网表单**：当 `/x/vu/web/add/v3` 附带 `human_type2` 与 `creation_statement: {id:1}` 返回 `21001` 时，直接改走已登录官方创作中心 `/platform/upload/video/frame`（Playwright 固定 `timezoneId: 'Asia/Shanghai'`），提交成功取得 BVID 后将脱敏受理证据写入 `output/creator-reconciliation/official-form.json`，再运行 `--record-readback`。
+3. **关闭通知引导遮罩**：视频上传完毕后弹出的通知引导遮罩「知道了」会拦截后续点击，选择封面、分区或定时按钮前必须显式点击关闭「知道了」。
+4. **双封面动态 DOM 定位**：封面编辑弹窗上传 `首页推荐封面（4:3）` 后会卸载首个 `<input type="file">`，定位 `4:3` 与 `16:9` 上传框时须按标题文案（`首页推荐封面（4:3）`、`个人空间封面（16:9）`）精确区分，不可硬编码索引。
+5. **话题专用标签校验**：部分系统话题词（如「动画短片」）会被网页吐司拦截（`当前tag为话题专用，不允许自定义添加`），输入标签后须逐项核对实际挂载标签数，如有替换须同步更新 `delivery/bilibili.md`。
+6. **双列时间选择器**：定时面板由 `.time-picker-body-wrp .time-picker-panel-select-wrp` 左右两列（小时、分钟）组成，须按 `.nth(0)` / `.nth(1)` 真实点击目标时刻并在回读时核验 `dtime_cst`。
+
 ### 编辑已排期稿件的双封面
 
 先把新封面中的角色与未变形原画量比，分别查看 16:9 和 4:3。再在稿件管理找到原 BVID 的「编辑」，对应官网路径 `/platform/upload/video/frame?type=edit&bvid=原BVID`。已登录创作中心的 Playwright 页面可在打开编辑器前安装仓库守护。由同一发布负责人持有操作锁，并在已获授权的编辑操作中启用 `execute:true`。[官网双封面编辑守护](../scripts/official_cover_edit.cjs)

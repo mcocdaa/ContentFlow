@@ -91,6 +91,15 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
 
 ---
 
+### 2026-12-01 · Ep029《毛绒甜品屋》零现金多引擎交付与高流量黑马雷达复盘
+
+* **零现金多引擎组合实测交付（`projects/029_moe_cat_bakery_ep1`，`BV1yb1YzhEud`）**：
+  * **引擎协同与成本**：3 张 `kling-image-v3_0_omni`（2K）锚点锁定女主糯米与橘猫主厨造型 -> 5 镜 Yike `wan3.0-video` 720P 5s 实扣 **`112.5`** 赠送积分（单镜 `22.5`、余 **`87.5`**，体验期至 `2026-12-06 10:30 CST`；`touch` 刷新 `mtimeMs` 解决中断上传 `403` 断点）+ 6 镜智谱 `cogvideox-flash`（`¥0`，固定输出 `5.11s @ 1792×1024 37fps`，经精确等比 `scale=2268:1296:flags=lanczos,crop=1920:1080:(iw-1920)/2:(ih-1080)/2,setsar=1,setdar=16/9` 100% 无拉伸切除右下角角标）+ 1 镜交互投票卡（`10.0s`）。
+  * **成片、声音与双封面质量**：全片 **`65.500s`**（`1920×1080` `SAR=1:1` `DAR=16:9` `60.00fps` `bt709` `48kHz AAC`），免版权 BGM（`BV1ap4y1s7cg`）配 `edge_tts` 12 句（显式传 `proxy="http://127.0.0.1:7890"`，自然比 `0.747–0.983 <= 1.0` 零变调，并通过 `read_file` 试听抓回 `shot_09` 截尾瑕疵）；双主角未裁切亮色封面 `16:9`（`mean_luma=135.58`, `dark<45=10.59%`）与 `4:3`（`mean_luma=148.30`, `dark<45=10.68%`）；`VideoQualityGate` **`99.0 / 100 [S / VIRAL_READY]`**，`0` 阻断；经官网创作中心网页表单（`official_web`）一次受理过审（`state=-40`，`2026-12-05 18:30:00 CST`），`schedule_after_queue.py --record-readback` 全项通过。
+* **高流量小号黑马雷达扫描（`2026-12-01` 线上实测，`<=5万粉`，零 PII）**：
+  * 扫描 `32` 条命中 `11` 条黑马：第一人称规则怪谈/伪人悬疑（`BV1GeTi63EHd`，`132s`，`5k-20k` 粉桶 → **`1,169,783` 播 / `64.84×` 杠杆 / `20,297` 收藏**）、末世系统（`BV1fUopBME5R`，`105s`，`1k-5k` 粉桶 → **`245,108` 播 / `144.61×` 杠杆**）、职场/AI 讽刺短剧（`BV1PHad6EESz`，`73s` → **`206,360` 播**）。
+  * **战略沉淀**：纯满屏 AI 生成既贵又易在文本/UI 镜产生畸变，转向 **「20–30% AI 主镜 + 25–35% 免费智谱空镜 + 35–50% 60FPS HTML Canvas UI 动效混插」** 作为 Ep030 起的核心高杠杆制片范式。
+
 ### 2026-11-27 · 028 两期弱音的原镜回放
 
 018 的第 4 幕从母版第 1803 帧开始（帧号从零计）。原片 0.50 秒与成片 30.55 秒对齐，分别取 2.5 秒，得到 60 个原片帧和 150 个交付帧。把原片的 1.00、2.00 秒与成片的 31.05、32.05 秒并排暂停，可从眼镜桥和指尖核对动作位置。便利店推镜和法庭举槌的封面分别取自各自原片，各自等比取景后再裁出 4:3。
@@ -201,3 +210,6 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
 * ✅ **K18 — 低价视频 API 统一路由器（智谱/阿里云百炼/Vidu 错峰）与全题材工业化制片底座（`core/cheap_video_providers.py` + `core/production_studio.py` + `core/video_api_router.py`）**
   * **多模型低成本 API 适配（异步无阻塞）**：新增 `core/cheap_video_providers.py` 与 `VideoApiRouter` 阶梯分流（`free` / `economy` / `balanced` / `flagship`），落地 **智谱 BigModel**（`cogvideox-flash` `¥0` 限免体验与 `cogvideox-3` `¥1.00/次` 首尾帧控制）、**阿里云百炼 DashScope**（`wan2.2-i2v-flash` / `wan2.2-kf2v-flash` 480P `¥0.10/s`、`wan2.6-i2v-flash` 1080P 无声 `¥0.25/s` 失败 0 扣费）与 **Vidu 开放平台**（`viduq3-turbo` / `viduq3` `off_peak=True` 夜间错峰 5 折、`start-end2video` 与 `reference2video`）的 `submit_video_task` / `query_video_task` 无阻塞适配器及 `cli.py video-router-status`（`.env.example` 已同步）。
   * **全题材制片引擎与单镜缓存**：新增 `core/production_studio.py`，支持 `photoreal_drama` / `anime_series` / `motion_tool_demo` / `documentary` / `music_variety` / `hybrid` 六大制片模式、`SeriesBible` 固定片场与角色三视图资产锁、`ShotCache`（SHA-256 单镜内容寻址缓存，修改单镜台词不作废整集）及 `estimate_storyboard_budget` / `cli.py plan-production` 事前人民币预算估算；同时升级 `VideoQualityGate._eval_compliance`，允许同 `series_id` 连载作品合理沿用固定场景与剧集模板而不误触发雷同扣分，并补全 `tests/test_cheap_video_and_production.py` 离线全 Mock 单测。
+* ✅ **K19 — Ep024–029 复盘沉淀：AI 视频 × 60FPS HTML Canvas 混合制片法、多引擎零现金管线、官网投稿避坑升级至 Skills 与路由单测环境隔离修复**
+  * **四份 Skill 与仓库 ignore 加固**：升级 `.agents/skills/{viral-meme-innovation,bilibili-viral-studio,bilibili-breakout-radar}/SKILL.md` 及 `.agents/skills/bilibili-viral-studio/references/scheduled-release.md`，正式落地「`20–30%` AI 主镜 + `25–35%` 智谱免费空镜 + `35–50%` 60FPS HTML Canvas UI 动效混插」工业范式、双主角 `4:3` 安全框（`x=240..1680`）与高明度悬疑（Liminal Bright）封面规范、HTML 卡片底部字幕避让区（`y=900..1080`）、官网网页表单 `official_web` 6 项实测避坑清单与黑马母题乘数表；同步在 `.gitignore` 屏蔽 `yike_*.json` / `zhipu_*.json` / `raw_clips_probe.json` / `timeline_60fps.json` 易变云端缓存。
+  * **单测环境隔离修复与全量门禁**：修复 `tests/test_core.py::test_video_api_router_does_not_autoselect_stubs` 未清理宿主 Shell 中 `ZHIPU_API_KEY` 等新版环境变量导致的跨测试泄露；全仓严格串行门禁通过（`ruff check cli.py core/ config/ tests/` 全过、`ruff format --check .` `75 files`、`mypy cli.py core/ config/ tests/` `55 source files`、`pytest -v` **`162 passed in 289.45s`**）。

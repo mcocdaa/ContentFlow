@@ -1,0 +1,25 @@
+{
+  "acts": [
+    {"video_path": "assets/raw_clips/shot_01.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_02_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_02b_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_03.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_04.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_05_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_05b_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_06.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_07_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_07b_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_08.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_09.mp4", "transition_in": "none", "beat_punch_bpm": null}
+  ],
+  "audio_path": "assets/audio_mix.wav",
+  "subtitle_srt_path": "delivery/Ep029_毛绒甜品屋_subtitle.srt",
+  "output_mp4_path": "delivery/Ep029_毛绒甜品屋_final.mp4",
+  "target_fps": 60.0,
+  "width": 1920,
+  "height": 1080,
+  "loudnorm_target_i": -14.0,
+  "hook_banner_text": "橘猫主厨拒打工？",
+  "hook_banner_sec": 1.8
+}

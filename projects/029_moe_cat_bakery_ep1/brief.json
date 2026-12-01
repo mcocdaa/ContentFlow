@@ -1,0 +1,30 @@
+{
+  "project_id": "029_moe_cat_bakery_ep1",
+  "series_id": "midnight_cat_bakery",
+  "name": "橘猫主厨拒打工！开甜品店萌倒整条街｜毛绒甜品屋01",
+  "tagline": "暖灯小巷的毛绒甜品屋开张，店长糯米与傲娇橘主厨今天只负责治愈整条街！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "min_duration_sec": 60,
+  "target_duration_sec": 66,
+  "description": "细雨刚落，巷口的毛绒甜品屋亮起暖灯。店长糯米端出热气腾腾的厚松饼舒芙蕾，戴着厨师帽的胖橘团长却当场宣布今天不打工，只负责用焦糖布丁萌倒整条街！",
+  "creative_spec": {
+    "archetype": "original_moe_cat_bakery_healing_anime_ep1",
+    "setting": "暖金阳光与细雨巷口的原创毛绒甜品屋吧台，女店长糯米与傲娇橘猫主厨营业日常",
+    "meme_source": "原创治愈反差萌短剧试播集（融合甜品美食特写与萌宠主厨轻喜剧互动）",
+    "series_id": "midnight_cat_bakery"
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep029_毛绒甜品屋_final.mp4",
+    "cover": "delivery/Ep029_毛绒甜品屋_cover.jpg",
+    "cover_16x9": "delivery/Ep029_毛绒甜品屋_cover.jpg",
+    "cover_4x3": "delivery/Ep029_毛绒甜品屋_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep029_毛绒甜品屋_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true
+  }
+}

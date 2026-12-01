@@ -48,6 +48,20 @@ description: >-
 * **高明度封面生成**：运行 `./.venv/bin/python cli.py design-cover --project <new_id> --style vivid_scene`。
 * **双保险验收**：先跑 `./.venv/bin/python cli.py quality-check --project <new_id> --threshold 90`（`0` Blocker 且 `>= 90` 分，自动释放 PyTorch 显存与内存），再用 `read_file` 亲自审阅 `diagnostic_contact_sheet.jpg` 与 `*_cover.jpg` / `*_cover_4x3.jpg`。
 
+#### 混合制片法：AI 视频 × 60FPS HTML Canvas 动效混插（Hybrid Interleaving）
+
+无需整片全部依赖昂贵云端视频模型，将有限视频额度刀刃化、搭配原生确定性 60FPS HTML5 Canvas 动效可大幅降本并提升文本清晰度与节奏张力：
+
+* **黄金配比（`¥0` 现金多引擎路由）**：
+  * `20–30%` **高质 AI 主镜**（前 3 秒钩子 + 高潮反转，用可灵 `kling-video-v4_0` 或 Yike `wan3.0-video` `720P`；调用 `yike generate` 前**必须**先执行 `--dry-run --format json` 展示精确积分并获得用户明确确认）。
+  * `25–35%` **零现金氛围空镜**（智谱 `cogvideox-flash` `¥0`，实测固定输出约 `5.11s`、`1792×1024 @ 37fps` 且右下角带「AI生成」角标；统一使用精确等比 `scale=2268:1296:flags=lanczos,crop=1920:1080:(iw-1920)/2:(ih-1080)/2,setsar=1,setdar=16/9` 无拉伸切除角标）。
+  * `35–50%` **60FPS 确定性 HTML5 Canvas 交互/UI 动效卡**（手机规则备忘录、监控门铃 HUD、系统数值面板、聊天记录、片尾互动投票卡，通过 [library/motion_cards/](../../../library/motion_cards/README.md) 规范与 `scripts/render_motion_cards.cjs` 导出原生 `1920×1080 @ 60fps bt709`，成本 `¥0` 且彻底杜绝 AI 生成文字乱码）。
+* **多引擎与配音避坑细则**：
+  * 关键帧锚点优先用可灵 `kling-image-v3_0_omni`（`2k`）锁定主角五官与服装一致性。
+  * Yike 上传若因中断触发 `403` 过期分片断点，先 `touch <file>` 刷新 `mtimeMs` 再重新 `yike media upload`。
+  * 代理环境下调用 `edge_tts` 必须显式向 `edge_tts.Communicate(..., proxy="http://127.0.0.1:7890")` 传参；避免激进反向 `silenceremove` 截断句尾，全轨混音与单句重配后务必用 `read_file` 人工试听 `.wav` / `.mp3`。
+  * HTML 卡片与外挂 `.srt` 字幕混排时（`MarginV=40`），画布底部 `y=900..1080` 须留白防遮挡文字，或在 Canvas 内部直接绘制同步字幕并省略 `subtitle_srt_path`。
+
 ### 第 5 步：合规投递与下一轮数据回收
 * 定时投稿前解析 `delivery/bilibili.md`，核对实际采用的 BGM、角色署名与 AIGC 声明。提交后按创作中心回读的状态和时间记录排期。[定时投稿与回读](../bilibili-viral-studio/references/scheduled-release.md)
 * 公开后用脱敏的 `bilibili_latest.json` 回看 3 秒划走率、完播率和封标星级，将与本期选题假设相关的结果写回 `docs/EVOLUTION_BACKLOG.md`。

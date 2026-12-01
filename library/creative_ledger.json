@@ -211,6 +211,17 @@
       "meme_source": "《四毛钱关东煮》和《赛博法庭》评论区各有一位观众询问角色辨认，其中一位也问了补帧对动作节奏的影响。",
       "schedule_at": "2026-12-04T18:30:00+08:00",
       "bvid": "BV1fJ1pzoEK1"
+    },
+    {
+      "project_id": "029_moe_cat_bakery_ep1",
+      "series_id": "midnight_cat_bakery",
+      "date": "2026-12-05",
+      "status": "scheduled",
+      "bvid": "BV1yb1YzhEud",
+      "schedule_at": "2026-12-05T18:30:00+08:00",
+      "archetype": "original_moe_cat_bakery_healing_anime_ep1",
+      "setting": "暖金阳光与细雨巷口的原创毛绒甜品屋吧台，女店长糯米与傲娇橘猫主厨营业日常",
+      "meme_source": "原创治愈反差萌短剧试播集（融合甜品美食特写与萌宠主厨轻喜剧互动）"
     }
   ]
 }

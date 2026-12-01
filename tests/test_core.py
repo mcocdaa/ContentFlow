@@ -72,7 +72,15 @@ def test_asset_library_crud_and_master_reference(tmp_path: Path) -> None:
 
 
 def test_video_api_router_does_not_autoselect_stubs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.delenv("ARK_API_KEY", raising=False)
+    for real_key in (
+        "ARK_API_KEY",
+        "ARK_PAYG_API_KEY",
+        "KLING_API_KEY",
+        "ZHIPU_API_KEY",
+        "DASHSCOPE_API_KEY",
+        "VIDU_API_KEY",
+    ):
+        monkeypatch.delenv(real_key, raising=False)
     monkeypatch.setenv("KLING_ACCESS_KEY", "dummy_kling_ak")
     monkeypatch.setenv("KLING_SECRET_KEY", "dummy_kling_sk")
     monkeypatch.setenv("MINIMAX_API_KEY", "dummy_minimax_key")
@@ -81,6 +89,9 @@ def test_video_api_router_does_not_autoselect_stubs(monkeypatch: pytest.MonkeyPa
     providers = router.get_available_providers()
     assert providers["volcengine_seedance"] is False
     assert providers["kling_ai"] is False
+    assert providers["zhipu_cogvideo"] is False
+    assert providers["dashscope_wan"] is False
+    assert providers["vidu"] is False
     assert providers["minimax"] is False
     assert providers["local_simulator"] is True
 
