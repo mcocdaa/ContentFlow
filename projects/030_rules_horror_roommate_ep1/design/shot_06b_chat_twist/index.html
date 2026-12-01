@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep030 Shot 06b — 室友林夏聊天反转（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #e8eef6; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="合租室友凌晨聊天反转界面"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 12.0;
+
+      const MSGS = [
+        { from: 'lin', name: '林夏', text: '我刚下夜班打到车，今晚还没回公寓呀？', t: 0.4, alert: false },
+        { from: 'me',  name: '我',   text: '等一下……那现在在门外敲门的人是谁？！', t: 3.0, alert: false },
+        { from: 'lin', name: '林夏', text: '千万别拧开门锁！！', t: 5.2, alert: true },
+        { from: 'lin', name: '林夏', text: '昨天留给你的备忘录，我从头到尾只写了 4 条规则！', t: 6.8, alert: true }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // Bright architectural background
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#eef3f9');
+        bg.addColorStop(1, '#dde6f3');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Chat card strictly above y=882 (leaving y=900..1080 clean for subtitles)
+        const cx = 280, cy = 48, cw = 1360, ch = 828;
+        ctx.shadowColor = 'rgba(22, 38, 62, 0.14)';
+        ctx.shadowBlur = 34;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#cdd8e7';
+        ctx.lineWidth = 2;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Top contact bar
+        ctx.fillStyle = '#f6f8fc';
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 108, [26, 26, 0, 0]);
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f2';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(cx, cy + 108); ctx.lineTo(cx + cw, cy + 108); ctx.stroke();
+
+        txt('02:01 AM', cx + 44, cy + 40, 20, 800, '#1e2c40');
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath(); ctx.arc(cx + cw / 2 - 140, cy + 68, 7, 0, Math.PI * 2); ctx.fill();
+        txt('合租室友 · 林夏（正在输入）', cx + cw / 2, cy + 77, 32, 900, '#141e2f', 'center');
+
+        // Chat messages
+        let curY = cy + 146;
+        MSGS.forEach((m) => {
+          const appear = ease((sec - m.t) / 0.32);
+          if (appear <= 0.001) return;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate(0, (1 - appear) * 18);
+
+          ctx.font = '800 32px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+          const tw = Math.min(980, ctx.measureText(m.text).width + 64);
+          const bh = 88;
+          const isMe = m.from === 'me';
+
+          // Avatar badge
+          const avSize = 64;
+          const avX = isMe ? (cx + cw - 44 - avSize) : (cx + 44);
+          ctx.fillStyle = isMe ? '#0e7490' : (m.alert ? '#d92027' : '#334155');
+          rrect(avX, curY + 12, avSize, avSize, 16);
+          ctx.fill();
+          txt(m.name[0], avX + avSize / 2, curY + 55, 28, 900, '#ffffff', 'center');
+
+          // Message bubble
+          const bx = isMe ? (avX - 20 - tw) : (avX + avSize + 20);
+          ctx.fillStyle = isMe ? '#e0f4fa' : (m.alert ? '#fff1f1' : '#f3f6fb');
+          rrect(bx, curY, tw, bh, 18);
+          ctx.fill();
+          ctx.strokeStyle = m.alert ? '#d92027' : (isMe ? '#67bfd6' : '#dce3ef');
+          ctx.lineWidth = m.alert ? 3 : 1.5;
+          rrect(bx, curY, tw, bh, 18);
+          ctx.stroke();
+
+          txt(m.text, bx + 32, curY + 56, 32, 800, m.alert ? '#9f1218' : '#142032', 'left');
+          ctx.restore();
+          curY += 118;
+        });
+
+        // Dramatic warning footer banner inside card at t>=9.0s
+        if (sec >= 9.0) {
+          const pop = ease((sec - 9.0) / 0.3);
+          const pulse = 0.65 + 0.35 * Math.sin((sec - 9.0) * 8.0);
+          ctx.save();
+          ctx.globalAlpha = pop;
+          const ay = cy + ch - 134;
+          ctx.fillStyle = `rgba(217, 32, 39, ${(0.92 + 0.08 * pulse).toFixed(3)})`;
+          rrect(cx + 44, ay, cw - 88, 92, 16);
+          ctx.fill();
+          txt('！系统校验异常：备忘录「第 05 条规则」来源未知 —— 门外是谁？', cx + cw / 2, ay + 58, 32, 900, '#ffffff', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

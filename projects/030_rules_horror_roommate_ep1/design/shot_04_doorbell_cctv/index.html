@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep030 Shot 04 — 智能门铃监控 HUD（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #e2e9f2; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="智能门铃监控HUD动态UI"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawCorridorView(cx, cy, cw, ch, sec, glitch) {
+        ctx.save();
+        rrect(cx, cy, cw, ch, 14);
+        ctx.clip();
+
+        // Bright liminal hallway base inside monitor
+        const bg = ctx.createLinearGradient(cx, cy, cx, cy + ch);
+        bg.addColorStop(0, '#eef4fb');
+        bg.addColorStop(0.6, '#d9e3f0');
+        bg.addColorStop(1, '#c4d2e4');
+        ctx.fillStyle = bg;
+        ctx.fillRect(cx, cy, cw, ch);
+
+        const flicker = glitch > 0.3 ? -12 : 0;
+        const shiftX = glitch > 0.35 ? Math.sin(sec * 95) * 14 : 0;
+        ctx.translate(shiftX, flicker * 0.25);
+
+        // Perspective corridor walls & ceiling light panel
+        const mx = cx + cw * 0.5, my = cy + ch * 0.44;
+        const mw = cw * 0.28, mh = ch * 0.42;
+        const lx = mx - mw / 2, rx = mx + mw / 2, ty = my - mh / 2, by = my + mh / 2;
+
+        // Left wall
+        ctx.fillStyle = '#dde6f2';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy); ctx.lineTo(lx, ty); ctx.lineTo(lx, by); ctx.lineTo(cx, cy + ch);
+        ctx.closePath(); ctx.fill();
+        // Right wall
+        ctx.fillStyle = '#d4dfec';
+        ctx.beginPath();
+        ctx.moveTo(cx + cw, cy); ctx.lineTo(rx, ty); ctx.lineTo(rx, by); ctx.lineTo(cx + cw, cy + ch);
+        ctx.closePath(); ctx.fill();
+        // Far elevator wall
+        ctx.fillStyle = '#cfdbe8';
+        ctx.fillRect(lx, ty, mw, mh);
+
+        // Overhead bright fluorescent ceiling glow
+        ctx.fillStyle = glitch > 0.4 ? 'rgba(255, 224, 224, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+        ctx.beginPath();
+        ctx.moveTo(cx + cw * 0.26, cy); ctx.lineTo(cx + cw * 0.74, cy);
+        ctx.lineTo(rx - 18, ty + 6); ctx.lineTo(lx + 18, ty + 6);
+        ctx.closePath(); ctx.fill();
+
+        // Symmetry corridor lines
+        ctx.strokeStyle = '#9aaec7';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(lx, ty, mw, mh);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy); ctx.lineTo(lx, ty);
+        ctx.moveTo(cx + cw, cy); ctx.lineTo(rx, ty);
+        ctx.moveTo(cx, cy + ch); ctx.lineTo(lx, by);
+        ctx.moveTo(cx + cw, cy + ch); ctx.lineTo(rx, by);
+        ctx.stroke();
+
+        // Steel doors along sides
+        ctx.fillStyle = '#bcc9da';
+        ctx.beginPath();
+        ctx.moveTo(cx + 120, cy + 115); ctx.lineTo(cx + 260, cy + 165);
+        ctx.lineTo(cx + 260, cy + ch - 75); ctx.lineTo(cx + 120, cy + ch - 25);
+        ctx.closePath(); ctx.fill();
+        ctx.stroke();
+
+        // Subtle animated surveillance scanlines (very light so image stays bright)
+        ctx.fillStyle = 'rgba(20, 42, 72, 0.035)';
+        for (let y = cy; y < cy + ch; y += 6) {
+          ctx.fillRect(cx, y, cw, 2);
+        }
+
+        // Motion detection bounding reticle hovering in empty doorway
+        const pulse = 0.5 + 0.5 * Math.sin(sec * 6.5);
+        const boxColor = sec >= 4.8 ? `rgba(217, 32, 39, ${(0.72 + 0.28 * pulse).toFixed(3)})` : 'rgba(13, 148, 136, 0.85)';
+        const bw = 240, bh = 310;
+        const bx = mx - bw / 2 + Math.sin(sec * 1.4) * 6;
+        const byy = my - bh / 2 + 24;
+        ctx.strokeStyle = boxColor;
+        ctx.lineWidth = 3;
+        const cl = 28;
+        [[bx, byy, 1, 1], [bx + bw, byy, -1, 1], [bx, byy + bh, 1, -1], [bx + bw, byy + bh, -1, -1]].forEach(([px, py, dx, dy]) => {
+          ctx.beginPath();
+          ctx.moveTo(px + dx * cl, py); ctx.lineTo(px, py); ctx.lineTo(px, py + dy * cl);
+          ctx.stroke();
+        });
+        ctx.fillStyle = sec >= 4.8 ? 'rgba(217,32,39,0.92)' : 'rgba(15,118,110,0.90)';
+        rrect(bx, byy - 36, bw, 30, 6);
+        ctx.fill();
+        txt(sec >= 4.8 ? '异常信号 · 视线锁定' : '门外人体识别：0 人', bx + bw / 2, byy - 14, 18, 800, '#ffffff', 'center');
+
+        // Glitch horizontal tear slices around t=4.8..5.6
+        if (glitch > 0.2) {
+          ctx.fillStyle = 'rgba(217, 32, 39, 0.22)';
+          ctx.fillRect(cx, cy + ch * 0.28, cw, 18);
+          ctx.fillStyle = 'rgba(0, 229, 255, 0.22)';
+          ctx.fillRect(cx, cy + ch * 0.67, cw, 12);
+        }
+
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+        const glitchWindow = (sec >= 4.7 && sec <= 5.5) ? Math.sin((sec - 4.7) * 24) * 0.5 + 0.5 : 0;
+
+        // Bright liminal metallic monitor background
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#ebf0f7');
+        bg.addColorStop(1, '#dce4f0');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Tablet/Security console frame kept strictly above y=882 (y=900..1080 clear for subtitles)
+        const fx = 160, fy = 44, fw = 1600, fh = 834;
+        ctx.shadowColor = 'rgba(20, 35, 58, 0.14)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(fx, fy, fw, fh, 24);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#cbd6e6';
+        ctx.lineWidth = 2;
+        rrect(fx, fy, fw, fh, 24);
+        ctx.stroke();
+
+        // Top HUD status header
+        const ms = String(Math.floor((sec % 1) * 100)).padStart(2, '0');
+        const clockS = 17 + Math.floor(sec);
+        const ts = `2026-12-01  02:00:${String(clockS).padStart(2, '0')}.${ms}`;
+        ctx.fillStyle = '#d92027';
+        ctx.beginPath();
+        ctx.arc(fx + 44, fy + 44, 8, 0, Math.PI * 2);
+        ctx.fill();
+        txt('CAM-01 · 4F 入户智能门铃实时画面', fx + 64, fy + 52, 24, 800, '#162235', 'left');
+        txt(ts, fx + fw - 44, fy + 52, 23, 700, sec >= 4.8 ? '#d92027' : '#32445e', 'right');
+
+        // Main bright CCTV monitor viewport
+        const vx = fx + 36, vy = fy + 76, vw = fw - 72, vh = 590;
+        drawCorridorView(vx, vy, vw, vh, sec, glitchWindow);
+        ctx.strokeStyle = '#b9c7da';
+        ctx.lineWidth = 2;
+        rrect(vx, vy, vw, vh, 14);
+        ctx.stroke();
+
+        // Bottom rule-glitch alert strip inside console card (y=720..850, still well above 882)
+        const bx = fx + 36, by = fy + 686, bw = fw - 72, bh = 114;
+        const isGlitched = sec >= 5.0;
+        ctx.fillStyle = isGlitched ? '#fff0f0' : '#f4f7fc';
+        rrect(bx, by, bw, bh, 16);
+        ctx.fill();
+        ctx.strokeStyle = isGlitched ? '#d92027' : '#cfd9e8';
+        ctx.lineWidth = isGlitched ? 3.5 : 2;
+        rrect(bx, by, bw, bh, 16);
+        ctx.stroke();
+
+        ctx.fillStyle = isGlitched ? '#d92027' : '#1f2d42';
+        rrect(bx + 22, by + 26, 76, 62, 12);
+        ctx.fill();
+        txt('03', bx + 60, by + 69, 31, 900, '#ffffff', 'center');
+
+        const ruleMsg = isGlitched
+          ? '走廊声控灯熄灭时别抬头 —— 她已经在看你了！'
+          : '走廊声控灯突然熄灭时，低头走，不要抬头看上方。';
+        const glitchChars = (sec >= 4.8 && sec < 5.3)
+          ? '走廊声控灯熄灭█▓▒░ 请勿███ —— 正在抬头确认中…'
+          : ruleMsg;
+        txt(glitchChars, bx + 118, by + 68, 36, 900, isGlitched ? '#b7151b' : '#162235', 'left');
+
+        const badgeLabel = isGlitched ? '规则被篡改' : '监控对比中';
+        ctx.fillStyle = isGlitched ? '#d92027' : '#e2e9f4';
+        rrect(bx + bw - 186, by + 32, 164, 50, 10);
+        ctx.fill();
+        txt(badgeLabel, bx + bw - 104, by + 65, 22, 800, isGlitched ? '#ffffff' : '#3a4a62', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

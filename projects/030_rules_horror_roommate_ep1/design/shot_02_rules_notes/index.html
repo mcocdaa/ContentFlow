@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep030 Shot 02 — 合租守则（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #e8edf4;
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 1920px;
+      height: 1080px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="合租室友守则备忘录动态UI"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080;
+      const DURATION = 12.0;
+
+      const RULES = [
+        { num: '01', text: '凌晨 2:00 后，无论谁敲门，绝不拧开门锁。', tag: '红线', start: 0.3, emphasize: [1.0, 4.2] },
+        { num: '02', text: '如果门外有人隔门喊你小名，千万不要答应。', tag: '禁止回应', start: 2.0, emphasize: [4.5, 7.0] },
+        { num: '03', text: '走廊声控灯突然熄灭时，低头走，不要抬头看上方。', tag: '视线警告', start: 4.0, emphasize: [6.8, 9.0] },
+        { num: '04', text: '冰箱第二层的红色铁盒，永远不要打开查看。', tag: '勿触碰', start: 5.8, emphasize: [0, 0] },
+        { num: '05', text: '若猫眼里看不见人却有呼吸声，立刻反锁并数到十。', tag: '保命条款', start: 7.4, emphasize: [8.5, 12.0] }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+
+      function roundRectPath(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawText(str, x, y, size, weight, color, align = 'left') {
+        ctx.fillStyle = color;
+        ctx.font = `${weight} ${size}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(str, x, y);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // 1. Liminal bright clinical-white background (zero pitch-black regions)
+        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, '#eef3f9');
+        bgGrad.addColorStop(0.55, '#e4ebf4');
+        bgGrad.addColorStop(1, '#dce5f2');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle architectural UI grid
+        ctx.strokeStyle = 'rgba(28, 45, 72, 0.045)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 60) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= H; gy += 60) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        // Cool-white fluorescent soft top wash
+        const wash = ctx.createRadialGradient(960, 80, 80, 960, 320, 980);
+        wash.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+        wash.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = wash;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Centered phone/tablet Notes card strictly above y=886 (leaving y=910..1080 clear for SRT)
+        const cardX = 240, cardY = 48, cardW = 1440, cardH = 828;
+        const enter = easeOutCubic(sec / 0.45);
+        const cardOffsetY = (1 - enter) * 28;
+
+        ctx.save();
+        ctx.translate(0, cardOffsetY);
+
+        // Soft ambient shadow
+        ctx.shadowColor = 'rgba(24, 38, 62, 0.14)';
+        ctx.shadowBlur = 36;
+        ctx.shadowOffsetY = 14;
+        ctx.fillStyle = '#ffffff';
+        roundRectPath(cardX, cardY, cardW, cardH, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // Crisp subtle border
+        ctx.strokeStyle = '#cfd8e6';
+        ctx.lineWidth = 2;
+        roundRectPath(cardX, cardY, cardW, cardH, 26);
+        ctx.stroke();
+
+        // Top phone status & Notes bar
+        ctx.fillStyle = '#f6f8fc';
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, 118, [26, 26, 0, 0]);
+        ctx.fill();
+        ctx.strokeStyle = '#e1e7f0';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cardX, cardY + 118);
+        ctx.lineTo(cardX + cardW, cardY + 118);
+        ctx.stroke();
+
+        // Status time pill + battery
+        const clockFlicker = (sec > 7.8 && sec < 8.05) ? '#d92027' : '#1b2638';
+        drawText('02:00 AM', cardX + 46, cardY + 48, 22, 800, clockFlicker, 'left');
+        drawText('备忘录 · 已锁定（昨晚 23:41 更新）', cardX + cardW / 2, cardY + 48, 21, 600, '#5a687d', 'center');
+
+        // Live signal dot
+        const blink = 0.55 + 0.45 * Math.sin(sec * 5.2);
+        ctx.fillStyle = `rgba(217, 32, 39, ${blink.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cardX + cardW - 148, cardY + 41, 7, 0, Math.PI * 2);
+        ctx.fill();
+        drawText('门锁异常', cardX + cardW - 130, cardY + 48, 21, 700, '#c62828', 'left');
+
+        // Document title row inside header
+        ctx.fillStyle = '#d92027';
+        ctx.fillRect(cardX + 46, cardY + 72, 8, 32);
+        drawText('《合租守则（入住必读）》', cardX + 68, cardY + 99, 34, 900, '#131d2d', 'left');
+        drawText('分享人：合租室友 · 林夏', cardX + cardW - 46, cardY + 98, 22, 600, '#4a5a70', 'right');
+
+        // 3. Rules 1..5 rows (y=186 .. 846)
+        const rowX = cardX + 46;
+        const rowW = cardW - 92;
+        const rowH = 114;
+        const gap = 16;
+        const startY = cardY + 142;
+
+        RULES.forEach((rule, idx) => {
+          const local = sec - rule.start;
+          const appear = easeOutCubic(local / 0.35);
+          if (appear <= 0.001) return;
+
+          const ry = startY + idx * (rowH + gap);
+          const slideX = (1 - appear) * 32;
+          const isHot = sec >= rule.emphasize[0] && sec <= rule.emphasize[1];
+          const pulse = isHot ? (0.5 + 0.5 * Math.sin((sec - rule.emphasize[0]) * 6.0)) : 0;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate(slideX, 0);
+
+          // Row surface
+          ctx.fillStyle = isHot ? '#fff3f3' : '#f8fafd';
+          roundRectPath(rowX, ry, rowW, rowH, 16);
+          ctx.fill();
+
+          ctx.strokeStyle = isHot
+            ? `rgba(217, 32, 39, ${(0.55 + 0.45 * pulse).toFixed(3)})`
+            : '#dde4ef';
+          ctx.lineWidth = isHot ? 3 : 1.5;
+          roundRectPath(rowX, ry, rowW, rowH, 16);
+          ctx.stroke();
+
+          // Left number pill
+          ctx.fillStyle = isHot ? '#d92027' : '#1f2d42';
+          roundRectPath(rowX + 20, ry + 26, 72, 62, 12);
+          ctx.fill();
+          drawText(rule.num, rowX + 56, ry + 69, 31, 900, '#ffffff', 'center');
+
+          // Rule text typewriter reveal across 0.7s
+          const typeFrac = clamp01(local / 0.75);
+          const charsVisible = Math.max(1, Math.floor(rule.text.length * typeFrac));
+          const shown = rule.text.slice(0, charsVisible);
+          drawText(shown, rowX + 114, ry + 68, 34, 800, isHot ? '#9b1116' : '#152030', 'left');
+
+          // Right tag badge
+          if (appear > 0.7) {
+            ctx.fillStyle = isHot ? '#d92027' : '#e6ecf5';
+            roundRectPath(rowX + rowW - 156, ry + 33, 134, 48, 10);
+            ctx.fill();
+            drawText(rule.tag, rowX + rowW - 89, ry + 65, 21, 800, isHot ? '#ffffff' : '#3a4a62', 'center');
+          }
+
+          ctx.restore();
+        });
+
+        // Subtle footer rule inside card (still above y=876)
+        const prog = clamp01(sec / DURATION);
+        ctx.fillStyle = '#e7edf6';
+        ctx.fillRect(cardX + 46, cardY + cardH - 22, cardW - 92, 5);
+        ctx.fillStyle = '#d92027';
+        ctx.fillRect(cardX + 46, cardY + cardH - 22, (cardW - 92) * prog, 5);
+
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

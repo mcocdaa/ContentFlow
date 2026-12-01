@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep030 Shot 09 — 片尾推理投票卡（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #e8eef6; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="凌晨2点合租守则推理投票互动尾卡"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 10.0;
+
+      const OPTIONS = [
+        { idx: '1', title: '门外是昨天的我自己', sub: '凌晨规则与时间循环重叠，触发自我镜像', accent: '#1e3a8a', start: 1.0 },
+        { idx: '2', title: '发消息的室友才是伪人', sub: '林夏刻意发来 4 条版本，试图干扰判断', accent: '#b45309', start: 2.3 },
+        { idx: '3', title: '第 5 条规则本身是陷阱', sub: '假规则刻意诱使人凑近猫眼，完成对视锁定', accent: '#d92027', start: 3.6 }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // Bright crisp ending backdrop (keeping y=900..1080 totally open for subtitles)
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f0f5fb');
+        bg.addColorStop(1, '#dde6f3');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Main voting panel strictly above y=882
+        const cx = 200, cy = 48, cw = 1520, ch = 828;
+        ctx.shadowColor = 'rgba(20, 35, 62, 0.14)';
+        ctx.shadowBlur = 34;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#cbd6e6';
+        ctx.lineWidth = 2;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Top tag + giant question
+        ctx.fillStyle = '#d92027';
+        rrect(cx + 56, cy + 44, 340, 48, 12);
+        ctx.fill();
+        txt('EP01 完 · 推理投票解锁第2集', cx + 226, cy + 76, 22, 800, '#ffffff', 'center');
+
+        txt('看出破绽了吗？猫眼外站着的究竟是谁？', cx + 56, cy + 162, 48, 900, '#131d2d', 'left');
+        txt('最高票假说将决定第 2 集《第 5 条规则的来源》真实结局走向', cx + 56, cy + 208, 25, 600, '#516178', 'left');
+
+        // 3 Option Cards (y=248 .. 714)
+        const ox = cx + 56, ow = cw - 112, oh = 136, gap = 22;
+        OPTIONS.forEach((opt, i) => {
+          const appear = ease((sec - opt.start) / 0.35);
+          if (appear <= 0.001) return;
+          const oy = cy + 248 + i * (oh + gap);
+          const hot = sec >= 5.5 && ((Math.floor((sec - 5.5) / 1.4) % 3) === i);
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate((1 - appear) * 28, 0);
+
+          ctx.fillStyle = hot ? '#fff4f4' : '#f7f9fd';
+          rrect(ox, oy, ow, oh, 18);
+          ctx.fill();
+
+          ctx.strokeStyle = hot ? '#d92027' : '#d8e1ee';
+          ctx.lineWidth = hot ? 3.5 : 2;
+          rrect(ox, oy, ow, oh, 18);
+          ctx.stroke();
+
+          ctx.fillStyle = opt.accent;
+          rrect(ox + 26, oy + 26, 84, 84, 16);
+          ctx.fill();
+          txt(opt.idx, ox + 68, oy + 84, 46, 900, '#ffffff', 'center');
+
+          txt(opt.title, ox + 136, oy + 62, 36, 900, '#142033', 'left');
+          txt(opt.sub, ox + 136, oy + 106, 25, 600, '#4f5f75', 'left');
+
+          if (hot) {
+            ctx.fillStyle = '#d92027';
+            rrect(ox + ow - 190, oy + 42, 162, 52, 12);
+            ctx.fill();
+            txt(`评论扣 ${opt.idx}`, ox + ow - 109, oy + 76, 24, 900, '#ffffff', 'center');
+          }
+          ctx.restore();
+        });
+
+        // Card-internal CTA banner (y=758..846, strictly above y=882)
+        ctx.fillStyle = '#162338';
+        rrect(cx + 56, cy + ch - 114, cw - 112, 78, 16);
+        ctx.fill();
+        txt('在评论区打出数字 1 / 2 / 3 投出你的推理 —— 关注追更第 2 集结局揭晓！', cx + cw / 2, cy + ch - 64, 29, 800, '#ffd700', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

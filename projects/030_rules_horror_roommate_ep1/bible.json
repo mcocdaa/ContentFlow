@@ -1,0 +1,55 @@
+{
+  "series_id": "roommate_rules_2am",
+  "title": "凌晨2点合租守则",
+  "production_mode": "hybrid",
+  "visual_style_prompt": "Stylized modern Japanese anime cinematic suspense thriller, liminal bright cool-white fluorescent apartment hallway and pale sunlit-white entryway lighting (high key brightness, zero pitch-black darkness), crisp architectural lines, delicate facial expressions, subtle teal and cool-amber rim accents, clean 2.5D film look, zero gore, zero blood, zero text, zero watermark",
+  "negative_prompt": "blood, gore, injury, grotesque monster, nsfw, pitch dark noir, distorted fingers, extra limbs, text artifacts, subtitles, watermark, low resolution",
+  "aspect_ratio": "16:9",
+  "pacing": {
+    "min_shot_sec": 4.5,
+    "target_shot_sec": 7.5,
+    "max_shot_sec": 12.0,
+    "subtitle_style": "clean_cinema_bottom"
+  },
+  "characters": [
+    {
+      "char_id": "su_wan",
+      "name": "苏晚 (第一人称房客 / 猫眼镜像)",
+      "appearance_lock": "23yo East Asian young woman in stylized modern anime look, dark chestnut shoulder-length hair tucked behind one ear, clean oversized warm-cream pullover hoodie, dark charcoal trousers, expressive clear wide dark eyes, zero jewelry",
+      "ref_images": [
+        "projects/030_rules_horror_roommate_ep1/assets/keyframes/anchor_01_doorway_hook.png"
+      ],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-XiaoyiNeural"
+    },
+    {
+      "char_id": "lin_xia",
+      "name": "林夏 (合租室友 · 线上消息)",
+      "appearance_lock": "Offscreen roommate communicated through 60FPS HTML chat UI notifications",
+      "ref_images": [],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-XiaoxiaoNeural"
+    }
+  ],
+  "locations": [
+    {
+      "loc_id": "loc_apartment_foyer",
+      "name": "高明度公寓玄关门廊",
+      "lighting_lock": "bright cool-white LED ceiling wash illuminating clean light-oak entryway wall, pale off-white painted steel security door with gleaming brass peephole",
+      "ref_image": "projects/030_rules_horror_roommate_ep1/assets/keyframes/anchor_01_doorway_hook.png"
+    },
+    {
+      "loc_id": "loc_bright_corridor",
+      "name": "冷白荧光公寓走廊",
+      "lighting_lock": "liminal bright cool-white overhead fluorescent hallway with pale grey terrazzo floor and neat symmetrical apartment doors",
+      "ref_image": null
+    },
+    {
+      "loc_id": "loc_html_phone_hud",
+      "name": "60FPS HTML Canvas 手机/监控 UI 视角",
+      "lighting_lock": "clean 1920x1080 60fps deterministic HTML5 Canvas UI card keeping bottom y=910..1080 clear for subtitles",
+      "ref_image": null
+    }
+  ],
+  "credits_template": "【借物表 (Credits)】\n原创｜《凌晨2点合租守则》全剧本、分镜、角色设定及 60FPS HTML5 Canvas 交互动效由 ContentFlow 原创制作。\n生成与合成｜可灵 kling-image-v3_0_omni (2K) 关键帧锁定 + 万镜一刻 wan3.0-video (720P) 主镜 + 智谱 cogvideox-flash 免费空镜 + Microsoft Edge TTS + Noto Sans CJK SC（SIL OFL 1.1）。\n【AIGC 标识】依据 GB 45438-2025 声明，本片含人工智能生成的动画画面与合成配音，剧情纯属虚构。"
+}

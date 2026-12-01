@@ -1,0 +1,281 @@
+{
+  "episode_id": "ep030",
+  "series_id": "roommate_rules_2am",
+  "title": "凌晨2点别开门！按室友5条规则活下来，猫眼里却站着我自己？",
+  "target_total_duration_sec": 75.44,
+  "hybrid_mix": {
+    "yike_hero_shots": 2,
+    "yike_duration_sec": 10.0,
+    "zhipu_broll_shots": 4,
+    "zhipu_duration_sec": 20.44,
+    "html_canvas_scenes": 4,
+    "html_canvas_duration_sec": 45.0,
+    "estimated_cash_cost_cny": 0.0
+  },
+  "shots": [
+    {
+      "shot_id": "shot_01",
+      "scene_id": "scene_01_doorway_hook",
+      "shot_type": "i2v",
+      "duration_sec": 5.0,
+      "prompt": "Keep the exact character appearance, cream oversized hoodie, dark chestnut shoulder-length hair, and bright cool-white apartment entryway lighting from the reference image. The young woman freezes beside the pale security door as muffled rhythmic knocks disturb the quiet hallway air, slowly turning her head and taking one cautious half-step closer to peer toward the gleaming brass peephole. Soft breeze stirs loose strands of hair, wall light glints gently on the brass peephole ring, smooth slow push-in toward her tense wide eyes and the door lock. Clean stylized modern anime thriller film quality, bright liminal clarity, zero gore, no text, no watermark.",
+      "location_id": "loc_apartment_foyer",
+      "character_ids": ["su_wan"],
+      "first_frame_path": "projects/030_rules_horror_roommate_ep1/assets/keyframes/anchor_01_doorway_hook.png",
+      "last_frame_path": null,
+      "budget_tier": "balanced",
+      "preferred_provider": "yike_cli",
+      "preferred_model": "wan3.0-video",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "凌晨两点，门外突然有人轻轻敲了三下。",
+          "start_sec": 0.2,
+          "end_sec": 4.2
+        }
+      ],
+      "ambient_sfx": "three soft muffled knocks on metal door"
+    },
+    {
+      "shot_id": "shot_02",
+      "scene_id": "scene_02_phone_rules_notes",
+      "shot_type": "html_canvas",
+      "duration_sec": 12.0,
+      "prompt": "60FPS HTML5 Canvas smartphone Notes card displaying the 5 Roommate Rules with clean typing reveal, 02:00 lock indicator, and bottom y=910..1080 subtitle clearance",
+      "location_id": "loc_html_phone_hud",
+      "character_ids": ["su_wan"],
+      "html_entry": "projects/030_rules_horror_roommate_ep1/design/shot_02_rules_notes/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "我点开室友昨晚发来的合租五条守则，第一条就写着凌晨两点后绝不开门。",
+          "start_sec": 0.4,
+          "end_sec": 5.8
+        },
+        {
+          "speaker": "su_wan",
+          "text": "门外叫小名别答应，走廊灯灭时别抬头，猫眼没人立刻反锁数到十。",
+          "start_sec": 6.2,
+          "end_sec": 11.4
+        }
+      ],
+      "ambient_sfx": "subtle phone UI chime and quiet tick"
+    },
+    {
+      "shot_id": "shot_03",
+      "scene_id": "scene_03_corridor_flicker",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright liminal stylized anime shot down an empty modern apartment hallway washed in crisp cool-white fluorescent ceiling lights, pale grey walls and clean apartment doors symmetrically receding, one overhead light flickers calmly once and steadies again, architectural stillness, zero gore, zero blood, no text",
+      "location_id": "loc_bright_corridor",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "声控灯偏偏在这时候闪了一下，可门外始终没有人开口说话。",
+          "start_sec": 0.3,
+          "end_sec": 4.8
+        }
+      ],
+      "ambient_sfx": "faint fluorescent hum"
+    },
+    {
+      "shot_id": "shot_04",
+      "scene_id": "scene_04_cctv_rule3_glitch",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.0,
+      "prompt": "60FPS HTML5 Canvas smart-doorbell CCTV HUD overlay framing doorway anchor with 02:00:17 timestamp, motion scan box, and crimson glitch edit turning Rule 3 into a warning",
+      "location_id": "loc_html_phone_hud",
+      "character_ids": ["su_wan"],
+      "html_entry": "projects/030_rules_horror_roommate_ep1/design/shot_04_doorbell_cctv/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "可我打开门铃监控却呆住了，屏幕里走廊空无一人，第三条规则却突然闪红改成了她已经在看你。",
+          "start_sec": 0.4,
+          "end_sec": 10.2
+        }
+      ],
+      "ambient_sfx": "digital HUD scan tone"
+    },
+    {
+      "shot_id": "shot_05",
+      "scene_id": "scene_05_latch_turn",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright crisp stylized anime closeup of a brushed steel apartment door handle and deadbolt under cool overhead foyer light, the metallic lever slowly depresses a few millimeters on its own then snaps silently back horizontal, high clarity architectural detail, no people, no blood, no text",
+      "location_id": "loc_apartment_foyer",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "下一秒，没人按下的防盗门把手竟自己缓缓往下压了两厘米！",
+          "start_sec": 0.3,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "metallic door latch click"
+    },
+    {
+      "shot_id": "shot_06",
+      "scene_id": "scene_06_rain_window_wait",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Clean stylized anime close-up of rain droplets sliding down a tall bright apartment window at 2 AM reflecting crisp indoor white light and distant glowing city skyscrapers, tranquil suspense atmosphere, no text, no people",
+      "location_id": "loc_apartment_foyer",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "我咬牙死死盯着门锁，按第五条规则一动不动默默数到十。",
+          "start_sec": 0.3,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "soft rain on glass"
+    },
+    {
+      "shot_id": "shot_06b",
+      "scene_id": "scene_06b_roommate_chat_twist",
+      "shot_type": "html_canvas",
+      "duration_sec": 12.0,
+      "prompt": "60FPS HTML5 Canvas messaging UI showing live chat from roommate Lin Xia revealing she has not returned home and only wrote 4 rules",
+      "location_id": "loc_html_phone_hud",
+      "character_ids": ["su_wan", "lin_xia"],
+      "html_entry": "projects/030_rules_horror_roommate_ep1/design/shot_06b_chat_twist/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_xia",
+          "text": "刚出声的手机弹出室友消息：我刚下夜班打车，今晚还没回公寓。",
+          "start_sec": 0.3,
+          "end_sec": 5.6
+        },
+        {
+          "speaker": "lin_xia",
+          "text": "等等，谁在敲门？昨天给你的备忘录，我从头到尾只写了四条规则！",
+          "start_sec": 6.0,
+          "end_sec": 11.4
+        }
+      ],
+      "ambient_sfx": "double chat notification ping"
+    },
+    {
+      "shot_id": "shot_07",
+      "scene_id": "scene_07_elevator_floor4",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright liminal stylized anime shot facing clean stainless steel apartment elevator doors in a bright white corridor, the glowing digital floor counter climbs 1 2 3 4 then flickers warmly as the elevator chimes and stops on floor 4, zero gore, no people",
+      "location_id": "loc_bright_corridor",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "电梯叮的一声停在了四楼，屏住呼吸的我，还是凑上了猫眼。",
+          "start_sec": 0.3,
+          "end_sec": 4.8
+        }
+      ],
+      "ambient_sfx": "elevator chime"
+    },
+    {
+      "shot_id": "shot_08",
+      "scene_id": "scene_08_peephole_doppelganger",
+      "shot_type": "i2v",
+      "duration_sec": 5.0,
+      "prompt": "Keep the exact character appearance, cream oversized hoodie, dark chestnut shoulder-length hair, and bright cool-white fluorescent hallway through the circular peephole frame from the reference image. Seen through the wide-angle door peephole, the doppelganger identical to Su Wan stands calmly just outside under bright white corridor light, slowly tilting her head with a slight uncanny smile and gently raising one index finger straight to her lips in a quiet shushing gesture, locking eyes directly with the lens. Smooth subtle atmospheric tension, sharp focus, zero gore, zero blood, no text, no watermark.",
+      "location_id": "loc_bright_corridor",
+      "character_ids": ["su_wan"],
+      "first_frame_path": "projects/030_rules_horror_roommate_ep1/assets/keyframes/anchor_02_peephole_twist.png",
+      "last_frame_path": null,
+      "budget_tier": "balanced",
+      "preferred_provider": "yike_cli",
+      "preferred_model": "wan3.0-video",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "猫眼亮白的走廊里，正对着我做出噤声手势的——竟然是我自己！",
+          "start_sec": 0.2,
+          "end_sec": 4.8
+        }
+      ],
+      "ambient_sfx": "sudden low suspense drone drop"
+    },
+    {
+      "shot_id": "shot_09",
+      "scene_id": "scene_09_finale_vote_card",
+      "shot_type": "html_canvas",
+      "duration_sec": 10.0,
+      "prompt": "60FPS HTML5 Canvas interactive finale theory-voting card inviting viewers to vote on which rule was fake, keeping bottom y=910..1080 completely clear for subtitles",
+      "location_id": "loc_html_phone_hud",
+      "character_ids": ["su_wan", "lin_xia"],
+      "html_entry": "projects/030_rules_horror_roommate_ep1/design/shot_09_vote_outro/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "su_wan",
+          "text": "看出破绽了吗？你觉得门外究竟是谁？评论区投票解锁第二集真相！",
+          "start_sec": 0.5,
+          "end_sec": 8.6
+        }
+      ],
+      "ambient_sfx": "quiet suspense piano echo"
+    }
+  ]
+}

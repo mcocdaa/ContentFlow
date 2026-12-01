@@ -1,0 +1,32 @@
+{
+  "project_id": "030_rules_horror_roommate_ep1",
+  "series_id": "roommate_rules_2am",
+  "name": "凌晨2点别开门！按室友5条规则活下来，猫眼里却站着我自己？",
+  "tagline": "入住合租屋第一晚，室友留下的5条规则让我保住了命，直到凌晨2点猫眼亮起的那一刻——",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "target_schedule_at": "2026-12-06T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 75.4,
+  "description": "刚搬进合租公寓的凌晨2点，门外突然响起轻叩。我严格按室友备忘录里的5条《合租守则》反锁门、不答应小名、不抬头看走廊，终于等到室友发来消息——可她却说今晚还没回家，而且备忘录只写了4条规则！",
+  "creative_spec": {
+    "archetype": "hybrid_rules_horror_suspense_ep1",
+    "setting": "冷白高明度都市公寓玄关、荧光灯走廊与 60FPS 手机规则备忘录 / 门铃监控 UI 混插片场",
+    "meme_source": "第一人称规则怪谈 × 伪人悬疑短剧（AI 视频主镜 + 智谱空镜 + 60FPS HTML Canvas UI 混合制片，无血腥恐怖画面，纯心理悬念互动）",
+    "series_id": "roommate_rules_2am"
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep030_凌晨2点合租规则_final.mp4",
+    "cover": "delivery/Ep030_凌晨2点合租规则_cover.jpg",
+    "cover_16x9": "delivery/Ep030_凌晨2点合租规则_cover.jpg",
+    "cover_4x3": "delivery/Ep030_凌晨2点合租规则_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep030_凌晨2点合租规则_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "psychological_suspense_zero_gore_zero_nsfw"
+  }
+}

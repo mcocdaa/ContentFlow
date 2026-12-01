@@ -222,6 +222,17 @@
       "archetype": "original_moe_cat_bakery_healing_anime_ep1",
       "setting": "暖金阳光与细雨巷口的原创毛绒甜品屋吧台，女店长糯米与傲娇橘猫主厨营业日常",
       "meme_source": "原创治愈反差萌短剧试播集（融合甜品美食特写与萌宠主厨轻喜剧互动）"
+    },
+    {
+      "project_id": "030_rules_horror_roommate_ep1",
+      "series_id": "roommate_rules_2am",
+      "date": "2026-12-06",
+      "status": "scheduled",
+      "bvid": "BV1y21azcEeq",
+      "schedule_at": "2026-12-06T18:30:00+08:00",
+      "archetype": "hybrid_rules_horror_suspense_ep1",
+      "setting": "冷白高明度都市公寓玄关、荧光灯走廊与 60FPS 手机规则备忘录 / 门铃监控 UI 混插片场",
+      "meme_source": "第一人称规则怪谈 × 伪人悬疑短剧（AI 视频主镜 + 智谱免费空镜 + 60FPS HTML Canvas UI 混合制片，无血腥恐怖画面）"
     }
   ]
 }
