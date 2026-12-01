@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>洗衣机的最后一分钟</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#193d44;color:#faf6e9;display:grid;min-height:100vh;place-items:center;font:16px "Noto Sans CJK SC",sans-serif}
+main {width:min(100%,calc((100vh - 50px)*16/9))}
+canvas {display:block;width:100%;height:auto}
+nav {height:48px;display:flex;gap:16px;align-items:center}
+button {font:inherit;color:inherit;border:1px solid #b2d9c8;border-radius:6px;background:#285158;padding:2px 17px}
+input {flex:1}
+.export main {width:100%}.export nav {display:none}
+</style>
+</head>
+<body><main><canvas width="1920" height="1080" aria-label="大肥鱼和猫娘在洗衣房等最后一分钟"></canvas><nav><button id="play" disabled>播放</button><input id="seek" type="range" min="0" max="90" step=".01" value="0" aria-label="预览进度"><output>0:00</output></nav></main>
+<script src="timeline-data.js"></script><script src="laundry.js"></script>
+</body></html>

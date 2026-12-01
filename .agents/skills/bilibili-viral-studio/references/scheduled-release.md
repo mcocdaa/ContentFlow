@@ -110,6 +110,8 @@ flock -x /tmp/cf-operations.lock ./.venv/bin/python .agents/skills/bilibili-vira
 5. **话题专用标签校验**：部分系统话题词（如「动画短片」）会被网页吐司拦截（`当前tag为话题专用，不允许自定义添加`），输入标签后须逐项核对实际挂载标签数，如有替换须同步更新 `delivery/bilibili.md`。
 6. **双列时间选择器**：定时面板由 `.time-picker-body-wrp .time-picker-panel-select-wrp` 左右两列（小时、分钟）组成，须按 `.nth(0)` / `.nth(1)` 真实点击目标时刻并在回读时核验 `dtime_cst`。
 
+033 在官网入口选取 MP4 后，页面仍停留在“点击上传或将视频拖拽到此区域”，标题输入框没有出现。先核对同名稿件、草稿和上传列表。本次确认尚无本稿，把同一文件拖到可见的 `.upload-area` 后出现了标题框。最终核对上传列表只有一个分 P，再继续填写表单与提交（`BV1gi1ez1E23`，本地回执按 `.gitignore` 隔离）。[033 投递文案](../../../../projects/033_trio_foley_rain/delivery/bilibili.md)
+
 ### 编辑已排期稿件的双封面
 
 先把新封面中的角色与未变形原画量比，分别查看 16:9 和 4:3。再在稿件管理找到原 BVID 的「编辑」，对应官网路径 `/platform/upload/video/frame?type=edit&bvid=原BVID`。已登录创作中心的 Playwright 页面可在打开编辑器前安装仓库守护。由同一发布负责人持有操作锁，并在已获授权的编辑操作中启用 `execute:true`。[官网双封面编辑守护](../scripts/official_cover_edit.cjs)

@@ -1,0 +1,26 @@
+{
+  "project_id": "032_glasses_frame_workshop",
+  "name": "补帧把动作变快了？故意错开半秒，再把它剪回来",
+  "tagline": "跟着弱音的指尖，给两条视频各打两个标记。",
+  "category": "知识 → 计算机技术",
+  "target_partition": "知识 → 计算机技术",
+  "bilibili_web_category": "知识",
+  "target_schedule_at": "2026-12-08T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 180,
+  "description": "用第018期同一次推眼镜表演做剪辑跟练。先盲看，再逐帧比对指尖和镜框的两个时刻；把右轨故意延后半秒，读出两个动作点的偏差，整轨移回。最后用方向相反的四分之一秒错位再练一次。",
+  "creative_spec": {
+    "archetype": "hands_on_video_timeline_offset_diagnosis",
+    "setting": "双监看剪辑台，原始镜头和交付成片逐帧并排，下面的双轨时间尺显示可推移的双色标记。",
+    "meme_source": "便利店评论中关于补帧是否改变表演节奏的提问，延伸成可跟练的错位修复实验。",
+    "interaction": "开头盲判快慢，结尾自行计算第二道错位练习的方向和距离，全片内给出操作和答案。"
+  },
+  "deliverables": {
+    "final_video": "delivery/workshop_final.mp4",
+    "cover": "delivery/workshop_cover.jpg",
+    "cover_16x9": "delivery/workshop_cover.jpg",
+    "cover_4x3": "delivery/workshop_cover_4x3.jpg",
+    "subtitle_srt": "delivery/workshop.srt"
+  },
+  "compliance": {"aigc_standard":"GB 45438-2025","at_mentions_allowed":false,"bilibili_ai_declaration_required":true}
+}

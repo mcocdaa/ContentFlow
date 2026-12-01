@@ -1,0 +1,31 @@
+{
+  "project_id": "031_trio_laundry_last_minute",
+  "name": "洗衣机说还剩1分钟，我连泡面都吃完了",
+  "tagline": "大肥鱼打赌这台洗衣机肯定比泡面快，猫娘掏出了秒表。",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "target_schedule_at": "2026-12-07T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 90,
+  "description": "合租洗衣房里，大肥鱼守着还剩一分钟的滚筒，跟手里的泡面打赌。猫娘负责掐表。汤都喝完了，滚筒还在转。弱音抱着洗好的衣服走过，镜头拉远，洗衣篮上写的是 03，她俩一直蹲在 04 号机前。",
+  "creative_spec": {
+    "track": "trio_sitcom",
+    "archetype": "shared_laundry_countdown_bet",
+    "setting": "合租洗衣房里并排的 03、04 号滚筒机，洗衣篮贴着机号，杯面搁在旁边。",
+    "meme_source": "工作室原创合租日常喜剧，取材于等洗衣机最后一分钟的生活经验。",
+    "interaction": "开头让观众押杯面和洗衣机谁先好。第一镜露出机号线索，结尾拉远揭晓。"
+  },
+  "deliverables": {
+    "final_video": "delivery/laundry_final.mp4",
+    "cover": "delivery/laundry_cover.jpg",
+    "cover_16x9": "delivery/laundry_cover.jpg",
+    "cover_4x3": "delivery/laundry_cover_4x3.jpg",
+    "subtitle_srt": "delivery/laundry.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true
+  }
+}

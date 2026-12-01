@@ -52,17 +52,19 @@ description: >-
 
 无需整片全部依赖昂贵云端视频模型，将有限视频额度刀刃化、搭配原生确定性 60FPS HTML5 Canvas 动效可大幅降本并提升文本清晰度与节奏张力：
 
-* **黄金配比（`¥0` 现金多引擎路由）**：
-  * `20–30%` **高质 AI 主镜**（前 3 秒钩子 + 高潮反转，用可灵 `kling-video-v4_0` 或 Yike `wan3.0-video` `720P`；调用 `yike generate` 前**必须**先执行 `--dry-run --format json` 展示精确积分并获得用户明确确认）。
-  * `25–35%` **零现金氛围空镜**（智谱 `cogvideox-flash` `¥0`，实测固定输出约 `5.11s`、`1792×1024 @ 37fps` 且右下角带「AI生成」角标；统一使用精确等比 `scale=2268:1296:flags=lanczos,crop=1920:1080:(iw-1920)/2:(ih-1080)/2,setsar=1,setdar=16/9` 无拉伸切除角标）。
+* **按分镜选引擎**。第 029–030 期使用过万相和智谱，后续可根据剧情调整以下参考配比。
+  * `20–30%` 的角色主镜可用于开场动作和高潮反转。可灵可用 `kling-video-v4_0`，阿里通义万相可走 Yike 的 `wan3.0-video`。调用 `yike generate` 前**必须**先执行 `--dry-run --format json` 展示精确积分并获得用户明确确认（确认前禁止加 `--yes` 提交）；若 `rulesSource=offline` 按离线估价记录，若 `balance=null` 则余额记为未知。
+  * `25–35%` 的氛围空镜可用智谱 `cogvideox-flash`。既有素材约 `5.11s`、`1792×1024 @ 37fps` 且右下角带「AI生成」标识；统一使用精确等比 `scale=2268:1296:flags=lanczos,crop=1920:1080:(iw-1920)/2:(ih-1080)/2,setsar=1,setdar=16/9` 无拉伸切除右下角生成角标，并抽帧核验成片画面。
   * `35–50%` **60FPS 确定性 HTML5 Canvas 交互/UI 动效卡**（手机规则备忘录、监控门铃 HUD、系统数值面板、聊天记录、片尾互动投票卡，通过 [library/motion_cards/](../../../library/motion_cards/README.md) 规范与 `scripts/render_motion_cards.cjs` 导出原生 `1920×1080 @ 60fps bt709`，成本 `¥0` 且彻底杜绝 AI 生成文字乱码）。
 * **多引擎与配音避坑细则**：
   * 关键帧锚点优先用可灵 `kling-image-v3_0_omni`（`2k`）锁定主角五官与服装一致性。
   * Yike 上传若因中断触发 `403` 过期分片断点，先 `touch <file>` 刷新 `mtimeMs` 再重新 `yike media upload`。
   * 代理环境下调用 `edge_tts` 必须显式向 `edge_tts.Communicate(..., proxy="http://127.0.0.1:7890")` 传参；避免激进反向 `silenceremove` 截断句尾，全轨混音与单句重配后务必用 `read_file` 人工试听 `.wav` / `.mp3`。
   * HTML 卡片与外挂 `.srt` 字幕混排时（`MarginV=40`），画布底部 `y=900..1080` 须留白防遮挡文字，或在 Canvas 内部直接绘制同步字幕并省略 `subtitle_srt_path`。
+  * 道具读数要跟台词使用同一单位，角色说“还剩一分钟”时，分秒屏显示“剩余 01:00”。字幕以每句合成语音实际入点和结束时间为准。揭晓时把两件道具的号码放进同一镜头，为演员的头、手和字幕留出空间，从最终导出的视频截取揭晓前后几帧，确认两处号码同时清晰可读。
 
 ### 第 5 步：合规投递与下一轮数据回收
+* 声音盲猜片在提问和揭晓之间留一段无旁白试听。揭晓时重放对应盲听段的同一份样本，最后再合轨。字幕可提示“细响滚过”等可听特征，把道具名留到揭晓镜头。在片内文案或简介写明声音的实际制作方式。[第 033 期时间表和混录方法](../../../projects/033_trio_foley_rain/design/README.md)
 * 定时投稿前解析 `delivery/bilibili.md`，核对实际采用的 BGM、角色署名与 AIGC 声明。提交后按创作中心回读的状态和时间记录排期。[定时投稿与回读](../bilibili-viral-studio/references/scheduled-release.md)
 * 公开后用脱敏的 `bilibili_latest.json` 回看 3 秒划走率、完播率和封标星级，将与本期选题假设相关的结果写回 `docs/EVOLUTION_BACKLOG.md`。
 

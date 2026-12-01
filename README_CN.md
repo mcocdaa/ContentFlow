@@ -65,6 +65,8 @@ python3 cli.py run-all --project my_topic --aspect 16:9 --voice zh-CN-YunxiNeura
 
 ### 3. B 站投稿、账号与数据雷达
 
+查近期排期、各类观众为何观看，以及哪些判断有本号数据支持，见[账号与观众研究](library/analytics/channel_audience.md)。
+
 先离线预览本期 Markdown 会解析出什么分区、标签和简介。定时投稿时，在创作中心选定原生 AI 声明，提交后核对平台保存的北京时间和审核状态。模板与可直接运行的预览命令见[定时投稿与回读](.agents/skills/bilibili-viral-studio/references/scheduled-release.md)。
 
 登录凭据保存在仓库外的 `~/.contentflow/accounts/`，目录权限为 `0700`，凭据文件为 `0600`。投稿回执先移除账号标识和凭据，再存入私有工作区。

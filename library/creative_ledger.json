@@ -177,7 +177,7 @@
       "archetype": "reproducible_browser_alpha_and_motion_tutorial",
       "setting": "暖白实验纸、双列样品台和可逐像素回看的网页画布",
       "meme_source": "网上找到的透明素材为什么带一圈棋盘格？用同一张鲸鱼娘立绘生成真假对照，换背景揭晓。",
-      "status": "scheduled",
+      "status": "published",
       "bvid": "BV11NyUzuEAj",
       "schedule_at": "2026-12-01T18:30:00+08:00",
       "date": "2026-12-01"
@@ -233,6 +233,36 @@
       "archetype": "hybrid_rules_horror_suspense_ep1",
       "setting": "冷白高明度都市公寓玄关、荧光灯走廊与 60FPS 手机规则备忘录 / 门铃监控 UI 混插片场",
       "meme_source": "第一人称规则怪谈 × 伪人悬疑短剧（AI 视频主镜 + 智谱免费空镜 + 60FPS HTML Canvas UI 混合制片，无血腥恐怖画面）"
+    },
+    {
+      "project_id": "031_trio_laundry_last_minute",
+      "date": "2026-12-07",
+      "status": "scheduled",
+      "archetype": "shared_laundry_countdown_bet",
+      "setting": "合租洗衣房里并排的 03、04 号滚筒机，洗衣篮贴着机号，杯面搁在旁边。",
+      "meme_source": "工作室原创合租日常喜剧，取材于等洗衣机最后一分钟的生活经验。",
+      "bvid": "BV1Ca1vzTED9",
+      "schedule_at": "2026-12-07T18:30:00+08:00"
+    },
+    {
+      "project_id": "032_glasses_frame_workshop",
+      "date": "2026-12-08",
+      "status": "scheduled",
+      "archetype": "hands_on_video_timeline_offset_diagnosis",
+      "setting": "双监看剪辑台，原始镜头和交付成片逐帧并排，下面的双轨时间尺显示可推移的双色标记。",
+      "meme_source": "便利店评论中关于补帧是否改变表演节奏的提问，延伸成可跟练的错位修复实验。",
+      "bvid": "BV1no1ezwEU2",
+      "schedule_at": "2026-12-08T18:30:00+08:00"
+    },
+    {
+      "project_id": "033_trio_foley_rain",
+      "date": "2026-12-09",
+      "status": "scheduled",
+      "archetype": "blind_foley_weather_performance",
+      "setting": "有小城放映幕和三张道具台的合租拟音棚",
+      "meme_source": "工作室原创声音盲猜，参考拟音表演中先听后揭晓的观演结构，三段声音均为本期程序原创合成。",
+      "bvid": "BV1gi1ez1E23",
+      "schedule_at": "2026-12-09T18:30:00+08:00"
     }
   ]
 }

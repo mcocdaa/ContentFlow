@@ -1,0 +1,15 @@
+{
+  "project_id":"033_trio_foley_rain",
+  "name":"这场暴雨只花了半碗米？闭眼听三次",
+  "tagline":"三位室友用米、伞布和一片铁皮，给窗外那场雨配音。",
+  "category":"动画 → 短片·手书",
+  "target_partition":"动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category":"动画",
+  "target_schedule_at":"2026-12-09T18:30:00+08:00",
+  "min_duration_sec":60,
+  "target_duration_sec":90,
+  "description":"窗外听起来在下暴雨。合租拟音棚的三位室友把三个声音拆开，邀请观众闭眼猜，每轮用同一份原创合成声音揭晓道具，最后把三轨叠回雨夜。",
+  "creative_spec":{"track":"trio_sitcom","archetype":"blind_foley_weather_performance","setting":"有小城放映幕和三张道具台的合租拟音棚","meme_source":"工作室原创声音盲猜，参考拟音表演中先听后揭晓的观演结构，三段声音均为本期程序原创合成。","interaction":"第一秒邀请观众听雨，三轮各留出无旁白试听，片尾合轨后揭晓。"},
+  "deliverables":{"final_video":"delivery/foley_final.mp4","cover":"delivery/foley_cover.jpg","cover_16x9":"delivery/foley_cover.jpg","cover_4x3":"delivery/foley_cover_4x3.jpg","subtitle_srt":"delivery/foley.srt"},
+  "compliance":{"aigc_standard":"GB 45438-2025","at_mentions_allowed":false,"bilibili_ai_declaration_required":true}
+}

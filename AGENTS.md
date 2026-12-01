@@ -34,8 +34,9 @@
 
 ## 3. 外部引擎旗舰模型铁律与开源合规
 
+* 后续制作可按镜头需要使用阿里通义万相（项目已有 Yike 入口）和智谱 CogVideoX 的现有额度。平台明确提示余额不足时，告诉用户是哪家平台、哪个镜头和已知费用，由用户充值。估价未返回余额时记为未知。
 * **可灵旗舰模型铁律（Flagship Models Only，严禁降级凑合）**：
-  * 主力视觉生成引擎为可灵 AI 官方 CLI（`./vendor/kling_cli/node_modules/.bin/kling`，SSVIP 会员积分充足）：
+  * 使用可灵 AI 官方 CLI（`./vendor/kling_cli/node_modules/.bin/kling`）时，按任务选用以下型号：
     * 文生图 / 图生图关键帧锚点：一律使用 **`kling-image-v3_0_omni`**（`2k`/`4k`）；
     * 图生视频 / 文生视频 / 多参考视频：一律使用旗舰 **`kling-video-v4_0`**（`1080p` Pro）或 **`kling-video-v3_0_omni`**（`1080p`/`4k`）；
     * 动作控制（`motion_control`）：一律使用 **`kling-video-v3_0`**（`1080p` Pro）。

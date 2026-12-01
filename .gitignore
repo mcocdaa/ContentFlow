@@ -51,6 +51,7 @@ projects/*/assets/keyframes/
 projects/*/assets/refs/
 projects/*/assets/voices/
 projects/*/assets/audio/
+projects/*/assets/tts_lines/
 projects/*/assets/kling/
 projects/*/assets/*.jpg
 projects/*/assets/*.jpeg
