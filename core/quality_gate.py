@@ -1017,14 +1017,14 @@ class VideoQualityGate:
             dim.score = max(0.0, dim.score - 4.0)
             dim.issues.append("礼仪规范警告：置顶评论与赛博股东致谢严禁使用 @用户名 群发打扰观众，请改用纯文本署名")
 
-        # 6. Creative novelty guard: prevent repeating recent archetypes/settings across new episodes
+        # 6. Creative novelty guard: prevent repeating recent archetypes/settings (while allowing serialized continuity)
         creative_spec: Dict[str, Any] = {}
         if brief_json.exists():
             try:
                 creative_spec = (json.loads(brief_text).get("creative_spec")) or {}
             except Exception:
                 creative_spec = {}
-        if isinstance(creative_spec, dict) and creative_spec.get("archetype"):
+        if isinstance(creative_spec, dict) and (creative_spec.get("archetype") or creative_spec.get("series_id")):
             ledger_file = self.root_dir / "library" / "creative_ledger.json"
             if ledger_file.exists():
                 try:
@@ -1032,13 +1032,25 @@ class VideoQualityGate:
                 except Exception:
                     ledger_eps = []
                 recent_others = [ep for ep in ledger_eps if ep.get("project_id") != proj_dir.name][-3:]
+                cur_series = str(creative_spec.get("series_id") or "").strip()
                 cur_arch = str(creative_spec.get("archetype") or "").strip()
                 cur_set = str(creative_spec.get("setting") or "").strip()
-                if any(
-                    (cur_arch and cur_arch == str(ep.get("archetype") or "").strip())
-                    or (cur_set and cur_set == str(ep.get("setting") or "").strip())
-                    for ep in recent_others
-                ):
+                cur_hook = str(creative_spec.get("episode_hook") or creative_spec.get("meme_source") or "").strip()
+                has_collision = False
+                for ep in recent_others:
+                    ep_series = str(ep.get("series_id") or "").strip()
+                    if cur_series and ep_series == cur_series:
+                        ep_hook = str(ep.get("episode_hook") or ep.get("meme_source") or "").strip()
+                        if cur_hook and cur_hook == ep_hook:
+                            has_collision = True
+                            break
+                        continue
+                    if (cur_arch and cur_arch == str(ep.get("archetype") or "").strip()) or (
+                        cur_set and cur_set == str(ep.get("setting") or "").strip()
+                    ):
+                        has_collision = True
+                        break
+                if has_collision:
                     dim.score = max(0.0, dim.score - 4.0)
                     dim.issues.append(
                         "创意雷同警告：严禁走老路复用近期相同题材或场景，必须结合外部热梗重新策划全新场景与反差玩法！"

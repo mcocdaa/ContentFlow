@@ -24,9 +24,23 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
+
+from core.cheap_video_providers import (
+    DEFAULT_DASHSCOPE_BASE_URL,
+    DEFAULT_VIDU_BASE_URL,
+    DEFAULT_ZHIPU_BASE_URL,
+    VIDEO_PROVIDER_PRICING,
+    poll_async_video_task,
+    query_dashscope_wan_task,
+    query_vidu_video_task,
+    query_zhipu_video_task,
+    submit_dashscope_wan_task,
+    submit_vidu_video_task,
+    submit_zhipu_video_task,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +73,9 @@ _PLACEHOLDER_VALUES = {
     "dummy_kling_ak",
     "dummy_kling_sk",
     "dummy_minimax_key",
+    "dummy_zhipu_key",
+    "dummy_dashscope_key",
+    "dummy_vidu_key",
     "your_api_key",
     "your_access_key",
     "your_secret_key",
@@ -218,11 +235,56 @@ def _parse_cli_json_output(raw_stdout: str) -> Dict[str, Any]:
 class VideoGenerationTask:
     """Represents an ongoing or completed video generation task."""
 
-    def __init__(self, provider: str, task_id: str, status: str = "pending", video_url: Optional[str] = None):
+    def __init__(
+        self,
+        provider: str,
+        task_id: str,
+        status: str = "pending",
+        video_url: Optional[str] = None,
+        model: Optional[str] = None,
+        error: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ):
         self.provider = provider
         self.task_id = task_id
         self.status = status
         self.video_url = video_url
+        self.model = model
+        self.error = error
+        self.metadata = dict(metadata or {})
+
+
+TIER_PROVIDER_PRIORITY: Dict[str, Tuple[Tuple[str, str], ...]] = {
+    "free": (
+        ("zhipu_cogvideo", "cogvideox-flash"),
+        ("local_simulator", "ffmpeg"),
+    ),
+    "economy": (
+        ("zhipu_cogvideo", "cogvideox-flash"),
+        ("zhipu_cogvideo", "cogvideox-3"),
+        ("dashscope_wan", "wan2.6-i2v-flash"),
+        ("vidu", "viduq3-turbo"),
+        ("kling_ai", "kling-video-v4_0"),
+        ("volcengine_seedance", "doubao-seedance-1-5-pro-250528"),
+        ("local_simulator", "ffmpeg"),
+    ),
+    "balanced": (
+        ("vidu", "viduq3-turbo"),
+        ("dashscope_wan", "wan2.6-i2v"),
+        ("zhipu_cogvideo", "cogvideox-3"),
+        ("kling_ai", "kling-video-v4_0"),
+        ("volcengine_seedance", "doubao-seedance-1-5-pro-250528"),
+        ("local_simulator", "ffmpeg"),
+    ),
+    "flagship": (
+        ("kling_ai", "kling-video-v4_0"),
+        ("volcengine_seedance", "doubao-seedance-2.0"),
+        ("vidu", "viduq3"),
+        ("dashscope_wan", "wan2.6-i2v"),
+        ("zhipu_cogvideo", "cogvideox-3"),
+        ("local_simulator", "ffmpeg"),
+    ),
+}
 
 
 class VideoApiRouter:
@@ -254,6 +316,15 @@ class VideoApiRouter:
         self.kling_cli_ready: bool = self._detect_kling_cli_ready(env_map)
 
         self.minimax_api_key = (env_map.get("MINIMAX_API_KEY") or "").strip() or None
+
+        self.zhipu_api_key = (env_map.get("ZHIPU_API_KEY") or "").strip() or None
+        self.zhipu_base_url = (env_map.get("ZHIPU_BASE_URL") or DEFAULT_ZHIPU_BASE_URL).strip().rstrip("/")
+
+        self.dashscope_api_key = (env_map.get("DASHSCOPE_API_KEY") or "").strip() or None
+        self.dashscope_base_url = (env_map.get("DASHSCOPE_BASE_URL") or DEFAULT_DASHSCOPE_BASE_URL).strip().rstrip("/")
+
+        self.vidu_api_key = (env_map.get("VIDU_API_KEY") or "").strip() or None
+        self.vidu_base_url = (env_map.get("VIDU_BASE_URL") or DEFAULT_VIDU_BASE_URL).strip().rstrip("/")
 
         self.poll_interval: float = float(env_map.get("VIDEO_API_POLL_INTERVAL", "3.0"))
         self.poll_timeout: float = float(env_map.get("VIDEO_API_POLL_TIMEOUT", "300.0"))
@@ -292,14 +363,50 @@ class VideoApiRouter:
     def _has_kling_credentials(self) -> bool:
         return bool(self._has_kling_http_credentials() or self.kling_cli_ready)
 
+    def _has_zhipu_credentials(self) -> bool:
+        return _is_configured_secret(self.zhipu_api_key)
+
+    def _has_dashscope_credentials(self) -> bool:
+        return _is_configured_secret(self.dashscope_api_key)
+
+    def _has_vidu_credentials(self) -> bool:
+        return _is_configured_secret(self.vidu_api_key)
+
     def get_available_providers(self) -> Dict[str, bool]:
         """Check which video generation backends have valid credentials configured."""
         return {
             "volcengine_seedance": self._has_ark_credentials(),
             "kling_ai": self._has_kling_credentials(),
+            "zhipu_cogvideo": self._has_zhipu_credentials(),
+            "dashscope_wan": self._has_dashscope_credentials(),
+            "vidu": self._has_vidu_credentials(),
             "minimax": False,
             "local_simulator": True,
         }
+
+    def select_provider_for_tier(self, tier: str = "economy") -> Tuple[str, str]:
+        """Selects `(provider, default_model)` for a budget tier from currently configured backends."""
+        norm_tier = "economy" if tier == "cheapest" else str(tier or "economy").strip().lower()
+        if norm_tier not in TIER_PROVIDER_PRIORITY:
+            raise ValueError(
+                f"Unknown budget tier '{tier}'. Valid tiers: {', '.join(TIER_PROVIDER_PRIORITY)} (or 'cheapest')"
+            )
+        avail = self.get_available_providers()
+        for provider_name, default_model in TIER_PROVIDER_PRIORITY[norm_tier]:
+            if avail.get(provider_name, False):
+                return provider_name, default_model
+        return "local_simulator", "ffmpeg"
+
+    def get_pricing_overview(self) -> List[Dict[str, Any]]:
+        """Returns verified 2026 pricing specs enriched with sanitized local readiness (zero secrets)."""
+        avail = self.get_available_providers()
+        rows: List[Dict[str, Any]] = []
+        for spec in VIDEO_PROVIDER_PRICING:
+            item = spec.to_dict()
+            is_ready = True if spec.provider == "local_zero_cost" else bool(avail.get(spec.provider, False))
+            item["configured"] = is_ready
+            rows.append(item)
+        return rows
 
     def get_kling_auth_token(self, ttl_seconds: int = 1800, now: Optional[int] = None) -> str:
         """Resolves the Bearer token for Kling AI (generates HS256 JWT from AK/SK or uses KLING_API_KEY)."""
@@ -411,10 +518,31 @@ class VideoApiRouter:
                     kling_info["remote_reachable"] = False
                     kling_info["error"] = str(exc)
 
+        zhipu_ok = self._has_zhipu_credentials()
+        dashscope_ok = self._has_dashscope_credentials()
+        vidu_ok = self._has_vidu_credentials()
         ffmpeg_available = shutil.which("ffmpeg") is not None
         return {
             "volcengine_seedance": ark_info,
             "kling_ai": kling_info,
+            "zhipu_cogvideo": {
+                "configured": zhipu_ok,
+                "valid_format": bool(zhipu_ok and len(self.zhipu_api_key or "") >= 8),
+                "base_url": self.zhipu_base_url,
+                "candidate_models": ["cogvideox-flash", "cogvideox-3"],
+            },
+            "dashscope_wan": {
+                "configured": dashscope_ok,
+                "valid_format": bool(dashscope_ok and len(self.dashscope_api_key or "") >= 8),
+                "base_url": self.dashscope_base_url,
+                "candidate_models": ["wan2.6-i2v-flash", "wan2.2-i2v-flash", "wan2.2-kf2v-flash", "wan2.6-i2v"],
+            },
+            "vidu": {
+                "configured": vidu_ok,
+                "valid_format": bool(vidu_ok and len(self.vidu_api_key or "") >= 8),
+                "base_url": self.vidu_base_url,
+                "candidate_models": ["viduq3-turbo", "viduq3", "vidu2.0"],
+            },
             "minimax": {
                 "configured": _is_configured_secret(self.minimax_api_key),
                 "valid_format": _is_configured_secret(self.minimax_api_key),
@@ -424,8 +552,185 @@ class VideoApiRouter:
                 "valid_format": ffmpeg_available,
                 "ffmpeg_available": ffmpeg_available,
             },
-            "ready": bool(ark_info["valid_format"] or kling_info["valid_format"] or ffmpeg_available),
+            "ready": bool(
+                ark_info["valid_format"]
+                or kling_info["valid_format"]
+                or zhipu_ok
+                or dashscope_ok
+                or vidu_ok
+                or ffmpeg_available
+            ),
         }
+
+    def submit_video_task(
+        self,
+        *,
+        provider: str,
+        prompt: str,
+        image_path: Optional[Path | str] = None,
+        last_frame_path: Optional[Path | str] = None,
+        reference_images: Optional[Sequence[Path | str]] = None,
+        model_name: Optional[str] = None,
+        duration: int = 5,
+        resolution: str = "720p",
+        off_peak: bool = True,
+        with_audio: bool = False,
+    ) -> VideoGenerationTask:
+        """Submits a non-blocking cloud task for Zhipu / DashScope / Vidu and returns immediately."""
+        if provider == "zhipu_cogvideo":
+            if not self._has_zhipu_credentials() or not self.zhipu_api_key:
+                raise RuntimeError("ZHIPU_API_KEY is not configured.")
+            res = submit_zhipu_video_task(
+                api_key=self.zhipu_api_key,
+                prompt=prompt,
+                image_input=image_path,
+                last_frame_input=last_frame_path,
+                model=model_name,
+                duration=duration,
+                with_audio=with_audio,
+                base_url=self.zhipu_base_url,
+                http_timeout=self.http_timeout,
+            )
+        elif provider == "dashscope_wan":
+            if not self._has_dashscope_credentials() or not self.dashscope_api_key:
+                raise RuntimeError("DASHSCOPE_API_KEY is not configured.")
+            res = submit_dashscope_wan_task(
+                api_key=self.dashscope_api_key,
+                prompt=prompt,
+                image_input=image_path,
+                last_frame_input=last_frame_path,
+                model=model_name,
+                duration=duration,
+                resolution=resolution,
+                base_url=self.dashscope_base_url,
+                http_timeout=self.http_timeout,
+            )
+        elif provider == "vidu":
+            if not self._has_vidu_credentials() or not self.vidu_api_key:
+                raise RuntimeError("VIDU_API_KEY is not configured.")
+            res = submit_vidu_video_task(
+                api_key=self.vidu_api_key,
+                prompt=prompt,
+                image_input=image_path,
+                last_frame_input=last_frame_path,
+                reference_images=reference_images,
+                model=model_name,
+                duration=duration,
+                resolution=resolution,
+                off_peak=off_peak,
+                base_url=self.vidu_base_url,
+                http_timeout=self.http_timeout,
+            )
+        else:
+            raise ValueError(f"Non-blocking submit_video_task not implemented for provider '{provider}'")
+
+        return VideoGenerationTask(
+            provider=provider,
+            task_id=str(res["task_id"]),
+            status=str(res.get("status") or "pending"),
+            model=str(res.get("model") or model_name or ""),
+            metadata=res,
+        )
+
+    def query_video_task(self, task: VideoGenerationTask) -> VideoGenerationTask:
+        """Queries status for a `VideoGenerationTask` once without blocking."""
+        if task.provider == "zhipu_cogvideo":
+            if not self.zhipu_api_key:
+                raise RuntimeError("ZHIPU_API_KEY is not configured.")
+            res = query_zhipu_video_task(
+                api_key=self.zhipu_api_key,
+                task_id=task.task_id,
+                base_url=self.zhipu_base_url,
+                http_timeout=self.http_timeout,
+            )
+        elif task.provider == "dashscope_wan":
+            if not self.dashscope_api_key:
+                raise RuntimeError("DASHSCOPE_API_KEY is not configured.")
+            res = query_dashscope_wan_task(
+                api_key=self.dashscope_api_key,
+                task_id=task.task_id,
+                base_url=self.dashscope_base_url,
+                http_timeout=self.http_timeout,
+            )
+        elif task.provider == "vidu":
+            if not self.vidu_api_key:
+                raise RuntimeError("VIDU_API_KEY is not configured.")
+            res = query_vidu_video_task(
+                api_key=self.vidu_api_key,
+                task_id=task.task_id,
+                base_url=self.vidu_base_url,
+                http_timeout=self.http_timeout,
+            )
+        else:
+            raise ValueError(f"query_video_task not supported for provider '{task.provider}'")
+
+        return VideoGenerationTask(
+            provider=task.provider,
+            task_id=task.task_id,
+            status=str(res.get("status") or "pending"),
+            video_url=res.get("video_url"),
+            model=task.model,
+            error=res.get("error"),
+            metadata=res,
+        )
+
+    def _dispatch_async_cheap_provider(
+        self,
+        *,
+        provider: str,
+        image_path: Path,
+        prompt: str,
+        duration: int,
+        resolution: str,
+        ratio: str,
+        output_path: Optional[Path],
+        last_frame_path: Optional[Path] = None,
+        reference_images: Optional[Sequence[Path | str]] = None,
+        model_name: Optional[str] = None,
+        off_peak: bool = True,
+        with_audio: bool = False,
+    ) -> Path:
+        has_creds = {
+            "zhipu_cogvideo": self._has_zhipu_credentials(),
+            "dashscope_wan": self._has_dashscope_credentials(),
+            "vidu": self._has_vidu_credentials(),
+        }.get(provider, False)
+        if not has_creds:
+            logger.warning(f"{provider} credentials not configured. Falling back to local simulator.")
+            return self._dispatch_simulator(image_path, duration, output_path, resolution, ratio)
+
+        try:
+            task = self.submit_video_task(
+                provider=provider,
+                prompt=prompt,
+                image_path=image_path,
+                last_frame_path=last_frame_path,
+                reference_images=reference_images,
+                model_name=model_name,
+                duration=duration,
+                resolution=resolution,
+                off_peak=off_peak,
+                with_audio=with_audio,
+            )
+
+            def _poll_once(tid: str) -> Dict[str, Any]:
+                checked = self.query_video_task(VideoGenerationTask(provider=provider, task_id=tid, model=task.model))
+                return {"status": checked.status, "video_url": checked.video_url, "error": checked.error}
+
+            video_url = poll_async_video_task(
+                _poll_once,
+                task.task_id,
+                poll_interval=self.poll_interval,
+                poll_timeout=self.poll_timeout,
+            )
+            dest = output_path or (
+                Path(os.environ.get("ARK_SEEDANCE_SAVE_PATH", "./output/seedance_raw")).resolve()
+                / f"{provider}_{task.task_id}.mp4"
+            )
+            return self._download_media_file(video_url, dest)
+        except Exception as exc:
+            logger.warning(f"{provider} generation failed ({exc}). Falling back to local simulator.")
+            return self._dispatch_simulator(image_path, duration, output_path, resolution, ratio)
 
     def generate_video_from_image(
         self,
@@ -437,28 +742,63 @@ class VideoApiRouter:
         ratio: str = "16:9",
         output_path: Optional[str | Path] = None,
         reference_video_path: Optional[str | Path] = None,
+        last_frame_path: Optional[str | Path] = None,
+        reference_images: Optional[Sequence[str | Path]] = None,
+        off_peak: bool = True,
+        model_name: Optional[str] = None,
+        with_audio: bool = False,
+        budget_tier: Optional[str] = None,
     ) -> Path:
-        """High-level dispatch to generate video from an image using the best available provider."""
+        """High-level dispatch to generate video from an image using the best available or tiered provider."""
         image_path = Path(image_path).resolve()
         if not image_path.exists():
             raise FileNotFoundError(f"Source image not found: {image_path}")
 
+        resolved_last_frame = Path(last_frame_path).resolve() if last_frame_path else None
         resolved_output = Path(output_path) if output_path else None
         resolved_ref_video = Path(reference_video_path).resolve() if reference_video_path else None
         providers = self.get_available_providers()
 
-        if provider == "auto":
+        selected_model = model_name
+        if provider in {"free", "economy", "cheapest", "balanced", "flagship"}:
+            provider, tier_model = self.select_provider_for_tier(provider)
+            selected_model = selected_model or tier_model
+        elif provider == "auto" and budget_tier:
+            provider, tier_model = self.select_provider_for_tier(budget_tier)
+            selected_model = selected_model or tier_model
+        elif provider == "auto":
             if self.kling_cli_ready:
                 provider = "kling_ai"
             elif providers.get("volcengine_seedance"):
                 provider = "volcengine_seedance"
             elif providers.get("kling_ai"):
                 provider = "kling_ai"
+            elif providers.get("zhipu_cogvideo"):
+                provider = "zhipu_cogvideo"
+            elif providers.get("dashscope_wan"):
+                provider = "dashscope_wan"
+            elif providers.get("vidu"):
+                provider = "vidu"
             else:
                 provider = "local_simulator"
 
         logger.info(f"Dispatching video generation to provider: {provider}")
 
+        if provider in {"zhipu_cogvideo", "dashscope_wan", "vidu"}:
+            return self._dispatch_async_cheap_provider(
+                provider=provider,
+                image_path=image_path,
+                prompt=prompt,
+                duration=duration,
+                resolution=resolution,
+                ratio=ratio,
+                output_path=resolved_output,
+                last_frame_path=resolved_last_frame,
+                reference_images=reference_images,
+                model_name=selected_model,
+                off_peak=off_peak,
+                with_audio=with_audio,
+            )
         if provider == "volcengine_seedance":
             return self._dispatch_seedance(
                 image_path,
@@ -469,7 +809,7 @@ class VideoApiRouter:
                 resolved_output,
                 reference_video_path=resolved_ref_video,
             )
-        elif provider == "kling_ai":
+        if provider == "kling_ai":
             return self._dispatch_kling(
                 image_path,
                 prompt,
@@ -477,14 +817,14 @@ class VideoApiRouter:
                 resolved_output,
                 resolution=resolution,
                 ratio=ratio,
+                model_name=selected_model,
                 reference_video_path=resolved_ref_video,
             )
-        elif provider == "minimax":
+        if provider == "minimax":
             return self._dispatch_minimax(image_path, prompt, duration, resolved_output)
-        elif provider == "local_simulator":
+        if provider == "local_simulator":
             return self._dispatch_simulator(image_path, duration, resolved_output, resolution, ratio)
-        else:
-            raise ValueError(f"Unsupported provider: {provider}")
+        raise ValueError(f"Unsupported provider: {provider}")
 
     def generate_dance_motion_transfer(
         self,

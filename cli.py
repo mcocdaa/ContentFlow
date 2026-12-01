@@ -1142,6 +1142,129 @@ def cmd_synthesize_speech(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_video_router_status(args: argparse.Namespace) -> int:
+    """Displays sanitized status of cloud video providers, tier selections, and verified 2026 pricing."""
+    from core.video_api_router import VideoApiRouter
+
+    router = VideoApiRouter()
+    creds = router.verify_credentials(check_remote=False)
+    avail = router.get_available_providers()
+    tiers = {t: list(router.select_provider_for_tier(t)) for t in ("free", "economy", "balanced", "flagship")}
+    pricing = router.get_pricing_overview()
+    payload = {
+        "available_providers": avail,
+        "tiers": tiers,
+        "credentials": creds,
+        "pricing": pricing,
+    }
+
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print("\n=== ContentFlow Video Generation Router & 2026 Pricing Overview ===")
+    print("\n[Tier Routing Selection (Current Environment)]")
+    for tier, (prov, model) in tiers.items():
+        print(f"    • {tier:<10} -> {prov} ({model})")
+
+    print("\n[Verified Provider & Model Pricing (CNY)]")
+    for row in pricing:
+        status = "READY" if row.get("configured") else "UNCONFIGURED"
+        rates = ", ".join(f"{k}=¥{v:.2f}/s" for k, v in (row.get("rates_cny_per_sec") or {}).items())
+        min_top = f"起充¥{int(row['min_recharge_cny'])}" if row.get("min_recharge_cny", 0) > 0 else "无起充门槛"
+        fail_rule = "失败扣费" if row.get("failed_billed") else "失败0扣费"
+        print(f"    • [{status:<12}] {row['provider']}/{row['model']} ({min_top}, {fail_rule}) -> {rates}")
+        if row.get("notes"):
+            print(f"      {row['notes']}")
+    print()
+    return 0
+
+
+def cmd_plan_production(args: argparse.Namespace) -> int:
+    """Scaffolds a genre-agnostic SeriesBible/StoryboardPlan or estimates CNY budget & ShotCache hits."""
+    from core.production_studio import (
+        SeriesBible,
+        ShotCache,
+        StoryboardPlan,
+        estimate_storyboard_budget,
+        scaffold_production_template,
+    )
+    from core.video_api_router import VideoApiRouter
+
+    init_mode = getattr(args, "init_mode", None)
+    bible_arg = getattr(args, "bible", None)
+    board_arg = getattr(args, "storyboard", None)
+    scaffold_paths: dict[str, str] = {}
+
+    if init_mode:
+        out_dir = Path(getattr(args, "out_dir", None) or (PROJECTS_DIR / f"plan_{args.series_id}"))
+        created = scaffold_production_template(
+            mode=init_mode,
+            series_id=str(getattr(args, "series_id", "series_01")),
+            title=str(getattr(args, "title", "新连载剧集")),
+            out_dir=out_dir,
+        )
+        bible_path = created["bible_path"]
+        board_path = created["storyboard_path"]
+        scaffold_paths = {"bible_path": str(bible_path), "storyboard_path": str(board_path)}
+    else:
+        if not bible_arg or not board_arg:
+            print("[-] Provide both --bible and --storyboard, or specify --init-mode <mode>.")
+            return 1
+        bible_path = Path(bible_arg)
+        board_path = Path(board_arg)
+        if not bible_path.exists() or not board_path.exists():
+            print(f"[-] Missing bible or storyboard file: {bible_path}, {board_path}")
+            return 1
+
+    bible = SeriesBible.load(bible_path)
+    plan = StoryboardPlan.load(board_path)
+    router = VideoApiRouter()
+    cache_dir = Path(args.cache_dir) if getattr(args, "cache_dir", None) else None
+    reroll_factor = float(getattr(args, "reroll_factor", 1.25))
+
+    budget = estimate_storyboard_budget(
+        bible,
+        plan,
+        router=router,
+        reroll_factor=reroll_factor,
+        cache_dir=cache_dir,
+    )
+    cache_diff = ShotCache(cache_dir).diff_plan(bible, plan, router=router) if cache_dir else None
+
+    result: dict[str, Any] = {
+        "scaffold": scaffold_paths or None,
+        "budget": budget,
+        "cache_diff": cache_diff,
+    }
+
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"\n=== ContentFlow Production Plan [{budget['production_mode']}] : {plan.title} ===")
+    if scaffold_paths:
+        print(f"  • Scaffolded Bible:      {scaffold_paths['bible_path']}")
+        print(f"  • Scaffolded Storyboard: {scaffold_paths['storyboard_path']}")
+    print(
+        f"  • Shots: {budget['shot_count']} ({budget['zero_cost_shots']} zero-cost / {budget['paid_shots']} AI) | "
+        f"Duration: {budget['total_duration_sec']}s"
+    )
+    print(
+        f"  • Cost Estimate: Base ¥{budget['base_cny']:.2f} | Cached Saved ¥{budget['cached_savings_cny']:.2f} | "
+        f"Remaining ¥{budget['remaining_base_cny']:.2f} | With {reroll_factor:.2f}x Reroll: ¥{budget['with_reroll_cny']:.2f}"
+    )
+    for shot in budget["shots"]:
+        tag = "[CACHED]" if shot["cached"] else f"¥{shot['estimated_cny']:.2f}"
+        default_note = " (catalog est)" if shot["is_catalog_default"] else ""
+        print(
+            f"    - {shot['shot_id']} ({shot['shot_type']}, {shot['duration_sec']}s, tier={shot['budget_tier']}): "
+            f"{shot['provider']}/{shot['model']}{default_note} -> {tag}"
+        )
+    print()
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1448,6 +1571,32 @@ def main():
     p_synth.add_argument("--no-fallback", action="store_true", help="Fail instead of falling back on error")
     p_synth.add_argument("--json", action="store_true", help="Output sanitized JSON result to stdout")
     p_synth.set_defaults(func=cmd_synthesize_speech)
+
+    # video-router-status
+    p_vr = subparsers.add_parser(
+        "video-router-status",
+        help="Show sanitized cloud video backend status, tier selection, and verified 2026 CNY pricing",
+    )
+    p_vr.add_argument("--json", action="store_true", help="Output structured JSON status to stdout")
+    p_vr.set_defaults(func=cmd_video_router_status)
+
+    # plan-production
+    from core.production_studio import PRODUCTION_MODES
+
+    p_pp = subparsers.add_parser(
+        "plan-production",
+        help="Scaffold a genre-agnostic SeriesBible/StoryboardPlan or estimate CNY cost & ShotCache hits",
+    )
+    p_pp.add_argument("--bible", default=None, help="Path to SeriesBible JSON")
+    p_pp.add_argument("--storyboard", default=None, help="Path to StoryboardPlan JSON")
+    p_pp.add_argument("--init-mode", choices=PRODUCTION_MODES, default=None, help="Scaffold starter template mode")
+    p_pp.add_argument("--out-dir", default=None, help="Output directory when using --init-mode")
+    p_pp.add_argument("--series-id", default="series_01", help="Series identifier (default: series_01)")
+    p_pp.add_argument("--title", default="新连载剧集", help="Series title when scaffolding")
+    p_pp.add_argument("--cache-dir", default=None, help="Optional ShotCache directory for single-shot diff")
+    p_pp.add_argument("--reroll-factor", type=float, default=1.25, help="Reroll multiplier (default: 1.25)")
+    p_pp.add_argument("--json", action="store_true", help="Output structured JSON plan to stdout")
+    p_pp.set_defaults(func=cmd_plan_production)
 
     args = parser.parse_args()
     return args.func(args)
