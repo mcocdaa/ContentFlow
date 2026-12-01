@@ -91,6 +91,12 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
 
 ---
 
+### 2026-12-02 · Ep034《没钱怎么现代修仙？》高流量破圈混合制片交付
+
+* **面向官方年轻男性受众的破圈验证首作（`projects/034_modern_cultivation_discipline_ep1`，`BV1i21vzoEe4`）**：
+  * **9 镜 `¥0` 现金混合架构**：可灵 `kling-image-v3_0_omni`（2K）锁定白T男主 `anchor_01`、`anchor_03` 亮封面底图及重抽去双胞胎后的单人突破锚点 `anchor_02_solo_breakthrough` → **`1` 镜 Yike `wan3.0-video` `720P 5s`**（`shot_01` 实扣 `22.5` 免费试用积分，余 **`20`** 积分）+ **`4` 镜智谱 `cogvideox-flash` `¥0` 空镜/高潮**（`shot_03`/`shot_05` 因初抽偏青过曝，免费重抽 `shot_03_v2`/`shot_05_v2` 修正，全数 `scale=2268:-2,crop=1920:1080` 等比去角标）+ **`4` 幕原生 `60FPS` HTML5 Canvas 系统动效**（`shot_02`/`04`/`06`/`09` 共 `45.0s`，底部 `y=900..1080` 全留白放字幕，详参 [分镜定义](../projects/034_modern_cultivation_discipline_ep1/storyboard.json)）。
+  * **音画质检与官网排期**：致谢并切片免版权阳光配乐 `BV1US4y1v7x4`（无版权音乐口袋），`13` 句 Edge-TTS 复听修齐 `c05`/`c06` 重叠与 `c13` 停顿后实现零重叠 `-14 LUFS` 混音；全片 **`70.383s`**（`4223` 帧 `1920×1080 @ 60fps bt709`），`16:9` 与 `4:3` 亮封面暗部仅 `5.85% / 5.04%`；`VideoQualityGate` **`90.0 / 100 [S / VIRAL_READY]`**（音频 `20/20`）；经官网 `official_web`（`.ratio_4_3` / `.ratio_16_9` 精确双封面上载）提交获 **`BV1i21vzoEe4`**（`aid=117711900253683`），回读确认 **`2026-12-10 18:30:00 CST`**、`含AI生成内容`（`id=1`）、`1005 动画` 及双封面（`rgb_mae=0.7921 / 0.8346`）全部 `verified=True`（投递设定见 [034 投递文案](../projects/034_modern_cultivation_discipline_ep1/delivery/bilibili.md)，本地回执按 `.gitignore` 隔离）。
+
 ### 2026-12-01 · 第 033 期合租拟音棚
 
 北京时间 18:02 创作中心有 21 稿公开，合计 2,080 播、4 币、10 藏。便利店三人局有 419 播、2 币、3 藏，法庭有 144 播、2 币。队尾为第 032 期，排在 12 月 8 日 18:30。第 033 期延续三位室友，让观众凭声音猜道具。选题参考了先听后看表演的形式。[拟音表演参考](https://www.bilibili.com/video/BV1vqHGzwEMS/)

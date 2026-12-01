@@ -1,0 +1,22 @@
+{
+  "acts": [
+    {"video_path": "assets/raw_clips/shot_01.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_02_html.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_03_v2_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_04_html.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_05_v2_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_06_html.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_07_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_08_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/raw_clips/shot_09_html.mp4", "transition_in": "none", "beat_punch_bpm": null}
+  ],
+  "audio_path": "assets/audio_mix.wav",
+  "subtitle_srt_path": "delivery/Ep034_现代修仙自律系统_subtitle.srt",
+  "output_mp4_path": "delivery/Ep034_现代修仙自律系统_final.mp4",
+  "target_fps": 60.0,
+  "width": 1920,
+  "height": 1080,
+  "loudnorm_target_i": -14.0,
+  "hook_banner_text": "没钱怎么现代修仙？",
+  "hook_banner_sec": 1.8
+}

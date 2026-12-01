@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep034 Shot 06 — 氪金修仙 VS 零元自律对比面板（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="氪金派与零元自律派对比面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 12.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('灵脉战力实时检测 · 氪金派 VS 零元自律派', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const rightFocus = sec >= 5.8;
+        ctx.fillStyle = rightFocus ? '#059669' : '#dc2626';
+        rrect(cx + cw - 336, cy + 23, 292, 50, 12);
+        ctx.fill();
+        txt(rightFocus ? '零元路线：筑基突破就绪！' : '警报：氪金组灵脉淤堵', cx + cw - 190, cy + 56, 22, 800, '#ffffff', 'center');
+
+        // VS Split Panels (y=172..834)
+        const py = cy + 124, ph = 666, pw = (cw - 140) / 2;
+        const leftX = cx + 44;
+        const rightX = cx + 44 + pw + 52;
+
+        // Left Card: Pay-to-win group (active 0..5.8s)
+        const leftActive = sec < 6.0;
+        const leftPulse = leftActive ? 0.5 + 0.5 * Math.sin(sec * 7.5) : 0;
+        ctx.fillStyle = leftActive ? '#fff1f2' : '#fff7f7';
+        rrect(leftX, py, pw, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = leftActive ? `rgba(220, 38, 38, ${(0.55 + 0.45 * leftPulse).toFixed(3)})` : '#fecaca';
+        ctx.lineWidth = leftActive ? 4 : 2;
+        rrect(leftX, py, pw, ph, 22);
+        ctx.stroke();
+
+        ctx.fillStyle = '#dc2626';
+        rrect(leftX + 36, py + 30, 260, 48, 12);
+        ctx.fill();
+        txt('氪金熬夜修仙组', leftX + 166, py + 62, 26, 900, '#ffffff', 'center');
+        txt('投入成本：¥ 99,999+（借贷买灵石）', leftX + 36, py + 122, 25, 700, '#991b1b');
+
+        const leftRows = [
+          ['凌晨 03:00', '熬夜刷手机，作息崩盘'],
+          ['夜间加餐', '全糖奶茶 + 重油夜宵'],
+          ['运动量', '久坐不动 0 消耗']
+        ];
+        leftRows.forEach((row, idx) => {
+          const ry = py + 156 + idx * 92;
+          ctx.fillStyle = '#ffffff';
+          rrect(leftX + 36, ry, pw - 72, 74, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#fecdd3';
+          ctx.lineWidth = 1.5;
+          rrect(leftX + 36, ry, pw - 72, 74, 14);
+          ctx.stroke();
+          txt(row[0], leftX + 60, ry + 47, 23, 900, '#dc2626');
+          txt(row[1], leftX + 220, ry + 47, 25, 700, '#334155');
+        });
+
+        // Clogged metric
+        const clogProg = ease((sec - 1.2) / 2.2);
+        const clogPct = Math.round(clogProg * 40);
+        txt(`灵脉淤堵度：${clogPct}%（严重受损）`, leftX + 36, py + 476, 30, 900, '#b91c1c');
+        ctx.fillStyle = '#fee2e2';
+        rrect(leftX + 36, py + 498, pw - 72, 42, 21);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        rrect(leftX + 36, py + 498, Math.max(42, (pw - 72) * (clogPct / 100)), 42, 21);
+        ctx.fill();
+
+        ctx.fillStyle = '#fee2e2';
+        rrect(leftX + 36, py + 566, pw - 72, 70, 14);
+        ctx.fill();
+        txt('❌ 结论：突破失败，原地卡死炼气一层', leftX + pw / 2, py + 610, 26, 900, '#991b1b', 'center');
+
+        // VS Badge in middle
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(cx + cw / 2, py + ph / 2, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        txt('VS', cx + cw / 2, py + ph / 2 + 12, 32, 900, '#fbbf24', 'center');
+
+        // Right Card: Zero-cost Discipline Group (highlights cleanly at sec >= 5.8)
+        const rightIn = ease((sec - 5.4) / 0.6);
+        const rightPulse = rightFocus ? 0.5 + 0.5 * Math.sin((sec - 5.8) * 7.5) : 0;
+        ctx.fillStyle = rightFocus ? '#ecfdf5' : '#f8fafc';
+        rrect(rightX, py, pw, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = rightFocus ? `rgba(5, 150, 105, ${(0.65 + 0.35 * rightPulse).toFixed(3)})` : '#cbd5e1';
+        ctx.lineWidth = rightFocus ? 4.5 : 2;
+        rrect(rightX, py, pw, ph, 22);
+        ctx.stroke();
+
+        ctx.fillStyle = rightFocus ? '#059669' : '#0284c7';
+        rrect(rightX + 36, py + 30, 260, 48, 12);
+        ctx.fill();
+        txt('零元自律修仙组', rightX + 166, py + 62, 26, 900, '#ffffff', 'center');
+        txt('投入成本：¥ 0.00（倒攒 ¥ 1,260！）', rightX + 36, py + 122, 25, 800, '#047857');
+
+        const rightRows = [
+          ['23:30 前', '断网早睡，自然回蓝'],
+          ['零元灵泉', '每日 500ml 凉白开'],
+          ['铁血体魄', '100 个标准俯卧撑']
+        ];
+        rightRows.forEach((row, idx) => {
+          const ry = py + 156 + idx * 92;
+          ctx.fillStyle = '#ffffff';
+          rrect(rightX + 36, ry, pw - 72, 74, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#a7f3d0';
+          ctx.lineWidth = 1.5;
+          rrect(rightX + 36, ry, pw - 72, 74, 14);
+          ctx.stroke();
+          txt(row[0], rightX + 60, ry + 47, 23, 900, '#059669');
+          txt(row[1], rightX + 220, ry + 47, 25, 700, '#0f172a');
+        });
+
+        const pureProg = ease((sec - 6.0) / 3.0);
+        const purePct = (55.0 + pureProg * (99.8 - 55.0)).toFixed(1);
+        txt(`灵气纯净度：${purePct}%（极限提纯）`, rightX + 36, py + 476, 30, 900, '#047857');
+        ctx.fillStyle = '#d1fae5';
+        rrect(rightX + 36, py + 498, pw - 72, 42, 21);
+        ctx.fill();
+        const rFill = ctx.createLinearGradient(rightX + 36, py + 498, rightX + pw - 36, py + 498);
+        rFill.addColorStop(0, '#059669');
+        rFill.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = rFill;
+        rrect(rightX + 36, py + 498, Math.max(42, (pw - 72) * (Number(purePct) / 100)), 42, 21);
+        ctx.fill();
+
+        ctx.fillStyle = rightFocus ? '#fef3c7' : '#e2e8f0';
+        rrect(rightX + 36, py + 566, pw - 72, 70, 14);
+        ctx.fill();
+        if (rightFocus) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          rrect(rightX + 36, py + 566, pw - 72, 70, 14);
+          ctx.stroke();
+        }
+        txt(
+          rightIn > 0.5 ? '⚡ 结论：丹田圆满，直接冲击金光筑基！' : '⏳ 等待自律系统加载对比结果…',
+          rightX + pw / 2,
+          py + 610,
+          26,
+          900,
+          rightFocus ? '#b45309' : '#475569',
+          'center'
+        );
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

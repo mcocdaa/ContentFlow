@@ -1,0 +1,32 @@
+{
+  "project_id": "034_modern_cultivation_discipline_ep1",
+  "series_id": "modern_cultivation_discipline",
+  "name": "没钱怎么现代修仙？我绑定自律系统，喝白开水硬生生筑基了！",
+  "tagline": "仙界灵石十万起跳？没关系，零元自律系统上线：早睡、戒奶茶、100个俯卧撑，一口白开水直接筑基！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "target_schedule_at": "2026-12-10T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 70.44,
+  "description": "仙界灵石一颗十万块，口袋只剩 38 块 5 的打工人怎么修仙？好在我绑定了【零元极简自律修仙系统】——0 点断网早睡 +150 灵气、忍住不点凌晨奶茶 +280 灵气、每天 100 个俯卧撑提纯丹田！当氪金修士还在熬夜灵脉淤堵时，我端起一杯白开水，当场金色筑基！",
+  "creative_spec": {
+    "archetype": "hybrid_modern_cultivation_discipline_ep1",
+    "setting": "晴朗高明度现代大学宿舍/合租公寓与 60FPS 极简自律修仙系统 HUD 面板混插片场",
+    "meme_source": "B站动画区实时榜首「现代修仙/没钱纯靠自律」赛道 × 小号最高杠杆「自律系统流」融合（AI高燃主镜 + 免费智谱空镜 + 60FPS HTML系统面板，100%原创无血腥）",
+    "series_id": "modern_cultivation_discipline"
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep034_现代修仙自律系统_final.mp4",
+    "cover": "delivery/Ep034_现代修仙自律系统_cover.jpg",
+    "cover_16x9": "delivery/Ep034_现代修仙自律系统_cover.jpg",
+    "cover_4x3": "delivery/Ep034_现代修仙自律系统_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep034_现代修仙自律系统_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_cultivation_comedy"
+  }
+}

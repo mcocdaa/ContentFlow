@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep034 Shot 09 — 第2集神通解锁投票互动卡（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="第二集神通解锁投票卡"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 10.0;
+
+      const OPTIONS = [
+        { num: '扣 1', title: '早起瞬移术', desc: '闹钟一响秒现工位教室\n再也不怕早八踩点迟到！', tag: '通勤神技', hot: [1.5, 3.8] },
+        { num: '扣 2', title: '凉白开御剑', desc: '零元纯水凝成飞剑光环\n自带清凉提神抗困光环！', tag: '高燃酷炫', hot: [3.8, 6.1] },
+        { num: '扣 3', title: '食堂隐身省钱诀', desc: '精准避开刺客网红新品\n每顿稳稳多攒三十年灵气！', tag: '月光克星', hot: [6.1, 8.5] }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main panel strictly above y=876 (y=900..1080 clear for burned subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('零元修仙 · 筑基达成！下一集神通由你决定', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        ctx.fillStyle = '#059669';
+        rrect(cx + cw - 300, cy + 23, 256, 50, 12);
+        ctx.fill();
+        txt('第 2 集剧本共创', cx + cw - 172, cy + 56, 23, 800, '#ffffff', 'center');
+
+        // Question Banner
+        txt('第 2 集你想看主角先解锁哪门神通？评论区扣数字投票！', cx + cw / 2, cy + 168, 38, 900, '#0f172a', 'center');
+
+        // 3 Option Cards (y=252..718)
+        const cardY = cy + 206, cardH = 446, gap = 30;
+        const cardW = (cw - 88 - gap * 2) / 3;
+
+        OPTIONS.forEach((opt, idx) => {
+          const appear = ease((sec - idx * 0.35) / 0.45);
+          if (appear <= 0.01) return;
+          const ox = cx + 44 + idx * (cardW + gap);
+          const isHot = (sec >= opt.hot[0] && sec <= opt.hot[1]) || sec >= 8.5;
+          const pulse = isHot ? 0.5 + 0.5 * Math.sin(sec * 7.5) : 0;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate(0, (1 - appear) * 28);
+
+          ctx.fillStyle = isHot ? '#ecfdf5' : '#f8fafc';
+          rrect(ox, cardY, cardW, cardH, 22);
+          ctx.fill();
+
+          ctx.strokeStyle = isHot ? `rgba(5, 150, 105, ${(0.6 + 0.4 * pulse).toFixed(3)})` : '#cbd5e1';
+          ctx.lineWidth = isHot ? 4 : 2;
+          rrect(ox, cardY, cardW, cardH, 22);
+          ctx.stroke();
+
+          // Giant Number Badge
+          ctx.fillStyle = isHot ? '#059669' : '#0f172a';
+          rrect(ox + cardW / 2 - 86, cardY + 36, 172, 82, 18);
+          ctx.fill();
+          txt(opt.num, ox + cardW / 2, cardY + 93, 46, 900, '#fbbf24', 'center');
+
+          // Title
+          txt(opt.title, ox + cardW / 2, cardY + 188, 38, 900, '#0f172a', 'center');
+
+          // Pill Tag
+          ctx.fillStyle = '#fef3c7';
+          rrect(ox + cardW / 2 - 90, cardY + 216, 180, 44, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          rrect(ox + cardW / 2 - 90, cardY + 216, 180, 44, 12);
+          ctx.stroke();
+          txt(opt.tag, ox + cardW / 2, cardY + 247, 22, 900, '#b45309', 'center');
+
+          // Description lines
+          const lines = opt.desc.split('\n');
+          txt(lines[0], ox + cardW / 2, cardY + 324, 24, 700, '#334155', 'center');
+          txt(lines[1], ox + cardW / 2, cardY + 368, 24, 700, '#334155', 'center');
+
+          ctx.restore();
+        });
+
+        // Bottom CTA strictly above y=876
+        const ctaY = cy + 686;
+        const ctaGrad = ctx.createLinearGradient(cx + 44, ctaY, cx + cw - 44, ctaY);
+        ctaGrad.addColorStop(0, '#0f766e');
+        ctaGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = ctaGrad;
+        rrect(cx + 44, ctaY, cw - 88, 96, 18);
+        ctx.fill();
+        txt('最高票神通下集立刻安排！点个关注 + 三连，看我零元渡劫！', cx + cw / 2, ctaY + 60, 32, 900, '#fef08a', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

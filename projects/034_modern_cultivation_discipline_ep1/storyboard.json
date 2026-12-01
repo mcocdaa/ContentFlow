@@ -1,0 +1,255 @@
+{
+  "episode_id": "ep034",
+  "series_id": "modern_cultivation_discipline",
+  "title": "没钱怎么现代修仙？我绑定自律系统，喝白开水硬生生筑基了！",
+  "target_total_duration_sec": 70.44,
+  "hybrid_mix": {
+    "yike_hero_shots": 1,
+    "yike_duration_sec": 5.0,
+    "zhipu_broll_and_climax_shots": 4,
+    "zhipu_duration_sec": 20.44,
+    "html_canvas_scenes": 4,
+    "html_canvas_duration_sec": 45.0,
+    "estimated_cash_cost_cny": 0.0
+  },
+  "shots": [
+    {
+      "shot_id": "shot_01",
+      "scene_id": "scene_01_water_qi_hook",
+      "shot_type": "i2v",
+      "duration_sec": 5.0,
+      "prompt": "Keep the exact young man in clean white crewneck t-shirt, neat dark hair, and bright sunlit apartment desk from the reference image. Calmly taking a sip from a clear glass of plain water, radiant golden and cyan spiritual Qi shockwave rings suddenly burst outward from his hand, swirling luminous energy ribbons around the sunny desk while paper sticky notes flutter weightlessly into the air, his eyes flashing bright azure-gold with dramatic camera push-in. High-energy shonen anime clarity, bright vibrant light, no text, no watermark.",
+      "location_id": "loc_sunlit_dorm",
+      "character_ids": ["lin_yuan"],
+      "first_frame_path": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "last_frame_path": null,
+      "budget_tier": "balanced",
+      "preferred_provider": "yike_cli",
+      "preferred_model": "wan3.0-video",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "谁说没钱就不能现代修仙？我喝口白开水都能聚灵气！",
+          "start_sec": 0.2,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "radiant Qi burst chime"
+    },
+    {
+      "shot_id": "shot_02",
+      "scene_id": "scene_02_system_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 12.0,
+      "prompt": "60FPS HTML5 Canvas Modern Cultivation System HUD comparing ¥38.50 wallet balance vs ¥99,999 luxury spirit stone, unlocking zero-cash discipline tasks with real-time Qi rewards",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["lin_yuan", "system_ai"],
+      "html_entry": "projects/034_modern_cultivation_discipline_ep1/design/shot_02_system_hud/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "灵石十万一颗买不起，好在我激活了零元自律修仙系统。",
+          "start_sec": 0.3,
+          "end_sec": 5.5
+        },
+        {
+          "speaker": "system_ai",
+          "text": "零点早睡加一百五灵气，忍住不喝奶茶再加两百八！",
+          "start_sec": 6.0,
+          "end_sec": 11.4
+        }
+      ],
+      "ambient_sfx": "futuristic UI unlock tone"
+    },
+    {
+      "shot_id": "shot_03",
+      "scene_id": "scene_03_elixir_window",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright vibrant modern shonen anime shot outside a sleek glass luxury cultivation boutique window glowing with floating emerald elixir orbs in the background, while a simple clear cup of plain pure water sits boldly in crisp morning sunlight on a railing in the foreground, sparkling light motes, clean anime style, no text, no people",
+      "location_id": "loc_sunlit_dorm",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "别人花几十万买丹药，我就一杯凉白开加狠人作息。",
+          "start_sec": 0.25,
+          "end_sec": 4.8
+        }
+      ],
+      "ambient_sfx": "crisp urban breeze"
+    },
+    {
+      "shot_id": "shot_04",
+      "scene_id": "scene_04_30day_log_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.0,
+      "prompt": "60FPS HTML5 Canvas 30-day self-discipline check-in dashboard showing savings jumping ¥38.50->¥1,260 and cultivation level rising rapidly from Qi Stage 1 to Stage 6",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai"],
+      "html_entry": "projects/034_modern_cultivation_discipline_ep1/design/shot_04_check_in_log/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "坚持打卡三十天，钱包不光多攒了一千二，修为还连破三层！",
+          "start_sec": 0.3,
+          "end_sec": 10.2
+        }
+      ],
+      "ambient_sfx": "level-up chime cascade"
+    },
+    {
+      "shot_id": "shot_05",
+      "scene_id": "scene_05_pushup_qi",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "High-brightness shonen anime closeup on a sunny hardwood apartment floor as determined athletic hands finish a crisp pushup, luminous golden and sky-cyan energy shockwaves rippling outward cleanly across the sunlit wood grain, dust particles lifting dramatically upward, zero gore, no text",
+      "location_id": "loc_sunlit_dorm",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "每天一百个标准俯卧撑，筋骨都在冒金光！",
+          "start_sec": 0.25,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "punchy energy pulse"
+    },
+    {
+      "shot_id": "shot_06",
+      "scene_id": "scene_06_battle_stats_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 12.0,
+      "prompt": "60FPS HTML5 Canvas side-by-side comparison battle panel: Pay-to-Win Cultivator (staying up till 3AM = blocked meridians) vs Zero-Cost Discipline Cultivator (99.8% purity = Foundation Breakthrough ready)",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai", "lin_yuan"],
+      "html_entry": "projects/034_modern_cultivation_discipline_ep1/design/shot_06_compare_panel/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "system_ai",
+          "text": "氪金组凌晨三点刷手机，灵脉直接淤堵百分之四十。",
+          "start_sec": 0.3,
+          "end_sec": 5.7
+        },
+        {
+          "speaker": "lin_yuan",
+          "text": "而我白开水配规律作息，灵气纯度拉满直接冲击筑基！",
+          "start_sec": 6.1,
+          "end_sec": 11.4
+        }
+      ],
+      "ambient_sfx": "dramatic synth riser"
+    },
+    {
+      "shot_id": "shot_07",
+      "scene_id": "scene_07_water_resonance",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright radiant modern anime macro shot of a clear glass cup filled with pure water sitting in golden morning sunbeams on a wooden table, water surface resonating with luminous concentric golden-cyan ripples and floating light sparks as foundation breakthrough begins, zero text, no people",
+      "location_id": "loc_sunlit_dorm",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "第三十天一早，水杯嗡的一声直接亮起了金环！",
+          "start_sec": 0.25,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "crystalline resonance ring"
+    },
+    {
+      "shot_id": "shot_08",
+      "scene_id": "scene_08_foundation_breakthrough",
+      "shot_type": "i2v",
+      "duration_sec": 5.11,
+      "prompt": "Keep the exact solo young man in white crewneck t-shirt holding a clear cup of pure water with radiant golden-cyan cultivation halo behind him from the reference image. Luminous golden energy waves swirl cleanly upward around him in bright morning sunlight as golden Qi rings pulse outward, triumphant shonen anime breakthrough energy, solo figure only, zero gore, no text, no watermark",
+      "location_id": "loc_sunlit_dorm",
+      "character_ids": ["lin_yuan"],
+      "first_frame_path": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_02_solo_breakthrough.png",
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "一分钱没充，全靠自律喝水——当场金光筑基！",
+          "start_sec": 0.25,
+          "end_sec": 4.8
+        }
+      ],
+      "ambient_sfx": "golden breakthrough chime"
+    },
+    {
+      "shot_id": "shot_09",
+      "scene_id": "scene_09_skill_vote_outro",
+      "shot_type": "html_canvas",
+      "duration_sec": 10.0,
+      "prompt": "60FPS HTML5 Canvas interactive Episode 2 skill-unlock vote card keeping bottom y=900..1080 open for subtitles",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["lin_yuan", "system_ai"],
+      "html_entry": "projects/034_modern_cultivation_discipline_ep1/design/shot_09_vote_outro/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "第二集你想先解锁哪门神通？评论区扣一二三，关注看我零元渡劫！",
+          "start_sec": 0.4,
+          "end_sec": 9.2
+        }
+      ],
+      "ambient_sfx": "upbeat triumphant chord"
+    }
+  ]
+}

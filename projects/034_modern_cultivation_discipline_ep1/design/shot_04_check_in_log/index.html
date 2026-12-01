@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep034 Shot 04 — 30天自律打卡攒钱破境面板（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="30天自律打卡与修为攀升面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0;
+
+      const REALMS = [
+        { minDay: 1, name: '炼气一层', color: '#475569', bg: '#f1f5f9', tag: '入门起步' },
+        { minDay: 10, name: '炼气三层', color: '#0284c7', bg: '#e0f2fe', tag: '连破一境 ↑' },
+        { minDay: 20, name: '炼气五层', color: '#059669', bg: '#d1fae5', tag: '灵气暴涨 ↑↑' },
+        { minDay: 28, name: '炼气六层 · 圆满', color: '#b45309', bg: '#fef3c7', tag: '连破三层 ⚡' }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 180, cy = 48, cw = 1560, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('零元极简自律修仙系统 · 30天打卡战报', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const prog = easeOutCubic((sec - 0.4) / 7.8);
+        const daysDone = Math.max(1, Math.min(30, Math.floor(1 + prog * 29.01)));
+        const savings = 38.5 + prog * (1260.0 - 38.5);
+        let realm = REALMS[0];
+        for (const r of REALMS) {
+          if (daysDone >= r.minDay) realm = r;
+        }
+
+        ctx.fillStyle = daysDone >= 30 ? '#059669' : '#0284c7';
+        rrect(cx + cw - 336, cy + 23, 292, 50, 12);
+        ctx.fill();
+        txt(`连续打卡：第 ${String(daysDone).padStart(2, '0')} / 30 天`, cx + cw - 190, cy + 56, 23, 800, '#ffffff', 'center');
+
+        // Top metrics row (y=168 .. 338)
+        const boxY = cy + 120, boxH = 166, halfW = (cw - 116) / 2;
+
+        // Left: Wallet savings
+        ctx.fillStyle = '#ecfdf5';
+        rrect(cx + 44, boxY, halfW, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#6ee7b7';
+        ctx.lineWidth = 2;
+        rrect(cx + 44, boxY, halfW, boxH, 18);
+        ctx.stroke();
+        txt('零元打卡 · 钱包累计储蓄', cx + 76, boxY + 44, 23, 700, '#047857');
+        txt(`¥ ${savings.toFixed(2)}`, cx + 76, boxY + 112, 62, 900, '#059669');
+        txt(`较第 1 天净省 +¥ ${(savings - 38.5).toFixed(2)}（戒奶茶+早睡）`, cx + 76, boxY + 148, 21, 700, '#065f46');
+
+        // Right: Realm progression
+        ctx.fillStyle = realm.bg;
+        rrect(cx + 44 + halfW + 28, boxY, halfW, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = realm.color;
+        ctx.lineWidth = 2.5;
+        rrect(cx + 44 + halfW + 28, boxY, halfW, boxH, 18);
+        ctx.stroke();
+        txt('当前修为境界（实时突破）', cx + 76 + halfW + 28, boxY + 44, 23, 700, '#334155');
+        txt(realm.name, cx + 76 + halfW + 28, boxY + 110, 54, 900, realm.color);
+        txt(realm.tag, cx + 76 + halfW + 28, boxY + 148, 22, 800, realm.color);
+
+        // 30-Day Check-In Matrix (6 cols x 5 rows = 30 tiles) inside y=366..782
+        const gridX = cx + 44, gridY = boxY + boxH + 28;
+        const gridW = cw - 88;
+        const cols = 10, rows = 3, gapX = 14, gapY = 14;
+        const tileW = (gridW - gapX * (cols - 1)) / cols;
+        const tileH = 114;
+
+        for (let i = 0; i < 30; i++) {
+          const d = i + 1;
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const tx = gridX + col * (tileW + gapX);
+          const ty = gridY + row * (tileH + gapY);
+          const checked = d <= daysDone;
+          const isMilestone = d === 10 || d === 20 || d === 30;
+          const justChecked = d === daysDone && daysDone < 30;
+
+          ctx.fillStyle = checked ? (isMilestone ? '#fef3c7' : '#d1fae5') : '#f8fafc';
+          rrect(tx, ty, tileW, tileH, 14);
+          ctx.fill();
+
+          ctx.strokeStyle = justChecked ? '#0284c7' : (checked ? (isMilestone ? '#f59e0b' : '#10b981') : '#cbd5e1');
+          ctx.lineWidth = justChecked || (checked && isMilestone) ? 3 : 1.5;
+          rrect(tx, ty, tileW, tileH, 14);
+          ctx.stroke();
+
+          txt(`D${String(d).padStart(2, '0')}`, tx + tileW / 2, ty + 38, 22, 800, checked ? '#0f172a' : '#94a3b8', 'center');
+          if (checked) {
+            txt(isMilestone ? '破境!' : '✓ 灵气', tx + tileW / 2, ty + 78, isMilestone ? 23 : 20, 900, isMilestone ? '#b45309' : '#059669', 'center');
+          } else {
+            txt('待打卡', tx + tileW / 2, ty + 78, 19, 600, '#cbd5e1', 'center');
+          }
+        }
+
+        // Bottom Qi progress bar inside card (y=750..836)
+        const barY = gridY + rows * (tileH + gapY) + 12;
+        const barW = gridW;
+        ctx.fillStyle = '#e2e8f0';
+        rrect(gridX, barY, barW, 44, 22);
+        ctx.fill();
+
+        const fillW = Math.max(44, barW * (daysDone / 30));
+        const barGrad = ctx.createLinearGradient(gridX, barY, gridX + fillW, barY);
+        barGrad.addColorStop(0, '#0284c7');
+        barGrad.addColorStop(0.6, '#10b981');
+        barGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = barGrad;
+        rrect(gridX, barY, fillW, 44, 22);
+        ctx.fill();
+        txt(`丹田纯度蓄能：${Math.round((daysDone / 30) * 100)}%（白开水 + 早睡 + 俯卧撑）`, gridX + barW / 2, barY + 30, 22, 900, '#ffffff', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

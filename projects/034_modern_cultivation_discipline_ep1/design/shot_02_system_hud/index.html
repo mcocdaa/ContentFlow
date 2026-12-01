@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep034 Shot 02 — 零元极简自律修仙系统 HUD（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="极简自律修仙系统HUD面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 12.0;
+
+      const TASKS = [
+        { code: 'TASK 01', name: '00:00 前断网早睡（拒绝修仙熬夜）', reward: '+150 先天灵气', start: 5.5, hot: [5.7, 7.6] },
+        { code: 'TASK 02', name: '忍住不点凌晨全糖奶茶外卖', reward: '+280 灵脉纯净度', start: 7.4, hot: [7.6, 9.8] },
+        { code: 'TASK 03', name: '100 个标准俯卧撑 + 500ml 白开水', reward: '+400 筑基体魄', start: 9.2, hot: [9.5, 12.0] }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // High-brightness clean tech cultivation background
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle cyan Qi grid
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard card strictly above y=882 (y=900..1080 reserved for SRT subtitles)
+        const cx = 180, cy = 48, cw = 1560, ch = 828;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Top HUD Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 98, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 28, 12, 42, 4);
+        ctx.fill();
+        txt('零元极简自律修仙系统 · V1.0', cx + 70, cy + 61, 34, 900, '#ffffff', 'left');
+
+        const badgeReady = sec >= 2.8;
+        ctx.fillStyle = badgeReady ? '#059669' : '#d97706';
+        rrect(cx + cw - 340, cy + 24, 296, 50, 12);
+        ctx.fill();
+        txt(badgeReady ? '绑定成功 · 零元路线开启' : '检测宿主余额中…', cx + cw - 192, cy + 57, 22, 800, '#ffffff', 'center');
+
+        // Split comparison row (y=170 .. 346)
+        const boxY = cy + 124, boxH = 176, halfW = (cw - 116) / 2;
+
+        // Left box: Host asset
+        ctx.fillStyle = '#f8fafc';
+        rrect(cx + 44, boxY, halfW, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        rrect(cx + 44, boxY, halfW, boxH, 18);
+        ctx.stroke();
+        txt('宿主当前可用资产', cx + 76, boxY + 46, 23, 700, '#475569');
+        txt('¥ 38.50', cx + 76, boxY + 114, 62, 900, '#0f766e');
+        txt('外加自来水烧开的白开水 1 杯', cx + 76, boxY + 152, 22, 600, '#64748b');
+
+        // Right box: Traditional cost
+        ctx.fillStyle = '#fff5f5';
+        rrect(cx + 44 + halfW + 28, boxY, halfW, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#fca5a5';
+        ctx.lineWidth = 2;
+        rrect(cx + 44 + halfW + 28, boxY, halfW, boxH, 18);
+        ctx.stroke();
+        txt('传统仙界入门极品灵石价格', cx + 76 + halfW + 28, boxY + 46, 23, 700, '#991b1b');
+        txt('¥ 99,999+', cx + 76 + halfW + 28, boxY + 114, 62, 900, '#dc2626');
+        txt('氪金买丹药？买不起，直接跳过！', cx + 76 + halfW + 28, boxY + 152, 22, 700, '#b91c1c');
+
+        // Route override banner (appears smoothly at t>=2.5s)
+        const bannerIn = ease((sec - 2.4) / 0.4);
+        if (bannerIn > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = bannerIn;
+          const by = boxY + boxH + 22;
+          const bgBanner = ctx.createLinearGradient(cx + 44, by, cx + cw - 44, by);
+          bgBanner.addColorStop(0, '#0f766e');
+          bgBanner.addColorStop(1, '#0284c7');
+          ctx.fillStyle = bgBanner;
+          rrect(cx + 44, by, cw - 88, 66, 14);
+          ctx.fill();
+          txt('▶ 已切换隐藏路线：【生活习惯即灵力】 每天省钱 + 自律打卡 = 等效极品灵石！', cx + cw / 2, by + 43, 27, 900, '#fef08a', 'center');
+          ctx.restore();
+        }
+
+        // Daily task cards (y=414 .. 846)
+        const listY = cy + 414, rowH = 114, gap = 18;
+        TASKS.forEach((task, idx) => {
+          const appear = ease((sec - task.start) / 0.35);
+          if (appear <= 0.001) return;
+          const ry = listY + idx * (rowH + gap);
+          const isHot = sec >= task.hot[0] && sec <= task.hot[1];
+          const pulse = isHot ? (0.5 + 0.5 * Math.sin(sec * 7.0)) : 0;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate((1 - appear) * 28, 0);
+
+          ctx.fillStyle = isHot ? '#ecfdf5' : '#f8fafc';
+          rrect(cx + 44, ry, cw - 88, rowH, 16);
+          ctx.fill();
+
+          ctx.strokeStyle = isHot ? `rgba(5, 150, 105, ${(0.6 + 0.4 * pulse).toFixed(3)})` : '#dbe5f1';
+          ctx.lineWidth = isHot ? 3.5 : 1.5;
+          rrect(cx + 44, ry, cw - 88, rowH, 16);
+          ctx.stroke();
+
+          ctx.fillStyle = isHot ? '#059669' : '#0f172a';
+          rrect(cx + 68, ry + 25, 156, 64, 12);
+          ctx.fill();
+          txt(task.code, cx + 146, ry + 67, 25, 900, '#ffffff', 'center');
+
+          txt(task.name, cx + 250, ry + 68, 33, 800, '#0f172a', 'left');
+
+          ctx.fillStyle = '#fef3c7';
+          rrect(cx + cw - 390, ry + 26, 320, 62, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          rrect(cx + cw - 390, ry + 26, 320, 62, 12);
+          ctx.stroke();
+          txt(task.reward, cx + cw - 230, ry + 66, 26, 900, '#b45309', 'center');
+
+          ctx.restore();
+        });
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>
