@@ -1,0 +1,40 @@
+{
+  "project_id": "037_anti_imposter_captcha_sitcom",
+  "series_id": "trio_sitcom",
+  "name": "大肥鱼：“混进真人类！”3题测出谁摸鱼？结果把服务器测爆了",
+  "tagline": "AI客服群凌晨防伪人验证码抓卧底：大肥鱼甩出3题测全员，结果把人类老板摸鱼日志和自己服务器全测爆了！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "target_schedule_at": "2026-12-06T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 69.0,
+  "description": "凌晨两点AI客服群亮起「真人类混入」红灯！大肥鱼拍桌立军令状，直接甩出《反伪人验证码系统 v3.7》连测三关：①甲方“改大气点”怎么回；②九宫格找出真正下班不看消息的卧底；③面对“写脚本帮我把昨晚没睡的觉补回来”怎么答！结果大肥鱼在终极关当场触发“服务器繁忙，我要去买关东煮”破防警报，直到系统翻出第2关第7格的工位日志……\n二刷细节核对：1. 第2关第7格右下角小票写了几号工位？ 2. 大肥鱼桌下藏的是什么饮品？ 3. 你觉得群里下一个被测成真人类的是谁？",
+  "creative_spec": {
+    "archetype": "hybrid_trio_sitcom_anti_imposter_captcha_test",
+    "setting": "亮色晴空赛博茶水间与 60FPS HTML5 Canvas 反伪人验证码测试庭混插片场（大肥鱼 + Gemini猫娘 + 系统审讯AI）",
+    "episode_hook": "“混进真人类”反图灵验证码3关审讯：大肥鱼审问Gemini猫娘，反把自己测出99.8%摸鱼脑回路并牵出工位00号老板",
+    "meme_source": "融合实时热榜「伪人上网验证码测试」与「AI群像喜剧」高互动结构，全程零现金多引擎混插制片（100%原创无血腥无商业IP）",
+    "series_id": "trio_sitcom"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep037",
+    "style": "vivid_scene",
+    "headline": "群里混进真人类？\n3关验证码捉鬼\n大肥鱼先露馅了！",
+    "badge": "反伪人实测",
+    "tags": ["0元硬核整活", "二刷第7格彩蛋"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep037_反伪人验证码_final.mp4",
+    "cover": "delivery/Ep037_反伪人验证码_cover.jpg",
+    "cover_16x9": "delivery/Ep037_反伪人验证码_cover.jpg",
+    "cover_4x3": "delivery/Ep037_反伪人验证码_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep037_反伪人验证码_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_ai_sitcom"
+  }
+}

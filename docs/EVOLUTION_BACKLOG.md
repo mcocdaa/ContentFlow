@@ -262,3 +262,7 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
   * **Root Cause 修复 1（`AuthVault.verify_bilibili_session` / `get_platform_status`）**：将单次易超时请求升级为最多 `3` 次退避重试（仅对 `RequestException` / `429` / `5xx` / `-509` / `ValueError` 重试，对确定性 `-101` 失效或非瞬态 4xx 零重试直接返回），并向状态字典与 `cli.py auth-status` 透传 `verified_online`、`api_code` 与 `verify_error`，彻底消除网络瞬时抖动误报Cookie过期。
   * **Root Cause 修复 2（`BilibiliAnalytics.fetch_creator_archives`）**：接入按 `pn` 自动全量翻页、瞬态网络/限流重试与按 `bvid`/`aid` 跨页去重，根治 `ps=30` 单页截断早期公开稿件并导致 `totals` 少算的问题（实测全量拉齐 **`33`** 稿：`22` 已公开 + **`11/11`** 已过审 `state=-40` 待发至 `12-12`，合计 `2,109` 播 / `50` 赞 / `4` 币 / `10` 藏 / `61` 评）。
   * **门禁与单测**：新增 2 项全离线单测（覆盖瞬态重试、`-101` 不重试、`verify_error` 透传、跨页去重与 `fetch_all_pages=False`），全仓 `ruff format/check`（`80` 文件）、`mypy`（`59` 文件）与 `pytest -v`（**`178 passed in 309.67s`**）全部通过。
+* ✅ **Ep037（`037_anti_imposter_captcha_sitcom`）零现金混合交付与频道增长基建升级（`BV1MZ1kzYE3t` @ `2026-12-06 18:30 CST`）**
+  * **新作全流程闭环**：沿用「2K 可灵图生图主角锚点 + 4 段免费智谱 `CogVideoX-flash` 去角标 1080P 动态片段 + 5 幕确定性 60fps HTML5 Canvas 反伪人验证码审计场景 + Edge-TTS `-14 LUFS` 混音」零现金管线产出 `68.967s` 满帧成片，通过 `cli.py quality-check` **`98.0 / 100 [S / VIRAL_READY]`**，经官方网页表单完成提交并回读 `BV1MZ1kzYE3t`（`含AI生成内容`、`16:9` `mae=1.14` / `4:3` `mae=1.24` 双封面一致）。
+  * **排期优化与个人空间转化**：完成 `027 / 029 / 030 / 031` 定时档期调优，使 `12-02..12-13` 保持 12 日零断档；同步升级空间个性签名、精选置顶（`BV1CqyhzWEhR`）及新建系列「AI合租搞笑日常」（`series_id=5200233` 已收录 5 部公开合租喜剧，`cli.py analytics` 全量零 PII 回读 `34` 稿 / `0` 退回）。
+

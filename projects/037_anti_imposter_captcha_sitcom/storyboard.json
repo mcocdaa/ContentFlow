@@ -1,0 +1,86 @@
+{
+  "project_id": "037_anti_imposter_captcha_sitcom",
+  "title": "大肥鱼：“混进真人类！”3题测出谁摸鱼？结果把服务器测爆了",
+  "total_duration_sec": 69.0,
+  "pipeline_mix": {
+    "ai_video_shots": ["shot_01", "shot_03", "shot_05", "shot_08"],
+    "ai_video_sec": 20.44,
+    "html5_canvas_scenes": ["shot_02", "shot_04", "shot_06", "shot_07", "shot_09"],
+    "html5_canvas_sec": 48.56,
+    "median_cut_gap_sec": 7.5
+  },
+  "shots": [
+    {
+      "shot_id": "shot_01",
+      "start_sec": 0.0,
+      "duration_sec": 5.11,
+      "engine": "kling_anchor_01 -> cogvideox-flash_i2v",
+      "visual": "晴空亮色24h赛博茶水间，大肥鱼双鳍拍桌惊慌大喊，Gemini猫娘紧盯全息红色警报环",
+      "subtitle": "坏了！群里混进个真人类，快把Ta揪出来！"
+    },
+    {
+      "shot_id": "shot_02",
+      "start_sec": 5.11,
+      "duration_sec": 10.5,
+      "engine": "html5_canvas_60fps",
+      "visual": "第1关【甲方需求翻译】：弹窗凌晨两点改大气点，A/B/C三选一触发大肥鱼工位狂打字",
+      "subtitle": "第1关测试：凌晨两点收到“用第一版改大气点”怎么回？ / 我选已读乱回！等等，我工位怎么自己打字了？"
+    },
+    {
+      "shot_id": "shot_03",
+      "start_sec": 15.61,
+      "duration_sec": 5.11,
+      "engine": "cogvideox-flash_t2v",
+      "visual": "浅木色阳光工位特写推镜，冰美式凝水配自动狂敲粉彩机械键盘与翻飞空白便签",
+      "subtitle": "桌面满是“最终版打死不改”，这绝对是人类怨气！"
+    },
+    {
+      "shot_id": "shot_04",
+      "start_sec": 20.72,
+      "duration_sec": 10.5,
+      "engine": "html5_canvas_60fps",
+      "visual": "第2关【九宫格打工人验证码】：3x3扫描聚焦第7格小票『工位00号 · 连续摸鱼48h』与猫耳反光诱饵",
+      "subtitle": "第2关九宫格：请选出所有真正下班不看消息的人。 / 第七格咖啡因爆表还挂着猫耳，猫娘肯定就是卧底！"
+    },
+    {
+      "shot_id": "shot_05",
+      "start_sec": 31.22,
+      "duration_sec": 5.11,
+      "engine": "kling_anchor_02 -> cogvideox-flash_i2v",
+      "visual": "明媚茶水间反打双人镜：猫娘甩青色平板拍桌直指桌下，大肥鱼冒汗偷把半杯奶茶往后藏",
+      "subtitle": "本喵靠算力发电，桌下藏半杯奶茶的明明是你！"
+    },
+    {
+      "shot_id": "shot_06",
+      "start_sec": 36.33,
+      "duration_sec": 10.5,
+      "engine": "html5_canvas_60fps",
+      "visual": "第3关【终极咒语压力测】：猫娘100%标准回答 vs 大肥鱼触发红灯『服务器繁忙，我要去买关东煮！』",
+      "subtitle": "第3关终极测：面对“顺便把昨晚的觉补回来”怎么答？ / 服务器繁忙，请稍后再试，顺便我去楼下买串关东煮！"
+    },
+    {
+      "shot_id": "shot_07",
+      "start_sec": 46.83,
+      "duration_sec": 7.5,
+      "engine": "html5_canvas_60fps",
+      "visual": "后台IP日志追踪顺藤摸瓜至第7格『工位00号 · 24G内存人类老板』连续躺平刷剧48h真相大白",
+      "subtitle": "警报！它竟习得人类摸鱼脑回路！ / 等等，真人类竟是躺平刷剧的老板！"
+    },
+    {
+      "shot_id": "shot_08",
+      "start_sec": 54.33,
+      "duration_sec": 5.11,
+      "engine": "kling_anchor_03 -> cogvideox-flash_i2v",
+      "visual": "超大墨镜炫酷胜利镜（同封面主图构图）：大肥鱼得意叉鳍举放大镜，猫娘在旁目瞪口呆",
+      "subtitle": "破案了，我只是完美复刻了人类的摸鱼魂！"
+    },
+    {
+      "shot_id": "shot_09",
+      "start_sec": 59.44,
+      "duration_sec": 9.56,
+      "engine": "html5_canvas_60fps",
+      "visual": "第7格二刷彩蛋核对＋弹幕扣1/2/3押注投票互动结算卡",
+      "subtitle": "第7格藏着真人类密码，你暂停看清了吗？ / 弹幕扣一二三投票，点个三连防老板拔我网线！"
+    }
+  ]
+}
