@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import subprocess
 import sys
 import wave
@@ -17,7 +18,10 @@ from PIL import Image, ImageDraw
 from config.settings import CONTENTFLOW_ROOT
 from core.aesthetic_evaluator import release_pyiqa_models
 from core.bgm_hunter import BilibiliBgmHunter
-from core.competitor_benchmark import CompetitorBenchmarkEngine
+from core.competitor_benchmark import (
+    CompetitorBenchmarkEngine,
+    _resolve_default_analytics_snapshot,
+)
 from core.cover_designer import CoverDesigner
 from core.episode_assembler import (
     ActSpec,
@@ -599,3 +603,111 @@ def test_telemetry_attribution_cli_and_beat_punch_pacing(tmp_path: Path) -> None
     assert pacing_punch["scene_cuts"] >= 3.0
     assert pacing_punch["zoom_or_spatial_cuts"] >= 3.0
     assert pacing_punch["cuts_per_10s"] >= 6.0
+
+
+def test_default_analytics_snapshot_portability_and_env_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ensures DEFAULT_ANALYTICS_SNAPSHOT is portable (Path.home()) and honors CONTENTFLOW_ANALYTICS_SNAPSHOT."""
+    fake_home = tmp_path / "fake_home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.delenv("CONTENTFLOW_ANALYTICS_SNAPSHOT", raising=False)
+
+    expected_default = fake_home / ".contentflow" / "accounts" / "analytics" / "bilibili_latest.json"
+    assert _resolve_default_analytics_snapshot() == expected_default
+
+    # Whitespace-only env var falls back cleanly to ~/.contentflow/...
+    monkeypatch.setenv("CONTENTFLOW_ANALYTICS_SNAPSHOT", "   ")
+    assert _resolve_default_analytics_snapshot() == expected_default
+
+    # Tilde expansion in CONTENTFLOW_ANALYTICS_SNAPSHOT
+    monkeypatch.setenv("CONTENTFLOW_ANALYTICS_SNAPSHOT", "~/custom_analytics/snap.json")
+    expected_env_snap = fake_home / "custom_analytics" / "snap.json"
+    assert _resolve_default_analytics_snapshot() == expected_env_snap
+
+    # Fresh import honors HOME and CONTENTFLOW_ANALYTICS_SNAPSHOT without hardcoded user paths
+    env_default = {k: v for k, v in os.environ.items() if k != "CONTENTFLOW_ANALYTICS_SNAPSHOT"}
+    env_default["HOME"] = str(fake_home)
+    env_default["USERPROFILE"] = str(fake_home)
+    proc_default = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from core.competitor_benchmark import DEFAULT_ANALYTICS_SNAPSHOT; print(DEFAULT_ANALYTICS_SNAPSHOT)",
+        ],
+        cwd=str(CONTENTFLOW_ROOT),
+        env=env_default,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert Path(proc_default.stdout.strip()) == expected_default
+
+    env_override = {**env_default, "CONTENTFLOW_ANALYTICS_SNAPSHOT": "~/custom_analytics/snap.json"}
+    proc_override = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from core.competitor_benchmark import DEFAULT_ANALYTICS_SNAPSHOT; print(DEFAULT_ANALYTICS_SNAPSHOT)",
+        ],
+        cwd=str(CONTENTFLOW_ROOT),
+        env=env_override,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert Path(proc_override.stdout.strip()) == expected_env_snap
+
+    # analyze_telemetry_attribution() honors CONTENTFLOW_ANALYTICS_SNAPSHOT dynamically,
+    # while explicit analytics_json_path takes precedence
+    expected_env_snap.parent.mkdir(parents=True, exist_ok=True)
+    expected_env_snap.write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-02T00:00:00+08:00",
+                "account": {"uid": "<REDACTED>"},
+                "archives": [
+                    {
+                        "bvid": "BV1env000001",
+                        "title": "【测试热舞整活】环境变量覆盖样本",
+                        "state": 0,
+                        "stat": {"view": 120, "like": 12},
+                        "diagnose": {"tm_stars": 4.5, "crash_rate_pct": 25.0, "full_play_ratio_pct": 60.0},
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    explicit_snap = tmp_path / "explicit.json"
+    explicit_snap.write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-02T01:00:00+08:00",
+                "account": {"uid": "<REDACTED>"},
+                "archives": [
+                    {
+                        "bvid": "BV1exp000002",
+                        "title": "【测试科普】显式参数优先样本",
+                        "state": 0,
+                        "stat": {"view": 50, "like": 5},
+                        "diagnose": {"tm_stars": 3.0, "crash_rate_pct": 40.0, "full_play_ratio_pct": 45.0},
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    engine = CompetitorBenchmarkEngine(root_dir=tmp_path)
+    env_report = engine.analyze_telemetry_attribution()
+    assert env_report["published_count"] == 1
+    assert env_report["top_episode"]["bvid"] == "BV1env000001"
+
+    explicit_report = engine.analyze_telemetry_attribution(explicit_snap)
+    assert explicit_report["published_count"] == 1
+    assert explicit_report["top_episode"]["bvid"] == "BV1exp000002"
