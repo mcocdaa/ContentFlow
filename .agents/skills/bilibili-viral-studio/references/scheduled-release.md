@@ -101,16 +101,28 @@ flock -x /tmp/cf-operations.lock ./.venv/bin/python .agents/skills/bilibili-vira
 
 其他明确的参数错误可按脱敏的 `code` 和 `reason` 修正。若原回执为 `rejected`、已修正原因并再次只读确认平台无同稿，才使用 `--submit --retry-rejected` 显式发起一次提交。该参数不适用于上述 412 流程。
 
-### 官网网页表单投稿（`official_web`）实测避坑清单（026–029 验证）
+### 官网网页表单投稿（`official_web`）实测避坑清单（026–034 验证）
 
 1. **门禁路径与时间戳要求**：`schedule_after_queue.py` 硬门禁读取 `output/quality_check.json`（非 `delivery/quality_report.json`），且校验最终 MP4 与双封面文件的 `mtime <= evaluated_at`。
 2. **旧接口 `21001` 切换官网表单**：当 `/x/vu/web/add/v3` 附带 `human_type2` 与 `creation_statement: {id:1}` 返回 `21001` 时，直接改走已登录官方创作中心 `/platform/upload/video/frame`（Playwright 固定 `timezoneId: 'Asia/Shanghai'`），提交成功取得 BVID 后将脱敏受理证据写入 `output/creator-reconciliation/official-form.json`，再运行 `--record-readback`。
-3. **关闭通知引导遮罩**：视频上传完毕后弹出的通知引导遮罩「知道了」会拦截后续点击，选择封面、分区或定时按钮前必须显式点击关闭「知道了」。
-4. **双封面动态 DOM 定位**：封面编辑弹窗上传 `首页推荐封面（4:3）` 后会卸载首个 `<input type="file">`，定位 `4:3` 与 `16:9` 上传框时须按标题文案（`首页推荐封面（4:3）`、`个人空间封面（16:9）`）精确区分，不可硬编码索引。
-5. **话题专用标签校验**：部分系统话题词（如「动画短片」）会被网页吐司拦截（`当前tag为话题专用，不允许自定义添加`），输入标签后须逐项核对实际挂载标签数，如有替换须同步更新 `delivery/bilibili.md`。
-6. **双列时间选择器**：定时面板由 `.time-picker-body-wrp .time-picker-panel-select-wrp` 左右两列（小时、分钟）组成，须按 `.nth(0)` / `.nth(1)` 真实点击目标时刻并在回读时核验 `dtime_cst`。
+3. **上传就绪与完成判据**：若「上传视频」SPA 首屏延迟，先重载一次页面；选片后未进入「基本设置」时回退至 `.upload-area input[type="file"]`。轮询上传 100% 完成须核验可见的「更换视频」或位于 `.v-popover` 之外的精确「上传完成」，避免被浮层提示「不需等待上传完成哦~」误导；完成后显式关闭「知道了」引导遮罩再操作表单。
+4. **双封面容器定位与二次确认弹窗**：封面制作弹窗应直接向 `.ratio_4_3 input[type="file"]` 上传 4:3 首页推荐封面、向 `.ratio_16_9 input[type="file"]` 上传 16:9 个人空间封面（若 16:9 容器被动态卸载，则点击「个人空间封面（16:9）」后改传 `.cover-upload input[type="file"]`）。点击「完成」后若弹出 `.videoup-confirm-modal` 双比例确认弹窗，须自动点击其主确认按钮并等待弹窗关闭，不可硬编码 `<input type="file">` 索引。
+5. **话题专用标签校验**：部分系统话题词（如「动画短片」）会被网页吐司拦截（`当前tag为话题专用，不允许自定义添加`），输入标签后须耐心确认芯片落地（必要时补发 Enter `KeyboardEvent` 并记录吐司），如有替换须同步更新 `delivery/bilibili.md`。
+6. **跨月日历与双列时间选择器**：日期选择器须核对当前月头，跨月时点击切月箭头（`>`）并排除 disabled/prev/next/outside 灰字日期；时间面板由 `.time-picker-body-wrp .time-picker-panel-select-wrp` 左右两列（小时、分钟）组成，按 `.nth(0)` / `.nth(1)` 真实点击目标时刻并在回读时核验 `dtime_cst`。
 
 033 在官网入口选取 MP4 后，页面仍停留在“点击上传或将视频拖拽到此区域”，标题输入框没有出现。先核对同名稿件、草稿和上传列表。本次确认尚无本稿，把同一文件拖到可见的 `.upload-area` 后出现了标题框。最终核对上传列表只有一个分 P，再继续填写表单与提交（`BV1gi1ez1E23`，本地回执按 `.gitignore` 隔离）。[033 投递文案](../../../../projects/033_trio_foley_rain/delivery/bilibili.md)
+
+上述 026–034 官网投递避坑已沉淀为参数化 CLI 工具，直接解析项目 `brief.json` 与 `delivery/bilibili.md`（或 `--meta <json>`），无需外部 scratch 脚本。默认 `--dry` 只填表并做全字段 DOM 校验，不点击「立即投稿」；获准发布后追加 `--submit` 单次提交，遇验证码或登录跳转立即以退出码 `3` 中止（严禁绕过），受理后以 `0o600` 写入零 PII 的 `output/creator-reconciliation/official-form.json`，随后继续运行 `--record-readback` 回读校验。[官网网页自动投递脚本](../scripts/official_web_submit.cjs)
+
+```sh
+# 1. 安全预演（默认 --dry，填写并核验 DOM，不点击立即投稿）
+node .agents/skills/bilibili-viral-studio/scripts/official_web_submit.cjs \
+  --project projects/<project_id> --schedule-at YYYY-MM-DDTHH:MM:SS+08:00 --dry
+
+# 2. 获准后单次正式投稿（支持 --category 覆盖一级分类、--artifacts-dir 留存诊断截图）
+node .agents/skills/bilibili-viral-studio/scripts/official_web_submit.cjs \
+  --project projects/<project_id> --schedule-at YYYY-MM-DDTHH:MM:SS+08:00 --submit
+```
 
 ### 编辑已排期稿件的双封面
 
