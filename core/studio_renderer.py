@@ -36,20 +36,9 @@ from core.audio_mixer import mix_voice_with_bgm_and_sfx
 
 FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 FONT_REG = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
-DEFAULT_KLING_REF_CLIP = (
-    CONTENTFLOW_ROOT
-    / "projects"
-    / "005_transformer_noshiro_tutorial"
-    / "assets"
-    / "ai_clips"
-    / "noshiro_kling_v4_1080p_rife60.mp4"
-)
-DEFAULT_STUDIO_BG = (
-    CONTENTFLOW_ROOT / "projects" / "002_yowane_cicd" / "assets" / "decomposed_layers" / "layer_0_z0_background.jpg"
-)
-DEFAULT_CHASSIS_PNG = (
-    CONTENTFLOW_ROOT / "projects" / "002_yowane_cicd" / "assets" / "decomposed_layers" / "layer_1_z1_全息大屏底板.png"
-)
+DEFAULT_KLING_REF_CLIP: Optional[Path] = None
+DEFAULT_STUDIO_BG = CONTENTFLOW_ROOT / "library" / "scenes" / "default_studio_bg.jpg"
+DEFAULT_CHASSIS_PNG = CONTENTFLOW_ROOT / "library" / "props" / "holographic_whiteboard_chassis.png"
 
 
 def get_sc_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -422,9 +411,11 @@ def render_hologram_board_panel(
     return panel
 
 
-def extract_kling_motion_curves(num_samples: int, clip_path: Path = DEFAULT_KLING_REF_CLIP) -> Dict[str, np.ndarray]:
-    """Extracts optical-flow motion curves from Kling 4.0 clip with smooth harmonic fallback."""
-    if clip_path.exists():
+def extract_kling_motion_curves(
+    num_samples: int, clip_path: Optional[Path] = DEFAULT_KLING_REF_CLIP
+) -> Dict[str, np.ndarray]:
+    """Extracts optical-flow motion curves from a reference clip with smooth harmonic fallback."""
+    if clip_path is not None and clip_path.exists():
         cap = cv2.VideoCapture(str(clip_path))
         prev_gray = None
         head_dx: List[float] = []

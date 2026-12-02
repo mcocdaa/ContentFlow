@@ -50,7 +50,7 @@ def resolve_project_dir(project_name: str) -> Path:
         if c.name.startswith(f"{project_name}_"):
             return c
 
-    # Substring matching (e.g. "noshiro" -> "005_transformer_noshiro_tutorial")
+    # Substring matching (e.g. "demo" -> "001_demo_project")
     matched = [c for c in candidates if project_name.lower() in c.name.lower()]
     if len(matched) == 1:
         return matched[0]
@@ -821,10 +821,10 @@ def cmd_design_cover(args):
         res = designer.design_cover(
             base_image_path=b_path,
             output_path=target_out,
-            hook_line1=getattr(args, "hook_line1", None) or "把B站账号交给AI",
-            hook_line2=getattr(args, "hook_line2", None) or "连夜肝出大肥鱼",
-            hook_line3=getattr(args, "hook_line3", None) or "60帧纯享热舞！",
-            badge_text=getattr(args, "badge", None) or "AI接管账号实录",
+            hook_line1=getattr(args, "hook_line1", None) or "AI自动化制片实录",
+            hook_line2=getattr(args, "hook_line2", None) or "全流程高能亮点",
+            hook_line3=getattr(args, "hook_line3", None) or "60帧流畅成片！",
+            badge_text=getattr(args, "badge", None) or "ContentFlow 出品",
             bottom_tags=tags_list,
             cover_style=eff_style or "tech_split",
         )
@@ -916,7 +916,7 @@ def cmd_benchmark(args):
 def _configure_breakout_radar_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument(
         "--queries",
-        default="AI博弈实验,AI开源工具,DeepSeek大肥鱼,AI科幻短片",
+        default="AI博弈实验,AI开源工具,AI动画短剧,AI科幻短片",
         help="Comma-separated Bilibili WBI search queries",
     )
     parser.add_argument(
@@ -954,6 +954,11 @@ def _configure_breakout_radar_parser(parser: argparse.ArgumentParser) -> argpars
         help="Optional path to redacted Bilibili analytics JSON snapshot",
     )
     parser.add_argument(
+        "--studio-pack",
+        default=None,
+        help="Optional StudioPack JSON path for custom radar queries and keywords",
+    )
+    parser.add_argument(
         "--save",
         action="store_true",
         help="Save breakout_radar_latest.json and breakout_radar_latest.md to library/benchmarks/",
@@ -982,6 +987,7 @@ def cmd_breakout_radar(args: Any) -> int:
     engine = BreakoutRadarEngine(
         root_dir=CONTENTFLOW_ROOT,
         cookies={} if horse_race_only else None,
+        studio_pack=getattr(parsed_args, "studio_pack", None),
     )
 
     radar_report: dict[str, Any] | None = None
@@ -1064,7 +1070,7 @@ def cmd_audio_router_status(args: argparse.Namespace) -> int:
     """Displays sanitized configuration & fallback readiness for external speech & music providers."""
     from core.audio_router import AudioGenerationRouter
 
-    router = AudioGenerationRouter()
+    router = AudioGenerationRouter(studio_pack=getattr(args, "studio_pack", None))
     status = router.get_status()
 
     if getattr(args, "json", False):
@@ -1105,7 +1111,7 @@ def cmd_synthesize_speech(args: argparse.Namespace) -> int:
     """Synthesizes an expressive character speech clip via AudioGenerationRouter (K6)."""
     from core.audio_router import AudioGenerationRouter, SpeechRequest
 
-    router = AudioGenerationRouter()
+    router = AudioGenerationRouter(studio_pack=getattr(args, "studio_pack", None))
     req = SpeechRequest(
         text=args.text,
         output_path=args.output,
@@ -1348,9 +1354,9 @@ def main():
     p_fvideo.add_argument(
         "--pipeline", required=True, choices=["3d", "keyframe", "api"], help="Pipeline mode to execute"
     )
-    p_fvideo.add_argument("--project", required=True, help="Project name (e.g. transformer_noshiro_tutorial)")
+    p_fvideo.add_argument("--project", required=True, help="Project name (e.g. 001_demo_project)")
     p_fvideo.add_argument(
-        "--character", default="noshiro_reference.jpg", help="Character image filename in project assets"
+        "--character", default="character_reference.jpg", help="Character image filename in project assets"
     )
     p_fvideo.add_argument("--model", default=None, help="PMX model name, keyword (e.g. 'miku', 'luka'), or path")
     p_fvideo.add_argument("--motion", default=None, help="VMD dance motion name or path")
@@ -1539,6 +1545,7 @@ def main():
         "audio-router-status",
         help="Show sanitized status of external speech & music providers, character profiles, and zero-key fallbacks",
     )
+    p_ar.add_argument("--studio-pack", default=None, help="Optional StudioPack JSON path for custom voice profiles")
     p_ar.add_argument("--json", action="store_true", help="Output structured JSON status to stdout")
     p_ar.set_defaults(func=cmd_audio_router_status)
 
@@ -1552,8 +1559,9 @@ def main():
     p_synth.add_argument(
         "--character",
         default=None,
-        help="Character profile ID or alias (e.g. dafeiyu, gemini_neko, yowane_haku, 大肥鱼, 弱音)",
+        help="Character profile ID or alias (e.g. host_a, host_b, host_c, narrator, or custom StudioPack ID)",
     )
+    p_synth.add_argument("--studio-pack", default=None, help="Optional StudioPack JSON path for custom voice profiles")
     p_synth.add_argument(
         "--emotion",
         default=None,

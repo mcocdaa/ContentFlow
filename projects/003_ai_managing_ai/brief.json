@@ -69,6 +69,17 @@
     "github": "https://github.com/mcocdaa/TermFlow",
     "docs": "https://github.com/mcocdaa/TermFlow#readme"
   },
+  "cover_spec": {
+    "hook_line1": "怕AI幻觉删库跑路？",
+    "hook_line2": "2B手把手硬核拆解",
+    "hook_line3": "AI管AI四大护栏！",
+    "badge_text": "AI接管账号·第6期",
+    "bottom_tags": ["60FPS满帧", "MCP安全控制舱"],
+    "cover_style": "tech_split",
+    "base_image_candidates": ["library/characters/yorha_2b/thumbs_up/2b_thumbs_up_success.jpg"],
+    "hero_crop": [0.04, 0.68, 0.352],
+    "repair_whiteboard_artifact": false
+  },
   "deliverables": {
     "video_file": "projects/003_ai_managing_ai/delivery/3D手办2B拆解AI管理AI四大死穴_final.mp4",
     "cover_file": "projects/003_ai_managing_ai/delivery/3D手办2B拆解AI管理AI四大死穴_cover.jpg",

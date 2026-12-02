@@ -16,27 +16,21 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Any, Dict, Final, Literal, Optional, Protocol, Set
+from typing import Any, Dict, Final, Literal, Mapping, Optional, Protocol, Set, Union
 
 from aiohttp import WSMsgType, web
 
 from core.live_studio.danmaku import DanmakuEvent
-from core.live_studio.director import PERSONAS, DualAILiveDirector, PersonaTurn
+from core.live_studio.director import DualAILiveDirector, PersonaTurn
 from core.live_studio.safety import AI_DISCLOSURE_BANNER
+from core.studio_pack import StudioPack, load_studio_pack
 
 logger = logging.getLogger(__name__)
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent.parent
 STAGE_HTML_PATH: Final[Path] = Path(__file__).resolve().with_name("stage.html")
 
-CHARACTER_ASSETS: Final[Dict[str, str]] = {
-    "dafeiyu": "library/characters/deepseek_dafeiyu/dafeiyu_canonical_front.png",
-    "deepseek_dafeiyu": "library/characters/deepseek_dafeiyu/dafeiyu_canonical_front.png",
-    "gemini": "library/characters/gemini_neko/gemini_canonical_full.png",
-    "gemini_neko": "library/characters/gemini_neko/gemini_canonical_full.png",
-    "yowane": "library/characters/yowane_haku/master_reference.jpg",
-    "yowane_haku": "library/characters/yowane_haku/master_reference.jpg",
-}
+CHARACTER_ASSETS: Final[Dict[str, str]] = {}
 
 
 class DanmakuEventSource(Protocol):
@@ -58,8 +52,11 @@ class StageServer:
         room_id: Optional[int] = None,
         repo_root: Optional[Path] = None,
         allow_mock_inject: Optional[bool] = None,
+        character_assets: Optional[Mapping[str, str]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> None:
-        self.director = director or DualAILiveDirector()
+        pack = studio_pack if isinstance(studio_pack, StudioPack) else load_studio_pack(studio_pack)
+        self.director = director or DualAILiveDirector(studio_pack=pack)
         self.mode: Literal["mock", "live"] = mode
         self.room_id = room_id
         self.repo_root = Path(repo_root) if repo_root is not None else REPO_ROOT
@@ -68,9 +65,31 @@ class StageServer:
         self.active_speaker: Optional[str] = None
         self._ws_clients: Set[web.WebSocketResponse] = set()
 
+        assets_map: Dict[str, str] = {str(k).strip().lower(): str(v).strip() for k, v in CHARACTER_ASSETS.items()}
+        raw_pack_assets = pack.live_cast.get("character_assets")
+        if isinstance(raw_pack_assets, Mapping):
+            for k, v in raw_pack_assets.items():
+                key = str(k).strip().lower()
+                val = str(v).strip()
+                if key and val:
+                    assets_map[key] = val
+        for sid, profile in self.director.personas.items():
+            rel = (profile.portrait_rel or profile.cutout_rel).strip()
+            if rel:
+                assets_map.setdefault(sid.lower(), rel)
+                if profile.asset_key:
+                    assets_map.setdefault(profile.asset_key.lower(), rel)
+        if character_assets:
+            for k, v in character_assets.items():
+                key = str(k).strip().lower()
+                val = str(v).strip()
+                if key and val:
+                    assets_map[key] = val
+        self.character_assets: Dict[str, str] = assets_map
+
     def resolve_character_asset(self, name: str) -> Optional[Path]:
         """Resolve an allowlisted character asset key without allowing path traversal."""
-        rel_path = CHARACTER_ASSETS.get(name.strip().lower())
+        rel_path = self.character_assets.get(name.strip().lower())
         if rel_path is None:
             return None
         candidate = (self.repo_root / rel_path).resolve()
@@ -105,9 +124,8 @@ class StageServer:
             "ai_disclosure_banner": AI_DISCLOSURE_BANNER,
             "safety": self.director.safety_guard.get_stats(),
             "assets": {
-                "dafeiyu": "/assets/characters/dafeiyu",
-                "gemini": "/assets/characters/gemini",
-                "yowane": "/assets/characters/yowane",
+                profile.asset_key: f"/assets/characters/{profile.asset_key}"
+                for profile in self.director.personas.values()
             },
         }
 
@@ -125,7 +143,7 @@ class StageServer:
                     "tagline": profile.tagline,
                     "asset_url": f"/assets/characters/{profile.asset_key}",
                 }
-                for sid, profile in PERSONAS.items()
+                for sid, profile in self.director.personas.items()
             },
             "recent_turns": [t.to_dict() for t in self.director.history],
             "recent_danmaku": list(self.director.recent_danmaku),

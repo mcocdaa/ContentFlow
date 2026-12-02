@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runnable CLI launcher for the Dual-AI Interactive Livestream MVP (`DeepSeek 蓝色大肥鱼 × Gemini娘`).
+"""Runnable CLI launcher for the Multi-AI Interactive Livestream MVP.
 
 Examples:
     # Offline rehearsal for OBS Browser Source (zero API keys required)
@@ -54,7 +54,13 @@ def get_available_ram_mib() -> Optional[int]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Launch ContentFlow Dual-AI Interactive Livestream MVP (DeepSeek 蓝色大肥鱼 × Gemini娘)",
+        description="Launch ContentFlow Multi-AI Interactive Livestream MVP",
+    )
+    parser.add_argument(
+        "--studio-pack",
+        type=str,
+        default=None,
+        help="Optional external StudioPack JSON path for custom cast/personas/assets.",
     )
     parser.add_argument(
         "--mode",
@@ -145,16 +151,19 @@ async def run_live_mvp(args: argparse.Namespace) -> dict[str, object]:
         )
 
     highlights_path = Path(args.record_highlights) if args.record_highlights else None
+    studio_pack = getattr(args, "studio_pack", None)
     tracker = HighlightTracker(jsonl_path=highlights_path)
     director = DualAILiveDirector(
         highlight_tracker=tracker,
         follower_count=args.follower_count,
         follower_goal=args.follower_goal,
+        studio_pack=studio_pack,
     )
     stage_server = StageServer(
         director=director,
         mode=args.mode,
         room_id=args.room_id,
+        studio_pack=studio_pack,
     )
 
     source: DanmakuEventSource

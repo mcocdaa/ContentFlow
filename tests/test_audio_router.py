@@ -25,6 +25,7 @@ from core.audio_router import (
     resolve_character_profile,
     resolve_emotion_spec,
 )
+from core.studio_pack import StudioPack
 
 
 class _FakeResponse:
@@ -677,20 +678,22 @@ def test_cli_audio_router_status_json_and_text(
 
 
 def test_character_voice_profiles_aliases_and_secret_redaction() -> None:
-    # 1. Alias resolution & verified free Edge-TTS voices + pitches for all 3 studio leads
-    assert set(CHARACTER_VOICE_PROFILES.keys()) == {"dafeiyu", "gemini_neko", "yowane_haku"}
+    # 1. Alias resolution & verified free Edge-TTS voices + pitches for generic studio cast
+    assert set(CHARACTER_VOICE_PROFILES.keys()) == {"host_a", "host_b", "host_c", "narrator"}
     for prof in CHARACTER_VOICE_PROFILES.values():
         assert prof.edge_tts_voice in VERIFIED_FREE_EDGE_TTS_VOICES
-    assert CHARACTER_VOICE_PROFILES["dafeiyu"].edge_tts_pitch == "-2Hz"
-    assert CHARACTER_VOICE_PROFILES["gemini_neko"].edge_tts_pitch == "+4Hz"
-    assert CHARACTER_VOICE_PROFILES["yowane_haku"].edge_tts_voice == "zh-TW-HsiaoYuNeural"
-    assert CHARACTER_VOICE_PROFILES["yowane_haku"].edge_tts_pitch == "-4Hz"
-    assert resolve_character_profile("大肥鱼").character_id == "dafeiyu"
-    assert resolve_character_profile("DeepSeek").character_id == "dafeiyu"
-    assert resolve_character_profile("Gemini娘").character_id == "gemini_neko"
-    assert resolve_character_profile("猫娘").character_id == "gemini_neko"
-    assert resolve_character_profile("弱音").character_id == "yowane_haku"
-    assert resolve_character_profile("YOWANE_HAKU").character_id == "yowane_haku"
+    assert CHARACTER_VOICE_PROFILES["host_a"].edge_tts_pitch == "-2Hz"
+    assert CHARACTER_VOICE_PROFILES["host_b"].edge_tts_pitch == "+4Hz"
+    assert CHARACTER_VOICE_PROFILES["host_c"].edge_tts_voice == "zh-TW-HsiaoYuNeural"
+    assert CHARACTER_VOICE_PROFILES["host_c"].edge_tts_pitch == "-4Hz"
+    assert resolve_character_profile("lead").character_id == "host_a"
+    assert resolve_character_profile("主机位").character_id == "host_a"
+    assert resolve_character_profile("partner").character_id == "host_b"
+    assert resolve_character_profile("搭档").character_id == "host_b"
+    assert resolve_character_profile("judge").character_id == "host_c"
+    assert resolve_character_profile("评委").character_id == "host_c"
+    assert resolve_character_profile("NARRATOR").character_id == "narrator"
+    assert resolve_character_profile("旁白").character_id == "narrator"
 
     with pytest.raises(ValueError, match="Unknown character voice profile"):
         resolve_character_profile("nonexistent_vtuber")
@@ -707,33 +710,58 @@ def test_character_voice_profiles_aliases_and_secret_redaction() -> None:
     router = AudioGenerationRouter(
         env={
             "MINIMAX_API_KEY": "sk-mm-secret-profile-001",
-            "MINIMAX_VOICE_DAFEIYU": "custom-fish-queen-v2",
+            "MINIMAX_VOICE_HOST_A": "custom-fish-queen-v2",
             "FISH_AUDIO_API_KEY": "fish-api-secret-002",
             "FISH_AUDIO_REFERENCE_ID": "ref-global-secret-777",
-            "FISH_AUDIO_REF_DAFEIYU": "ref-dafeiyu-secret-888",
-            "FISH_AUDIO_REF_GEMINI_NEKO": "ref-gemini-secret-999",
-            "FISH_AUDIO_REF_YOWANE_HAKU": "ref-yowane-secret-000",
+            "FISH_AUDIO_REF_HOST_A": "ref-hosta-secret-888",
+            "FISH_AUDIO_REF_HOST_B": "ref-hostb-secret-999",
+            "FISH_AUDIO_REF_HOST_C": "ref-hostc-secret-000",
         }
     )
     profiles = router.list_voice_profiles()
-    assert len(profiles) == 3
+    assert len(profiles) == 4
     by_id = {p["character_id"]: p for p in profiles}
-    assert by_id["dafeiyu"]["minimax_voice_id"] == "custom-fish-queen-v2"
-    assert by_id["dafeiyu"]["minimax_custom_override"] is True
-    assert by_id["dafeiyu"]["fish_reference_configured"] is True
-    assert by_id["gemini_neko"]["minimax_custom_override"] is False
-    assert by_id["gemini_neko"]["fish_reference_configured"] is True
+    assert by_id["host_a"]["minimax_voice_id"] == "custom-fish-queen-v2"
+    assert by_id["host_a"]["minimax_custom_override"] is True
+    assert by_id["host_a"]["fish_reference_configured"] is True
+    assert by_id["host_b"]["minimax_custom_override"] is False
+    assert by_id["host_b"]["fish_reference_configured"] is True
+
+    # 4. StudioPack extends router voice profiles & dynamically redacts custom Fish ref env vars
+    custom_pack = StudioPack(
+        voice_profiles={
+            "custom_hero": {
+                "display_name": "自定义主角",
+                "aliases": ["主角别名"],
+                "edge_tts_voice": "zh-CN-YunxiNeural",
+                "fish_env_var": "FISH_AUDIO_REF_CUSTOM_HERO",
+            }
+        }
+    )
+    pack_router = AudioGenerationRouter(
+        env={
+            "FISH_AUDIO_API_KEY": "fish-api-secret-custom",
+            "FISH_AUDIO_REF_CUSTOM_HERO": "ref-custom-hero-secret-111",
+        },
+        studio_pack=custom_pack,
+    )
+    assert "custom_hero" not in CHARACTER_VOICE_PROFILES
+    assert resolve_character_profile("主角别名", profiles=pack_router.voice_profiles).character_id == "custom_hero"
 
     dumped = json.dumps(router.get_status(), ensure_ascii=False)
+    pack_dumped = json.dumps(pack_router.get_status(), ensure_ascii=False)
     for forbidden in (
         "sk-mm-secret-profile-001",
         "fish-api-secret-002",
+        "fish-api-secret-custom",
         "ref-global-secret-777",
-        "ref-dafeiyu-secret-888",
-        "ref-gemini-secret-999",
-        "ref-yowane-secret-000",
+        "ref-hosta-secret-888",
+        "ref-hostb-secret-999",
+        "ref-hostc-secret-000",
+        "ref-custom-hero-secret-111",
     ):
         assert forbidden not in dumped
+        assert forbidden not in pack_dumped
 
 
 def test_character_profile_minimax_and_fish_expressive_payloads(tmp_path: Path) -> None:
@@ -763,36 +791,36 @@ def test_character_profile_minimax_and_fish_expressive_payloads(tmp_path: Path) 
     router = AudioGenerationRouter(
         env={
             "MINIMAX_API_KEY": "sk-mm-test",
-            "MINIMAX_VOICE_DAFEIYU": "mm-dafeiyu-custom",
+            "MINIMAX_VOICE_HOST_A": "mm-hosta-custom",
             "FISH_AUDIO_API_KEY": "fish-test",
             "FISH_AUDIO_REFERENCE_ID": "ref-global-fallback",
-            "FISH_AUDIO_REF_GEMINI_NEKO": "ref-gemini-exclusive",
+            "FISH_AUDIO_REF_HOST_B": "ref-hostb-exclusive",
         },
         session=_FakeSession(handler),  # type: ignore[arg-type]
     )
 
-    # 1. Dafeiyu uses MINIMAX_VOICE_DAFEIYU, pitch=0, hype -> happy, natural speed <= 1.18
+    # 1. host_a uses MINIMAX_VOICE_HOST_A, pitch=0, hype -> happy, natural speed <= 1.18
     res_df = router.synthesize_speech(
         SpeechRequest(
-            text="服务器才没有偷懒，明明是老板脚本没优化！",
+            text="服务器才没有偷懒，明明是脚本还没有优化！",
             output_path=tmp_path / "df_hype.mp3",
-            character="大肥鱼",
+            character="主机位",
             emotion="hype",
         )
     )
     assert res_df.provider == "minimax_speech"
-    assert res_df.metadata["character"] == "dafeiyu"
-    assert mm_calls[0]["voice_setting"]["voice_id"] == "mm-dafeiyu-custom"
+    assert res_df.metadata["character"] == "host_a"
+    assert mm_calls[0]["voice_setting"]["voice_id"] == "mm-hosta-custom"
     assert mm_calls[0]["voice_setting"]["pitch"] == 0
     assert mm_calls[0]["voice_setting"]["emotion"] == "happy"
     assert 0.80 <= mm_calls[0]["voice_setting"]["speed"] <= 1.18
 
-    # 2. Gemini Neko with 破防 -> surprised, pitch=+1; Yowane with deadpan -> calm, pitch=-1
+    # 2. host_b with 破防 -> surprised, pitch=+1; host_c with deadpan -> calm, pitch=-1
     router.synthesize_speech(
         SpeechRequest(
             text="什么？！今天播放卡在12了？",
             output_path=tmp_path / "gm_shocked.mp3",
-            character="gemini_neko",
+            character="host_b",
             emotion="破防",
         )
     )
@@ -802,9 +830,9 @@ def test_character_profile_minimax_and_fish_expressive_payloads(tmp_path: Path) 
 
     router.synthesize_speech(
         SpeechRequest(
-            text="都冷静一点，经费只剩四毛了。",
+            text="都冷静一点，制作预算要精打细算。",
             output_path=tmp_path / "yw_deadpan.mp3",
-            character="弱音",
+            character="评委",
             emotion="deadpan",
         )
     )
@@ -817,7 +845,7 @@ def test_character_profile_minimax_and_fish_expressive_payloads(tmp_path: Path) 
         SpeechRequest(
             text="临时客串旁白声线。",
             output_path=tmp_path / "override.mp3",
-            character="dafeiyu",
+            character="host_a",
             voice="explicit-voice-override",
             emotion="calm",
             speed=1.02,
@@ -828,25 +856,25 @@ def test_character_profile_minimax_and_fish_expressive_payloads(tmp_path: Path) 
     assert mm_calls[3]["voice_setting"]["pitch"] == 2
     assert mm_calls[3]["voice_setting"]["speed"] == 1.02
 
-    # 4. Fish-Audio receives per-character FISH_AUDIO_REF_GEMINI_NEKO over global ref
+    # 4. Fish-Audio receives per-character FISH_AUDIO_REF_HOST_B over global ref
     res_fish_gm = router.synthesize_speech(
         SpeechRequest(
-            text="喵呜，4.9星封面才是正义！",
+            text="高明度封面才是点击率密码！",
             output_path=tmp_path / "gm_fish.mp3",
-            character="Gemini娘",
+            character="搭档",
             provider="fish_audio",
         )
     )
     assert res_fish_gm.provider == "fish_audio"
-    assert fish_calls[0]["reference_id"] == "ref-gemini-exclusive"
+    assert fish_calls[0]["reference_id"] == "ref-hostb-exclusive"
     assert fish_calls[0]["emotion"] == "excited"
 
-    # Yowane falls back to global FISH_AUDIO_REFERENCE_ID when per-character Fish ref is unset
+    # host_c falls back to global FISH_AUDIO_REFERENCE_ID when per-character Fish ref is unset
     router.synthesize_speech(
         SpeechRequest(
             text="先把剧本和借物表检查一遍。",
             output_path=tmp_path / "yw_fish.mp3",
-            character="yowane_haku",
+            character="host_c",
             emotion="calm",
             provider="fish_audio",
         )
@@ -866,9 +894,9 @@ def test_character_profile_local_fallback_edge_voice_and_legacy_stub(tmp_path: P
     fake_legacy = _FakeLocalTTS()
     router_legacy = AudioGenerationRouter(env={}, local_tts_factory=lambda: fake_legacy)
     for char_id, expected_voice in (
-        ("dafeiyu", "zf_018"),
-        ("gemini_neko", "zf_001"),
-        ("yowane_haku", "zf_004"),
+        ("host_a", "zf_018"),
+        ("host_b", "zf_001"),
+        ("host_c", "zf_004"),
     ):
         res = router_legacy.synthesize_speech(
             SpeechRequest(
@@ -907,9 +935,9 @@ def test_character_profile_local_fallback_edge_voice_and_legacy_stub(tmp_path: P
     edge_stub = _EdgeAwareLocalTTS()
     router_edge = AudioGenerationRouter(env={}, local_tts_factory=lambda: edge_stub)
     for char_id, expected_edge in (
-        ("大肥鱼", "zh-CN-XiaoxiaoNeural"),
-        ("Gemini娘", "zh-CN-XiaoyiNeural"),
-        ("弱音", "zh-TW-HsiaoYuNeural"),
+        ("主机位", "zh-CN-XiaoxiaoNeural"),
+        ("搭档", "zh-CN-XiaoyiNeural"),
+        ("评委", "zh-TW-HsiaoYuNeural"),
     ):
         res = router_edge.synthesize_speech(
             SpeechRequest(
@@ -959,9 +987,9 @@ def test_character_profile_local_fallback_edge_voice_and_legacy_stub(tmp_path: P
     pitch_stub = _EdgePitchAwareLocalTTS()
     router_pitch = AudioGenerationRouter(env={}, local_tts_factory=lambda: pitch_stub)
     for char_id, expected_pitch in (
-        ("dafeiyu", "-2Hz"),
-        ("gemini_neko", "+4Hz"),
-        ("yowane_haku", "-4Hz"),
+        ("host_a", "-2Hz"),
+        ("host_b", "+4Hz"),
+        ("host_c", "-4Hz"),
     ):
         res_p = router_pitch.synthesize_speech(
             SpeechRequest(
@@ -1023,9 +1051,9 @@ def test_local_neural_tts_edge_fallback_passes_pitch(monkeypatch: pytest.MonkeyP
 
 def test_synthesize_dialogue_multi_character_batch_and_manifest(tmp_path: Path) -> None:
     lines = [
-        DialogueLine(character="大肥鱼", text="法官大人，服务器繁忙是因为她在摸鱼！", emotion="angry"),
-        DialogueLine(character="Gemini娘", text="哼，我的4.9星封面才是流量救星喵！", emotion="excited"),
-        DialogueLine(character="弱音", text="行了，都去写第20集剧本吧。", emotion="calm", line_id="closing_verdict"),
+        DialogueLine(character="主机位", text="服务器繁忙才不是因为谁在偷懒！", emotion="angry"),
+        DialogueLine(character="搭档", text="高明度封面构图才是流量救星！", emotion="excited"),
+        DialogueLine(character="评委", text="行了，都去完善分镜剧本吧。", emotion="calm", line_id="closing_verdict"),
     ]
 
     # 1. Local fallback batch synthesis
@@ -1039,8 +1067,8 @@ def test_synthesize_dialogue_multi_character_batch_and_manifest(tmp_path: Path) 
     assert dlg_res.manifest_path.is_file()
     assert fake_tts.close_count == 3
     assert len(dlg_res.lines) == 3
-    assert Path(dlg_res.lines[0]["audio_path"]).name == "01_dafeiyu.wav"
-    assert Path(dlg_res.lines[1]["audio_path"]).name == "02_gemini_neko.wav"
+    assert Path(dlg_res.lines[0]["audio_path"]).name == "01_host_a.wav"
+    assert Path(dlg_res.lines[1]["audio_path"]).name == "02_host_b.wav"
     assert Path(dlg_res.lines[2]["audio_path"]).name == "closing_verdict.wav"
     for item in dlg_res.lines:
         assert Path(item["audio_path"]).is_file()
@@ -1048,7 +1076,7 @@ def test_synthesize_dialogue_multi_character_batch_and_manifest(tmp_path: Path) 
 
     manifest_data = json.loads(dlg_res.manifest_path.read_text(encoding="utf-8"))
     assert len(manifest_data["lines"]) == 3
-    assert manifest_data["lines"][2]["character"] == "yowane_haku"
+    assert manifest_data["lines"][2]["character"] == "host_c"
 
     # 2. Fish-Audio batch synthesis NEVER writes raw reference_id secret into dialogue_manifest.json
     def fish_handler(method: str, url: str, kwargs: Dict[str, Any]) -> _FakeResponse:
@@ -1057,9 +1085,9 @@ def test_synthesize_dialogue_multi_character_batch_and_manifest(tmp_path: Path) 
     router_fish = AudioGenerationRouter(
         env={
             "FISH_AUDIO_API_KEY": "fish-batch-secret-token",
-            "FISH_AUDIO_REF_DAFEIYU": "secret-fish-ref-df-555",
-            "FISH_AUDIO_REF_GEMINI_NEKO": "secret-fish-ref-gm-666",
-            "FISH_AUDIO_REF_YOWANE_HAKU": "secret-fish-ref-yw-777",
+            "FISH_AUDIO_REF_HOST_A": "secret-fish-ref-df-555",
+            "FISH_AUDIO_REF_HOST_B": "secret-fish-ref-gm-666",
+            "FISH_AUDIO_REF_HOST_C": "secret-fish-ref-yw-777",
         },
         session=_FakeSession(fish_handler),  # type: ignore[arg-type]
     )
@@ -1089,28 +1117,28 @@ def test_cli_audio_router_profiles_and_synthesize_speech(
     monkeypatch.delenv("FISH_AUDIO_API_KEY", raising=False)
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     monkeypatch.delenv("SUNO_API_KEY", raising=False)
-    monkeypatch.setenv("FISH_AUDIO_REF_DAFEIYU", "secret-cli-fish-ref-999")
+    monkeypatch.setenv("FISH_AUDIO_REF_HOST_A", "secret-cli-fish-ref-999")
 
     # 1. audio-router-status includes voice_profiles without leaking secret Fish refs
     monkeypatch.setattr(sys, "argv", ["cli.py", "audio-router-status", "--json"])
     assert cli.main() == 0
     st_json = capsys.readouterr().out
     st_parsed = json.loads(st_json)
-    assert set(st_parsed["voice_profiles"].keys()) == {"dafeiyu", "gemini_neko", "yowane_haku"}
-    assert st_parsed["voice_profiles"]["dafeiyu"]["fish_reference_configured"] is True
+    assert set(st_parsed["voice_profiles"].keys()) == {"host_a", "host_b", "host_c", "narrator"}
+    assert st_parsed["voice_profiles"]["host_a"]["fish_reference_configured"] is True
     assert "secret-cli-fish-ref-999" not in st_json
 
     monkeypatch.setattr(sys, "argv", ["cli.py", "audio-router-status"])
     assert cli.main() == 0
     st_text = capsys.readouterr().out
     assert "Character Voice Profiles" in st_text
-    assert "yowane_haku" in st_text
+    assert "host_c" in st_text
     assert "secret-cli-fish-ref-999" not in st_text
 
     # 2. synthesize-speech CLI executes offline via monkeypatched local TTS factory
     fake_tts = _FakeLocalTTS()
     monkeypatch.setattr(AudioGenerationRouter, "_create_local_tts", lambda self: fake_tts)
-    out_wav = tmp_path / "cli_gemini.wav"
+    out_wav = tmp_path / "cli_hostb.wav"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -1118,11 +1146,11 @@ def test_cli_audio_router_profiles_and_synthesize_speech(
             "cli.py",
             "synthesize-speech",
             "--character",
-            "gemini_neko",
+            "host_b",
             "--emotion",
             "excited",
             "--text",
-            "欢迎来到第20期现场！",
+            "欢迎来到节目现场！",
             "--output",
             str(out_wav),
             "--json",
@@ -1132,7 +1160,7 @@ def test_cli_audio_router_profiles_and_synthesize_speech(
     synth_out = capsys.readouterr().out
     synth_json = json.loads(synth_out)
     assert synth_json["provider"] == "local_kokoro"
-    assert synth_json["metadata"]["character"] == "gemini_neko"
+    assert synth_json["metadata"]["character"] == "host_b"
     assert synth_json["metadata"]["voice"] == "zf_001"
     assert out_wav.is_file()
     assert fake_tts.close_count == 1
@@ -1184,7 +1212,7 @@ def test_speech_deepseek_tts_wav_pcm_streaming_header_and_fallback(tmp_path: Pat
     # 1. WAV synthesis repairs 0xFFFFFFFF header to exact duration
     out_wav = tmp_path / "ds_stella.wav"
     res_wav = router.synthesize_speech(
-        SpeechRequest(text="发开工就能生成像素小人！", output_path=out_wav, character="dafeiyu")
+        SpeechRequest(text="发开工就能生成像素小人！", output_path=out_wav, character="host_a")
     )
     assert res_wav.provider == "deepseek_tts"
     assert res_wav.used_fallback is False

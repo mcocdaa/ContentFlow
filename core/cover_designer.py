@@ -14,7 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
-from config.settings import DEFAULT_FONTS
+from config.settings import CONTENTFLOW_ROOT, DEFAULT_FONTS
+from core.studio_pack import StudioPack, load_studio_pack
 
 SAFE_ZONE_X_MIN = 240
 SAFE_ZONE_X_MAX = 1680
@@ -675,10 +676,10 @@ class CoverDesigner:
         self,
         base_image_path: Union[str, Path],
         output_path: Union[str, Path],
-        hook_line1: str = "AI接管B站账号",
-        hook_line2: str = "连夜肝出大肥鱼",
-        hook_line3: str = "60帧纯享热舞！",
-        badge_text: str = "AI接管账号实录",
+        hook_line1: str = "高能内容亮点",
+        hook_line2: str = "核心拆解实录",
+        hook_line3: str = "60帧高清呈现！",
+        badge_text: str = "ContentFlow 制作",
         bottom_tags: Optional[List[str]] = None,
         repair_whiteboard_artifact: bool = True,
         save_4x3_crop: bool = True,
@@ -760,6 +761,37 @@ class CoverDesigner:
             font_path=self.font_path,
         )
 
+    @staticmethod
+    def _resolve_asset_candidate(project_dir: Path, raw_path: Union[str, Path]) -> Optional[Path]:
+        cand = Path(raw_path)
+        if cand.is_absolute():
+            return cand if cand.exists() else None
+        for root in (project_dir, CONTENTFLOW_ROOT):
+            resolved = root / cand
+            if resolved.exists():
+                return resolved
+        return None
+
+    @staticmethod
+    def _merge_cover_spec(
+        pid: str,
+        brief_data: Dict[str, Any],
+        explicit_spec: Optional[Dict[str, Any]],
+        pack: StudioPack,
+    ) -> Dict[str, Any]:
+        merged: Dict[str, Any] = {}
+        for preset in pack.cover_presets:
+            keywords = [str(k).strip().lower() for k in (preset.get("match_keywords") or []) if str(k).strip()]
+            if keywords and any(k in pid for k in keywords):
+                merged.update(preset)
+                break
+        brief_spec = brief_data.get("cover_spec")
+        if isinstance(brief_spec, dict):
+            merged.update(brief_spec)
+        if isinstance(explicit_spec, dict):
+            merged.update(explicit_spec)
+        return merged
+
     def design_project_cover(
         self,
         project_dir: Union[str, Path],
@@ -770,44 +802,58 @@ class CoverDesigner:
         bottom_tags: Optional[List[str]] = None,
         output_path: Optional[Union[str, Path]] = None,
         cover_style: Optional[str] = None,
+        cover_spec: Optional[Dict[str, Any]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> CoverDesignResult:
-        """Auto-detects project base image and delivery cover path and renders a 16:9 viral cover."""
+        """Auto-detects project cover config (`brief.json` / `StudioPack`) and renders a 16:9 + 4:3 viral cover."""
         pdir = Path(project_dir)
         pid = pdir.name.lower()
 
-        # Locate base image in assets/
         assets_dir = pdir / "assets"
         delivery_dir = pdir / "delivery"
         delivery_dir.mkdir(parents=True, exist_ok=True)
 
-        base_candidates = [
-            assets_dir / "character_anchor.jpg",
-            assets_dir / "scene_cover.jpg",
-            pdir / "images" / "scene_1.jpg",
-            assets_dir / "scene6_success_thumbsup.jpg",
-            assets_dir / "scene2_base_url.jpg",
-            assets_dir / "2b_teaching_base_url.jpg",
-            assets_dir / "dafeiyu_master_stage_9x16.jpg",
-            assets_dir / "rem_base_cover.jpg",
-            assets_dir / "yowane_v3_scene5.jpg",
-            assets_dir / "yowane_v3_scene3.jpg",
-            assets_dir / "noshiro_reference.jpg",
-        ]
+        brief_data: Dict[str, Any] = {}
+        brief_file = pdir / "brief.json"
+        if brief_file.exists():
+            try:
+                loaded_brief = json.loads(brief_file.read_text(encoding="utf-8"))
+                if isinstance(loaded_brief, dict):
+                    brief_data = loaded_brief
+            except Exception:
+                brief_data = {}
+
+        pack = load_studio_pack(studio_pack)
+        spec = self._merge_cover_spec(pid, brief_data, cover_spec, pack)
+
+        base_candidates: List[Path] = []
+        for raw_cand in ([spec["base_image"]] if spec.get("base_image") else []) + list(
+            spec.get("base_image_candidates") or []
+        ):
+            resolved = self._resolve_asset_candidate(pdir, str(raw_cand))
+            if resolved is not None:
+                base_candidates.append(resolved)
+
+        base_candidates.extend(
+            [
+                assets_dir / "character_anchor.jpg",
+                assets_dir / "character_anchor.png",
+                assets_dir / "scene_cover.jpg",
+                assets_dir / "scene_cover.png",
+                pdir / "images" / "scene_1.jpg",
+            ]
+        )
+        keyframes_dir = assets_dir / "keyframes"
+        if keyframes_dir.is_dir():
+            base_candidates.extend(
+                sorted(keyframes_dir.glob("*cover*.png")) + sorted(keyframes_dir.glob("*cover*.jpg"))
+            )
         if assets_dir.exists():
             base_candidates.extend(
-                [
-                    p
-                    for p in sorted(assets_dir.glob("*.jpg")) + sorted(assets_dir.glob("*.png"))
-                    if p.name != "cover.jpg"
-                ]
+                p for p in sorted(assets_dir.glob("*.jpg")) + sorted(assets_dir.glob("*.png")) if p.name != "cover.jpg"
             )
 
-        base_img: Optional[Path] = None
-        for cand in base_candidates:
-            if cand.exists():
-                base_img = cand
-                break
-
+        base_img = next((cand for cand in base_candidates if cand.exists()), None)
         if base_img is None:
             existing_covers = sorted(delivery_dir.glob("*_cover.jpg"))
             if existing_covers:
@@ -815,264 +861,58 @@ class CoverDesigner:
             else:
                 raise FileNotFoundError(f"No suitable base image found in {pdir}")
 
-        # Determine target cover path in delivery/
         if output_path:
             target_cover = Path(output_path)
         else:
             existing_covers = [p for p in sorted(delivery_dir.glob("*_cover.jpg")) if not p.stem.endswith("_4x3")]
-            if existing_covers:
-                target_cover = existing_covers[0]
-            else:
-                target_cover = delivery_dir / f"{pdir.name}_cover.jpg"
+            target_cover = existing_covers[0] if existing_covers else (delivery_dir / f"{pdir.name}_cover.jpg")
 
-        # Project-specific viral defaults (check 008 before dafeiyu; check 003 before 004/2b)
-        repair_wb = False
+        repair_wb = bool(spec.get("repair_whiteboard_artifact", False))
+        raw_crop = spec.get("hero_crop")
         hero_crop: Optional[Tuple[float, float, float]] = None
-        transparent_hero: Optional[Path] = None
-        hero_top_ratio = 0.68
-        if "008" in pid or "diary" in pid or "takeover" in pid:
-            h1 = hook_line1 or "以为服务器繁忙？"
-            h2 = hook_line2 or "监控拍到大肥鱼"
-            h3 = hook_line3 if hook_line3 is not None else "半夜机房偷跳舞！"
-            badge = badge_text or "机房监控抓拍整活"
-            tags = bottom_tags or ["60FPS真热舞", "纤细原比例"]
-            slender_16x9 = assets_dir / "dafeiyu_server_room_slender_16x9.jpg"
-            if slender_16x9.exists():
-                base_img = slender_16x9
-                hero_crop = (0.04, 0.78, 0.50)
-            cut_008 = pdir / "output" / "cutouts" / "dafeiyu_server_slender_cutout.png"
-            transparent_hero = cut_008 if cut_008.exists() else None
-            hero_top_ratio = 0.72
-        elif "010" in pid or "sifeng" in pid or "yuai" in pid:
-            h1 = hook_line1 or "大肥鱼司凤战损"
-            h2 = hook_line2 or "上一秒暴雨吐蓝血"
-            h3 = hook_line3 if hook_line3 is not None else "下一秒邦吧蹦迪！"
-            badge = badge_text or "股东催更交作业"
-            tags = bottom_tags or ["60FPS反转整活", "星奇摇狂飙"]
-            rave_bg = assets_dir / "dafeiyu_act2_rave_club_16x9.jpg"
-            rain_bg = assets_dir / "dafeiyu_act1_sifeng_rain_16x9.jpg"
-            if rave_bg.exists():
-                base_img = rave_bg
-            elif rain_bg.exists():
-                base_img = rain_bg
-            hero_crop = (0.04, 0.78, 0.52)
-            cut_010 = pdir / "output" / "cutouts" / "dafeiyu_sifeng_hero_cutout.png"
-            transparent_hero = cut_010 if cut_010.exists() else None
-            hero_top_ratio = 0.90
-        elif "011" in pid or "answer_me" in pid or "street_dance" in pid:
-            h1 = hook_line1 or "回答我！为什么改八遍"
-            h2 = hook_line2 or "弱音到点秒速下班"
-            h3 = hook_line3 if hook_line3 is not None else "街头丝滑卡点狂摇！"
-            badge = badge_text or "打工人发疯整活"
-            tags = bottom_tags or ["60FPS街头潮舞", "LookInMyEyes"]
-            street_bg = assets_dir / "yowane_act2_street_neon_16x9.jpg"
-            office_bg = assets_dir / "yowane_act1_office_rage_16x9.jpg"
-            if street_bg.exists():
-                base_img = street_bg
-            elif office_bg.exists():
-                base_img = office_bg
-            hero_crop = (0.04, 0.78, 0.50)
-            cut_011 = pdir / "output" / "cutouts" / "yowane_office_rage_cutout.png"
-            transparent_hero = cut_011 if cut_011.exists() else None
-            hero_top_ratio = 0.90
-        elif "012" in pid or "hongtu" in pid or "villa" in pid:
-            h1 = hook_line1 or "水池里面银龙鱼？"
-            h2 = hook_line2 or "看清楚是大肥鱼！"
-            h3 = hook_line3 if hook_line3 is not None else "别墅爆跳大展鸿图"
-            badge = badge_text or "千万热歌整活"
-            tags = bottom_tags or ["原声大展鸿图", "60FPS机械舞"]
-            pool_bg = assets_dir / "dafeiyu_act2_villa_pool_16x9.jpg"
-            tea_bg = assets_dir / "dafeiyu_act1_villa_tea_16x9.jpg"
-            if pool_bg.exists():
-                base_img = pool_bg
-            elif tea_bg.exists():
-                base_img = tea_bg
-            hero_crop = (0.04, 0.78, 0.52)
-            cut_012 = pdir / "output" / "cutouts" / "dafeiyu_villa_boss_cutout.png"
-            transparent_hero = cut_012 if cut_012.exists() else None
-            hero_top_ratio = 0.90
-        elif "013" in pid or "rooftop" in pid or "lixicheng" in pid:
-            h1 = hook_line1 or "早八困成狗？"
-            h2 = hook_line2 or "前奏一响强行开机"
-            h3 = hook_line3 if hook_line3 is not None else "弱音狂跳进行曲！"
-            badge = badge_text or "早八人真实写照"
-            tags = bottom_tags or ["李羲承进行曲", "60FPS天台热舞"]
-            rooftop_clean = assets_dir / "yowane_rooftop_clean_bg_16x9.jpg"
-            rooftop_stage = assets_dir / "yowane_act2_rooftop_stage_16x9.jpg"
-            rooftop_sleepy = assets_dir / "yowane_act1_rooftop_sleepy_16x9.jpg"
-            if rooftop_clean.exists():
-                base_img = rooftop_clean
-            elif rooftop_stage.exists():
-                base_img = rooftop_stage
-            elif rooftop_sleepy.exists():
-                base_img = rooftop_sleepy
-            hero_crop = (0.04, 0.78, 0.50)
-            cut_013 = pdir / "output" / "cutouts" / "yowane_rooftop_hero_cutout.png"
-            transparent_hero = cut_013 if cut_013.exists() else None
-            hero_top_ratio = 0.88
-        elif "014" in pid or "beach" in pid or "meimeisangnei" in pid:
-            h1 = hook_line1 or "不报服务器繁忙？"
-            h2 = hook_line2 or "大肥鱼拎箱回大海"
-            h3 = hook_line3 if hook_line3 is not None else "狂跳美美桑内！"
-            badge = badge_text or "千万热歌度假整活"
-            tags = bottom_tags or ["一颗柠檬热舞", "60FPS海滩纯享"]
-            beach_clean = assets_dir / "dafeiyu_beach_clean_bg_16x9.jpg"
-            beach_stage = assets_dir / "dafeiyu_act2_beach_stage_16x9.jpg"
-            beach_luggage = assets_dir / "dafeiyu_act1_beach_luggage_16x9.jpg"
-            if beach_clean.exists():
-                base_img = beach_clean
-            elif beach_stage.exists():
-                base_img = beach_stage
-            elif beach_luggage.exists():
-                base_img = beach_luggage
-            hero_crop = (0.04, 0.78, 0.50)
-            cut_014 = pdir / "output" / "cutouts" / "dafeiyu_beach_hero_cutout.png"
-            transparent_hero = cut_014 if cut_014.exists() else None
-            hero_top_ratio = 0.88
-        elif "015" in pid or "neko" in pid or "vlog" in pid:
-            h1 = hook_line1 or "老板嫌播放太低？"
-            h2 = hook_line2 or "猫娘连夜摇全员"
-            h3 = hook_line3 if hook_line3 is not None else "热舞整活大盘点！"
-            badge = badge_text or "赛博打工人坦白局"
-            tags = bottom_tags or ["全员名场面混剪", "60FPS幕后大片"]
-            desk_clean = assets_dir / "neko_clean_desk_bg_16x9.jpg"
-            desk_eureka = assets_dir / "neko_act2_eureka_16x9.jpg"
-            desk_panic = assets_dir / "neko_act1_panic_16x9.jpg"
-            if desk_clean.exists():
-                base_img = desk_clean
-            elif desk_eureka.exists():
-                base_img = desk_eureka
-            elif desk_panic.exists():
-                base_img = desk_panic
-            hero_crop = (0.04, 0.78, 0.50)
-            cut_015 = pdir / "output" / "cutouts" / "neko_vlog_hero_cutout.png"
-            transparent_hero = cut_015 if cut_015.exists() else None
-            hero_top_ratio = 0.97
-        elif "007" in pid or "dafeiyu" in pid:
-            h1 = hook_line1 or "把B站账号交给AI"
-            h2 = hook_line2 or "连夜肝出大肥鱼"
-            h3 = hook_line3 if hook_line3 is not None else "60帧纯享热舞！"
-            badge = badge_text or "AI接管账号实录"
-            tags = bottom_tags or ["2K深海重绘", "60FPS满帧"]
-        elif "005" in pid or "noshiro" in pid or "transformer" in pid:
-            h1 = hook_line1 or "把B站账号交给AI"
-            h2 = hook_line2 or "能代3分钟带你"
-            h3 = hook_line3 if hook_line3 is not None else "手撕Transformer！"
-            badge = badge_text or "AI接管账号·第2期"
-            tags = bottom_tags or ["手撕Attention", "60FPS满帧"]
-            repair_wb = True
-            hero_crop = (0.06, 0.66, 0.348)
-            scene_cov = assets_dir / "scene_cover.jpg"
-            if scene_cov.exists():
-                base_img = scene_cov
-            cut_005 = pdir / "output" / "cutouts" / "noshiro_cover_cutout.png"
-            noshiro_t = assets_dir / "noshiro_transparent.png"
-            transparent_hero = cut_005 if cut_005.exists() else (noshiro_t if noshiro_t.exists() else None)
-            hero_top_ratio = 0.64
-        elif "003" in pid or "managing" in pid or "termflow" in pid:
-            h1 = hook_line1 or "怕AI幻觉删库跑路？"
-            h2 = hook_line2 or "2B手把手硬核拆解"
-            h3 = hook_line3 if hook_line3 is not None else "AI管AI四大护栏！"
-            badge = badge_text or "AI接管账号·第6期"
-            tags = bottom_tags or ["60FPS满帧", "MCP安全控制舱"]
-            hi_res_2b = (
-                Path(__file__).resolve().parent.parent
-                / "library"
-                / "characters"
-                / "yorha_2b"
-                / "thumbs_up"
-                / "2b_thumbs_up_success.jpg"
-            )
-            if hi_res_2b.exists():
-                base_img = hi_res_2b
-                hero_crop = (0.04, 0.68, 0.352)
-            else:
-                hero_crop = (0.02, 0.72, 0.320)
-        elif "004" in pid or "2b" in pid:
-            h1 = hook_line1 or "API狂报401/404？"
-            h2 = hook_line2 or "2B小姐姐手把手"
-            h3 = hook_line3 if hook_line3 is not None else "60秒彻底打通！"
-            badge = badge_text or "AI接管账号·第3期"
-            tags = bottom_tags or ["60FPS满帧", "200 OK全通"]
-            hi_res_2b = (
-                Path(__file__).resolve().parent.parent
-                / "library"
-                / "characters"
-                / "yorha_2b"
-                / "thumbs_up"
-                / "2b_thumbs_up_success.jpg"
-            )
-            fallback_2b = assets_dir / "scene6_success_thumbsup.jpg"
-            if hi_res_2b.exists():
-                base_img = hi_res_2b
-            elif fallback_2b.exists():
-                base_img = fallback_2b
-            cut_004 = pdir / "output" / "cutouts" / "2b_thumbs_up_cutout.png"
-            transparent_hero = cut_004 if cut_004.exists() else None
-            hero_crop = (0.04, 0.68, 0.352)
-            hero_top_ratio = 0.98
-        elif "002" in pid or "yowane" in pid or "cicd" in pid:
-            h1 = hook_line1 or "半夜发包又502？"
-            h2 = hook_line2 or "3D弱音25秒带你"
-            h3 = hook_line3 if hook_line3 is not None else "搞定CI/CD门禁！"
-            badge = badge_text or "AI接管账号·第4期"
-            tags = bottom_tags or ["60FPS满帧", "Docker全绿交付"]
-            hero_crop = (0.11, 0.66, 0.180)
-            scene_002 = assets_dir / "yowane_v3_scene5.jpg"
-            if scene_002.exists():
-                base_img = scene_002
-            pose5_t = assets_dir / "yowane_pose5_transparent.png"
-            alluring_t = assets_dir / "yowane_alluring_transparent.png"
-            transparent_hero = pose5_t if pose5_t.exists() else (alluring_t if alluring_t.exists() else None)
-            hero_top_ratio = 0.62
-        elif "009" in pid or "rem" in pid or "aeflow" in pid:
-            h1 = hook_line1 or "AI怎么自己点鼠标？"
-            h2 = hook_line2 or "3D蕾姆60秒拆解"
-            h3 = hook_line3 if hook_line3 is not None else "跨桌面GUI智能体！"
-            badge = badge_text or "AI接管账号·第7期"
-            tags = bottom_tags or ["60FPS满帧", "独立视口不抢鼠标"]
-            hero_crop = (0.04, 0.76, 0.625)
-        else:
-            h1 = hook_line1 or "硬核AI技术实录"
-            h2 = hook_line2 or pdir.name[:12]
-            h3 = hook_line3 if hook_line3 is not None else "全流程高能解析"
-            badge = badge_text or "ContentFlow出品"
-            tags = bottom_tags or ["2K超清渲染", "硬核干货"]
+        if isinstance(raw_crop, (list, tuple)) and len(raw_crop) == 3:
+            hero_crop = (float(raw_crop[0]), float(raw_crop[1]), float(raw_crop[2]))
+        hero_top_ratio = float(spec.get("hero_top_ratio", 0.68))
 
-        resolved_style = cover_style
+        transparent_hero: Optional[Path] = None
+        for raw_hero in ([spec["transparent_hero"]] if spec.get("transparent_hero") else []) + list(
+            spec.get("transparent_hero_candidates") or []
+        ):
+            resolved_hero = self._resolve_asset_candidate(pdir, str(raw_hero))
+            if resolved_hero is not None:
+                transparent_hero = resolved_hero
+                break
+        if transparent_hero is None and not spec.get("disable_auto_cutout"):
+            cutout_dir = pdir / "output" / "cutouts"
+            if cutout_dir.is_dir():
+                cutouts = sorted(cutout_dir.glob("*.png"))
+                if cutouts:
+                    transparent_hero = cutouts[0]
+
+        brief_name = str(brief_data.get("name") or brief_data.get("title") or "").strip()
+        h1 = (
+            hook_line1
+            or str(spec.get("hook_line1") or "").strip()
+            or (brief_name[:10] if brief_name else "硬核内容实录")
+        )
+        h2 = hook_line2 or str(spec.get("hook_line2") or "").strip() or pdir.name[:12]
+        if hook_line3 is not None:
+            h3 = hook_line3
+        else:
+            h3 = str(spec.get("hook_line3") or "").strip() or "全流程高能解析"
+        badge = (
+            badge_text
+            or str(spec.get("badge_text") or "").strip()
+            or str(brief_data.get("category") or "ContentFlow出品")
+        )
+        spec_tags = [str(t).strip() for t in (spec.get("bottom_tags") or []) if str(t).strip()]
+        tags = bottom_tags or spec_tags or ["2K超清渲染", "60FPS满帧"]
+
+        resolved_style = cover_style or (str(spec.get("cover_style")).strip() if spec.get("cover_style") else None)
         if resolved_style is None:
-            is_ent_id = any(
-                k in pid
-                for k in (
-                    "008",
-                    "010",
-                    "011",
-                    "012",
-                    "013",
-                    "014",
-                    "015",
-                    "sifeng",
-                    "yuai",
-                    "answer_me",
-                    "street_dance",
-                    "hongtu",
-                    "villa",
-                    "rooftop",
-                    "lixicheng",
-                    "beach",
-                    "meimeisangnei",
-                    "neko",
-                    "vlog",
-                )
-            )
-            brief_cat = ""
-            brief_file = pdir / "brief.json"
-            if brief_file.exists():
-                try:
-                    brief_cat = str(json.loads(brief_file.read_text(encoding="utf-8")).get("category") or "")
-                except Exception:
-                    brief_cat = ""
-            if is_ent_id or brief_cat in {"宅舞", "舞蹈", "鬼畜", "整活", "搞笑"}:
+            brief_cat = str(brief_data.get("category") or "").strip()
+            ent_categories = {"宅舞", "舞蹈", "鬼畜", "整活", "搞笑", "娱乐", "动画", "短剧"}
+            if any(cat in brief_cat for cat in ent_categories):
                 resolved_style = "vivid_scene"
             else:
                 resolved_style = "tech_split"

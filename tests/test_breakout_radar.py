@@ -24,6 +24,7 @@ from core.breakout_radar import (
     classify_creator_tier,
     score_breakout_candidate,
 )
+from core.studio_pack import StudioPack
 
 
 class _StubResponse:
@@ -140,7 +141,7 @@ def test_analyze_title_structure_and_creator_tier() -> None:
     assert "number_contrast" in t_exp["hook_signals"]
     assert "question_suspense" in t_exp["hook_signals"]
 
-    t_comedy = analyze_title_structure("大肥鱼：“豆姐啊，3天后智械危机了真能带我飞吗？”")
+    t_comedy = analyze_title_structure("小剧场搞笑吐槽：“3天后要交卷了真能带我飞吗？”")
     assert t_comedy["has_bracket_prefix"] is False
     assert t_comedy["has_contest_suffix"] is False
     assert t_comedy["has_dialogue_quote"] is True
@@ -149,6 +150,12 @@ def test_analyze_title_structure_and_creator_tier() -> None:
     assert t_comedy["track_bucket"] == "ai_persona_comedy"
     assert "dialogue_quote" in t_comedy["hook_signals"]
     assert "front_loaded_20_hook" in t_comedy["hook_signals"]
+
+    t_custom_comedy = analyze_title_structure(
+        "大肥鱼：“豆姐啊，3天后智械危机了真能带我飞吗？”",
+        extra_bucket_keywords={"ai_persona_comedy": ["大肥鱼", "豆姐"]},
+    )
+    assert t_custom_comedy["track_bucket"] == "ai_persona_comedy"
 
     t_tool = analyze_title_structure("为了治好熬夜摸鱼，我写了个“毒舌AI监工”开源工具：切屏3秒拉警报")
     assert t_tool["track_bucket"] == "ai_tool_demo"
@@ -552,8 +559,18 @@ def test_evaluate_channel_horse_race_awaiting_and_focus_winner(tmp_path: Path) -
     assert pre_res["decision_status"] == "awaiting_horse_race_releases"
     assert pre_res["recommended_winning_track"] is None
     assert set(pre_res["awaiting_tracks"]) == {"ai_experiment", "scifi_microfilm", "oss_tool_demo"}
-    assert "12/01" in pre_res["decision_summary"]
+    assert "尚未收官" in pre_res["decision_summary"]
+    assert pre_res["readout_target_date"]
     assert pre_res["tracks"]["trio_sitcom"]["count"] == 2
+
+    custom_pack_engine = BreakoutRadarEngine(
+        root_dir=tmp_path,
+        cookies={},
+        studio_pack=StudioPack(radar={"race_note": "Target 12/01", "readout_target_date": "12/01"}),
+    )
+    custom_pre = custom_pack_engine.evaluate_channel_horse_race(analytics_json_path=pre_snap, ledger_path=ledger_path)
+    assert "Target 12/01" in custom_pre["decision_summary"]
+    assert custom_pre["readout_target_date"] == "12/01"
     assert pre_res["tracks"]["trio_sitcom"]["pending_count"] == 2
     assert pre_res["tracks"]["trio_sitcom"]["best_bvid"] == "BV1EP018"
     assert pre_res["tracks"]["ai_experiment"]["pending_count"] == 1

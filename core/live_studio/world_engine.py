@@ -24,7 +24,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Deque, Dict, Final, List, Optional, Sequence, Tuple
+from typing import Any, Deque, Dict, Final, List, Mapping, Optional, Sequence, Tuple, Union
 
 import httpx
 import numpy as np
@@ -36,27 +36,30 @@ from core.live_studio.director import (
     DEFAULT_LLM_MODEL,
     PERSONAS,
     TRIO_CAST,
+    PersonaProfile,
     PersonaTurn,
     SpeakerId,
     format_world_context_summary,
+    load_live_personas,
 )
 from core.live_studio.headless_streamer import (
-    CHARACTER_CANONICAL_RELS,
-    CHARACTER_CUTOUT_RELS,
     DEFAULT_FPS,
     DEFAULT_STUDIO_BG_REL,
     MOOD_LABELS,
-    SPEAKER_ACCENT_RGB,
     SPEAKER_EQ_LIGHT_RGB,
     SPEAKER_EQ_PEAK_RGB,
     STAGE_HEIGHT,
     STAGE_WIDTH,
     _discover_git_main_repo_root,
     _load_font,
+    _speaker_slot_index,
     _wrap_text_by_width,
     resolve_cjk_font_path,
+    resolve_speaker_accent,
+    resolve_speaker_asset_rel,
 )
 from core.live_studio.safety import AI_DISCLOSURE_BANNER, LiveComplianceGuard, redact_pii
+from core.studio_pack import StudioPack, load_studio_pack
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +89,7 @@ LEVEL_THRESHOLDS: Final[Tuple[Tuple[int, int, str], ...]] = (
 
 STATIONS: Final[Dict[str, Tuple[int, int, str, Tuple[int, int, int]]]] = {
     "互联网热点海": (196, 168, "抓热榜 · 选下期题材", (14, 165, 233)),
-    "角色抓捕屋": (544, 168, "抓铁三角 · 锁立绘", (236, 72, 153)),
+    "角色抓捕屋": (544, 168, "锁主角 · 定立绘", (236, 72, 153)),
     "可灵炼丹房": (196, 396, "提可灵API · 炼关键帧", (245, 158, 11)),
     "剪辑放映厅": (544, 396, "60帧剪辑 · 看样片", (139, 92, 246)),
 }
@@ -100,7 +103,7 @@ PRODUCTION_STAGE_TO_STATION: Final[Dict[str, str]] = {
 
 PRODUCTION_STAGE_META: Final[Dict[str, Tuple[str, int, str, str]]] = {
     "internet_sea": ("互联网热点海", 0, "抓热榜 · 选下期题材", "poll"),
-    "character_catch": ("角色抓捕屋", 1, "抓铁三角 · 锁立绘", "preview"),
+    "character_catch": ("角色抓捕屋", 1, "锁主角 · 定立绘", "preview"),
     "kling_forge": ("可灵炼丹房", 2, "提可灵API · 炼关键帧", "preview"),
     "edit_theater": ("剪辑放映厅", 3, "60帧剪辑 · 看样片", "preview"),
 }
@@ -497,14 +500,35 @@ class LiveAgentWorld:
         memory_path: Path | str = DEFAULT_MEMORY_PATH,
         follower_count: int = 15,
         follower_goal: int = 1000,
-        cast: Sequence[SpeakerId] = TRIO_CAST,
+        cast: Optional[Sequence[SpeakerId]] = None,
         initial_countdown_sec: float = 14400.0,
+        personas: Optional[Mapping[SpeakerId, PersonaProfile]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> None:
         self.memory = memory_store or ViewerMemoryStore(memory_path=memory_path)
-        self.guard = LiveComplianceGuard()
+        pack = studio_pack if isinstance(studio_pack, StudioPack) else load_studio_pack(studio_pack)
+        self._studio_pack: StudioPack = pack
+        loaded_personas = dict(personas) if personas is not None else load_live_personas(pack)
+        self._personas: Dict[SpeakerId, PersonaProfile] = loaded_personas if loaded_personas else dict(PERSONAS)
+
+        raw_deflections = pack.live_cast.get("deflections")
+        deflection_map = dict(raw_deflections) if isinstance(raw_deflections, Mapping) else None
+        self.guard = LiveComplianceGuard(deflections=deflection_map)
         self._lock = threading.RLock()
 
-        normalized_cast = [sid for sid in cast if sid in PERSONAS]
+        raw_default_cast = pack.live_cast.get("default_cast")
+        if cast is not None:
+            requested_cast = list(cast)
+        elif isinstance(raw_default_cast, (list, tuple)) and raw_default_cast:
+            requested_cast = [str(s) for s in raw_default_cast]
+        elif self._personas != PERSONAS:
+            requested_cast = list(self._personas.keys())[:3]
+        else:
+            requested_cast = list(TRIO_CAST)
+
+        normalized_cast = [sid for sid in requested_cast if sid in self._personas]
+        if not normalized_cast:
+            normalized_cast = list(self._personas.keys())[:3]
         self.cast: Tuple[SpeakerId, ...] = tuple(normalized_cast) if normalized_cast else TRIO_CAST
 
         # Live telemetry (strictly zero PII)
@@ -539,7 +563,7 @@ class LiveAgentWorld:
         self._pending_visitor_welcome: Optional[int] = None
 
         # Real-time Agent Workbench & Live Video-Production State Machine
-        self.active_task: str = "互联网热点海筹备 Ep024，等待弹幕 A/B/C 投票或发「1」开工"
+        self.active_task: str = "互联网热点海筹备新企划，等待弹幕 A/B/C 投票或发「1」开工"
         self.pipeline_stage: int = 0
         self.work_log: Deque[Dict[str, str]] = deque(maxlen=8)
         self._push_log_locked("AGENT", "AI 现场制片厂已上线：4座工序建筑与 LIVE 制片大屏运行中")
@@ -549,19 +573,19 @@ class LiveAgentWorld:
         self.production: Dict[str, Any] = {
             "stage": "internet_sea",
             "stage_title": "互联网热点海",
-            "episode": "Ep024 筹备中",
+            "episode": "新企划筹备中",
             "detail": "抓取实时热榜并收集弹幕 A/B/C 下期题材投票",
             "progress_pct": 15,
             "monitor_mode": "poll",
             "preview_paths": [],
-            "preview_caption": "Ep024 题材海选 · 弹幕发 A / B / C 实时计票",
+            "preview_caption": "新企划题材海选 · 弹幕发 A / B / C 实时计票",
             "code_lines": [
                 "$ ./.venv/bin/python cli.py benchmark --online",
                 "[SEA] scanning Bilibili hot hooks & 60FPS pacing...",
-                "[POLL] Ep024 A/B/C topic voting open on live stage_",
+                "[POLL] Topic A/B/C voting open on live stage_",
             ],
             "topic_poll": {
-                "question": "下期 Ep024 拍什么？发弹幕 A / B / C 投票！",
+                "question": "下期新企划拍什么？发弹幕 A / B / C 投票！",
                 "options": [{"key": k, "label": lbl, "votes": 0} for k, lbl in _DEFAULT_POLL_OPTIONS],
                 "total_votes": 0,
             },
@@ -582,7 +606,7 @@ class LiveAgentWorld:
         self.ambient_bots: List[AmbientBotActor] = [
             AmbientBotActor(
                 bot_id="ai_coder",
-                name="AI巡检小鱼",
+                name="AI巡检助手",
                 x=310.0,
                 y=CORRIDOR_Y,
                 target_x=146.0,
@@ -615,24 +639,21 @@ class LiveAgentWorld:
         ]
 
         station_names = list(STATIONS.keys())
-        default_actions = {
-            "dafeiyu": "冲热点海",
-            "yowane": "核对排期",
-            "gemini": "锁角色帧",
-        }
+        default_slot_actions = ("冲热点海", "锁角色帧", "核对排期")
         self.host_actors: Dict[SpeakerId, HostActor] = {}
         for idx, sid in enumerate(self.cast):
             st_name = station_names[idx % len(station_names)]
             hx, hy = _station_doorway_coords(st_name, idx)
+            profile = self._personas.get(sid)
             self.host_actors[sid] = HostActor(
                 speaker_id=sid,
-                name=PERSONAS[sid].short_name,
+                name=profile.short_name if profile is not None else sid,
                 x=hx,
                 y=hy,
                 target_station=st_name,
                 target_x=hx,
                 target_y=hy,
-                action_label=default_actions.get(sid, "制片中"),
+                action_label=default_slot_actions[idx % len(default_slot_actions)],
                 phase=idx * 2.1,
             )
 
@@ -684,20 +705,21 @@ class LiveAgentWorld:
         return total
 
     def _dispatch_hosts_to_station_locked(self, station_name: str, stage_key: str) -> None:
-        stage_actions: Dict[str, Dict[SpeakerId, str]] = {
-            "internet_sea": {"dafeiyu": "抓热榜", "yowane": "看票数", "gemini": "挑高能梗"},
-            "character_catch": {"dafeiyu": "抓铁三角", "yowane": "锁设定表", "gemini": "摆萌立绘"},
-            "kling_forge": {"dafeiyu": "炼关键帧", "yowane": "盯API额", "gemini": "调亮色调"},
-            "edit_theater": {"dafeiyu": "剪60帧", "yowane": "过质检门", "gemini": "审高CTR"},
+        stage_actions: Dict[str, Tuple[str, str, str]] = {
+            "internet_sea": ("抓热榜", "挑高能梗", "看票数"),
+            "character_catch": ("抓主角帧", "摆萌立绘", "锁设定表"),
+            "kling_forge": ("炼关键帧", "调亮色调", "盯API额"),
+            "edit_theater": ("剪60帧", "审高CTR", "过质检门"),
         }
-        per_speaker = stage_actions.get(stage_key, {})
+        slot_actions = stage_actions.get(stage_key)
         for idx, (sid, host) in enumerate(self.host_actors.items()):
             tx, ty = _station_doorway_coords(station_name, idx)
             host.target_station = station_name
             host.target_x = tx
             host.target_y = ty
             host.waypoints = _plan_corridor_waypoints(host.x, host.y, tx, ty)
-            host.action_label = per_speaker.get(sid, f"前往{station_name[:2]}")
+            slot = _speaker_slot_index(sid, self.cast)
+            host.action_label = slot_actions[slot] if slot_actions is not None else f"前往{station_name[:2]}"
 
     def _spawn_or_move_viewer_locked(
         self,
@@ -823,9 +845,10 @@ class LiveAgentWorld:
                     host.target_x = tx
                     host.target_y = ty
                     host.waypoints = _plan_corridor_waypoints(host.x, host.y, host.target_x, host.target_y)
-                    if sid == "dafeiyu":
+                    slot = _speaker_slot_index(sid, self.cast)
+                    if slot == 0:
                         host.action_label = f"巡查{next_st[:2]}"
-                    elif sid == "yowane":
+                    elif slot == 2:
                         host.action_label = f"核验·{next_st[:2]}"
                     else:
                         host.action_label = st_desc[:7]
@@ -839,7 +862,7 @@ class LiveAgentWorld:
             bot_routes: Dict[str, Tuple[Tuple[float, float, str, str], ...]] = {
                 "ai_coder": (
                     (146.0, 268.0, "互联网热点海", "抓热榜巡检"),
-                    (496.0, 268.0, "角色抓捕屋", "锁铁三角立绘"),
+                    (496.0, 268.0, "角色抓捕屋", "锁主角立绘"),
                     (146.0, 320.0, "可灵炼丹房", "盯可灵API"),
                     (496.0, 320.0, "剪辑放映厅", "验60帧成片"),
                 ),
@@ -944,7 +967,7 @@ class LiveAgentWorld:
                 f"检测到新观众进房（累计 {watched_total} 人看过），触发女声迎宾破冰！",
             )
             return (
-                "dafeiyu",
+                self.cast[0],
                 "呀，检测到新小伙伴进直播间啦！发个数字1或者开工，三秒就能把你的专属像素小人放进地图里，觉得哪里还能改直接发弹幕告诉我！",
                 "lively",
             )
@@ -1222,8 +1245,9 @@ class LiveAgentWorld:
                 return {"ok": True, "cmd": "work_log", "active_task": self.active_task, "stage": self.pipeline_stage}
 
         if kind == "speak":
-            speaker_raw = str(cmd.get("speaker") or "dafeiyu").strip().lower()
-            speaker: SpeakerId = speaker_raw if speaker_raw in PERSONAS else "dafeiyu"  # type: ignore[assignment]
+            default_speaker = self.cast[0] if self.cast else TRIO_CAST[0]
+            speaker_raw = str(cmd.get("speaker") or default_speaker).strip().lower()
+            speaker: SpeakerId = speaker_raw if speaker_raw in self._personas else default_speaker
             mood = str(cmd.get("mood") or "lively").strip()[:20]
             raw_text = str(cmd.get("text") or "").replace("@", "").strip()
             chk = self.guard.filter_output(raw_text, persona=speaker)
@@ -1231,7 +1255,8 @@ class LiveAgentWorld:
                 return {"ok": False, "cmd": "speak", "reason": chk.reason}
             with self._lock:
                 self.pipeline_stage = 3
-                self._push_log_locked("SPEAK", f"[{PERSONAS[speaker].short_name}] {chk.cleaned_text[:52]}")
+                short_lbl = self._personas[speaker].short_name if speaker in self._personas else speaker
+                self._push_log_locked("SPEAK", f"[{short_lbl}] {chk.cleaned_text[:52]}")
             return {
                 "ok": True,
                 "cmd": "speak",
@@ -1586,6 +1611,9 @@ class AutonomousWorldBrain:
         timeout_sec: float = 15.0,
         max_calls: Optional[int] = None,
         http_client: Optional[httpx.AsyncClient] = None,
+        personas: Optional[Mapping[SpeakerId, PersonaProfile]] = None,
+        cast: Optional[Sequence[SpeakerId]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> None:
         resolved_key = (
             api_key
@@ -1602,7 +1630,17 @@ class AutonomousWorldBrain:
         self.max_calls: Optional[int] = None if max_calls is None else max(0, int(max_calls))
         self.calls_made: int = 0
         self._external_client = http_client
-        self.guard = LiveComplianceGuard()
+        pack = studio_pack if isinstance(studio_pack, StudioPack) else load_studio_pack(studio_pack)
+        loaded_personas = dict(personas) if personas is not None else load_live_personas(pack)
+        self._personas: Dict[SpeakerId, PersonaProfile] = loaded_personas if loaded_personas else dict(PERSONAS)
+        self.cast: Tuple[SpeakerId, ...] = (
+            tuple(sid for sid in cast if sid in self._personas)
+            if cast is not None
+            else (tuple(self._personas.keys())[:3] or TRIO_CAST)
+        ) or TRIO_CAST
+        raw_deflections = pack.live_cast.get("deflections")
+        deflection_map = dict(raw_deflections) if isinstance(raw_deflections, Mapping) else None
+        self.guard = LiveComplianceGuard(deflections=deflection_map)
 
     @property
     def has_api_key(self) -> bool:
@@ -1692,8 +1730,9 @@ class AutonomousWorldBrain:
 
         sp = decision.get("speech")
         if isinstance(sp, dict):
-            raw_speaker = str(sp.get("speaker") or "dafeiyu").strip().lower()
-            speaker: SpeakerId = raw_speaker if raw_speaker in PERSONAS else "dafeiyu"  # type: ignore[assignment]
+            default_speaker = self.cast[0] if self.cast else TRIO_CAST[0]
+            raw_speaker = str(sp.get("speaker") or default_speaker).strip().lower()
+            speaker: SpeakerId = raw_speaker if raw_speaker in self._personas else default_speaker
             raw_mood = str(sp.get("mood") or "lively").strip().lower()
             mood = raw_mood if raw_mood in _ALLOWED_BRAIN_MOODS else "lively"
             raw_speech = str(sp.get("text") or "").replace("@", "").strip()[:65]
@@ -1719,6 +1758,7 @@ class AutonomousWorldBrain:
             return []
 
         summary = format_world_context_summary(state)
+        cast_hint = "|".join(self.cast)
         sys_prompt = (
             "你是正在B站「2D AI 活工坊」直播间24小时自主打工、写代码和接待弹幕的 AI 总工程师。"
             "请根据实时工坊状态，严格返回单个 JSON 对象（不要 Markdown 代码块，不要任何 @用户名 或个人隐私）：\n"
@@ -1728,7 +1768,7 @@ class AutonomousWorldBrain:
             '  "tag": "AGENT|CODE|FIX|IDEA|BUILD之一",\n'
             '  "log_text": "38字以内具体推进日志",\n'
             '  "world_action": {"action": "accept_suggestion|resolve_event|build_upgrade|announce|none", "xp": 15, "text": "可选横幅"},\n'
-            '  "speech": {"speaker": "dafeiyu|gemini|yowane之一", "mood": "lively|hype|teasing|focused之一", "text": "45字以内播报一句或留空"}\n'
+            f'  "speech": {{"speaker": "{cast_hint}之一", "mood": "lively|hype|teasing|focused之一", "text": "45字以内播报一句或留空"}}\n'
             "}\n"
             "规则：若有待采纳建议优先用 accept_suggestion；若有突发警报且适合救援可用 resolve_event；"
             "平时推进工程用 build_upgrade（xp 填 10 到 25）。禁止使用任何未列出的 action。"
@@ -1771,16 +1811,17 @@ class AutonomousWorldBrain:
 
 
 _WORLD_BG_RELS_BY_LEVEL: Final[Dict[int, Tuple[str, ...]]] = {
-    1: ("projects/015_gemini_neko_cyber_worker_vlog/assets/neko_clean_desk_bg_16x9.jpg", DEFAULT_STUDIO_BG_REL),
+    1: (DEFAULT_STUDIO_BG_REL,),
     2: ("library/scenes/cyber_idol_whale_stage.jpg", DEFAULT_STUDIO_BG_REL),
     3: ("library/scenes/cyber_idol_whale_stage.jpg", DEFAULT_STUDIO_BG_REL),
     4: ("library/scenes/cyber_idol_whale_stage.jpg", DEFAULT_STUDIO_BG_REL),
 }
 _CAM_CROP_RATIO_BY_SPEAKER: Final[Dict[SpeakerId, float]] = {
-    "dafeiyu": 0.44,
-    "gemini": 0.88,
-    "yowane": 0.68,
+    "host_a": 0.44,
+    "host_b": 0.88,
+    "host_c": 0.68,
 }
+_SLOT_CAM_CROP_RATIOS: Final[Tuple[float, ...]] = (0.44, 0.88, 0.68)
 
 
 def _crop_cover_rgba(img: Image.Image, target_w: int, target_h: int, *, upper_ratio: float = 0.8) -> Image.Image:
@@ -1837,9 +1878,11 @@ class WorldStageRenderer:
         world: Optional[LiveAgentWorld] = None,
         follower_count: int = 15,
         follower_goal: int = 1000,
-        show_title: str = "AI活工坊 · 发「开工」一起建世界",
+        show_title: Optional[str] = None,
         font_path: Optional[Path] = None,
-        cast: Sequence[SpeakerId] = TRIO_CAST,
+        cast: Optional[Sequence[SpeakerId]] = None,
+        personas: Optional[Mapping[SpeakerId, PersonaProfile]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> None:
         self.width = width
         self.height = height
@@ -1852,10 +1895,37 @@ class WorldStageRenderer:
             if main_root is not None and main_root not in self._asset_roots:
                 self._asset_roots.append(main_root)
 
-        self.world = world or LiveAgentWorld(follower_count=follower_count, follower_goal=follower_goal, cast=cast)
-        normalized_cast = [sid for sid in cast if sid in PERSONAS]
+        pack = studio_pack if isinstance(studio_pack, StudioPack) else load_studio_pack(studio_pack)
+        self._studio_pack: StudioPack = pack
+        if world is not None:
+            self.world = world
+            self._personas: Dict[SpeakerId, PersonaProfile] = (
+                dict(personas) if personas is not None else dict(world._personas)
+            )
+        else:
+            loaded_personas = dict(personas) if personas is not None else load_live_personas(pack)
+            self._personas = loaded_personas if loaded_personas else dict(PERSONAS)
+            self.world = LiveAgentWorld(
+                follower_count=follower_count,
+                follower_goal=follower_goal,
+                cast=cast,
+                personas=self._personas,
+                studio_pack=pack,
+            )
+
+        if cast is not None:
+            normalized_cast = [sid for sid in cast if sid in self._personas]
+        else:
+            normalized_cast = list(self.world.cast)
+        if not normalized_cast:
+            normalized_cast = list(self._personas.keys())[:3]
         self.cast: Tuple[SpeakerId, ...] = tuple(normalized_cast) if normalized_cast else TRIO_CAST
-        self.show_title = redact_pii(show_title).replace("@", "").strip()[:24] or "AI活工坊直播"
+        raw_title = (
+            show_title
+            if show_title is not None
+            else str(pack.live_cast.get("world_show_title") or "AI活工坊 · 发「开工」一起建世界")
+        )
+        self.show_title = redact_pii(raw_title).replace("@", "").strip()[:24] or "AI活工坊直播"
 
         self.font_path: Optional[Path] = font_path or resolve_cjk_font_path()
         self._font_xl = _load_font(self.font_path, 34)
@@ -1922,9 +1992,13 @@ class WorldStageRenderer:
         return None
 
     def _build_character_token(self, speaker_id: SpeakerId, *, size: int = 56) -> Image.Image:
-        accent = SPEAKER_ACCENT_RGB.get(speaker_id, (37, 99, 235))
-        cutout_path = self._find_asset(CHARACTER_CUTOUT_RELS[speaker_id])
-        canonical_path = self._find_asset(CHARACTER_CANONICAL_RELS[speaker_id])
+        accent = resolve_speaker_accent(speaker_id, self._personas, self.cast)
+        cutout_rel = resolve_speaker_asset_rel(speaker_id, self._personas, kind="cutout", studio_pack=self._studio_pack)
+        canonical_rel = resolve_speaker_asset_rel(
+            speaker_id, self._personas, kind="canonical", studio_pack=self._studio_pack
+        )
+        cutout_path = self._find_asset(cutout_rel) if cutout_rel else None
+        canonical_path = self._find_asset(canonical_rel) if canonical_rel else None
 
         src: Optional[Image.Image] = None
         for p, kind in ((cutout_path, "cutout"), (canonical_path, "canonical")):
@@ -1950,7 +2024,9 @@ class WorldStageRenderer:
         if src is None:
             src = Image.new("RGB", (size, size), accent)
             d = ImageDraw.Draw(src)
-            short = PERSONAS[speaker_id].short_name[0]
+            profile = self._personas.get(speaker_id)
+            short_lbl = profile.short_name if profile is not None else speaker_id
+            short = short_lbl[0] if short_lbl else "A"
             d.text((size // 2, size // 2), short, font=self._font_lg, fill=(255, 255, 255), anchor="mm")
             self.loaded_assets[f"{speaker_id}_{size}"] = "vector_fallback"
 
@@ -1966,10 +2042,18 @@ class WorldStageRenderer:
     def _build_cam_portrait(
         self, speaker_id: SpeakerId, *, card_w: int = 144, card_h: int = 178
     ) -> Optional[Image.Image]:
-        cutout_path = self._find_asset(CHARACTER_CUTOUT_RELS[speaker_id])
+        cutout_rel = resolve_speaker_asset_rel(speaker_id, self._personas, kind="cutout", studio_pack=self._studio_pack)
+        cutout_path = self._find_asset(cutout_rel) if cutout_rel else None
         if cutout_path is None:
             return None
-        upper_ratio = _CAM_CROP_RATIO_BY_SPEAKER.get(speaker_id, 0.78)
+        raw_ratios = self._studio_pack.live_cast.get("cam_crop_ratios")
+        ratio_override = raw_ratios.get(speaker_id) if isinstance(raw_ratios, Mapping) else None
+        if isinstance(ratio_override, (int, float)):
+            upper_ratio = float(ratio_override)
+        elif speaker_id in _CAM_CROP_RATIO_BY_SPEAKER:
+            upper_ratio = _CAM_CROP_RATIO_BY_SPEAKER[speaker_id]
+        else:
+            upper_ratio = _SLOT_CAM_CROP_RATIOS[_speaker_slot_index(speaker_id, self.cast)]
         try:
             with Image.open(cutout_path) as raw:
                 rgba = raw.convert("RGBA")
@@ -2026,7 +2110,16 @@ class WorldStageRenderer:
             return self._bg_by_level[lvl]
 
         bg_img: Optional[Image.Image] = None
-        for rel in _WORLD_BG_RELS_BY_LEVEL.get(lvl, (DEFAULT_STUDIO_BG_REL,)):
+        raw_pack_bgs = self._studio_pack.live_cast.get("world_bg_levels")
+        pack_rels: Sequence[str] = ()
+        if isinstance(raw_pack_bgs, Mapping):
+            lvl_val = raw_pack_bgs.get(str(lvl)) or raw_pack_bgs.get("default")
+            if isinstance(lvl_val, (list, tuple)):
+                pack_rels = [str(r) for r in lvl_val if str(r).strip()]
+            elif isinstance(lvl_val, str) and lvl_val.strip():
+                pack_rels = [lvl_val.strip()]
+        candidate_rels = tuple(pack_rels) + _WORLD_BG_RELS_BY_LEVEL.get(lvl, (DEFAULT_STUDIO_BG_REL,))
+        for rel in candidate_rels:
             bg_path = self._find_asset(rel)
             if bg_path is None:
                 continue
@@ -2106,7 +2199,7 @@ class WorldStageRenderer:
             [(cam_x0 + 14, cam_y0 + 10), (cam_x0 + 258, cam_y0 + 36)], radius=10, fill=(23, 37, 84, 225)
         )
         draw.ellipse([(cam_x0 + 24, cam_y0 + 18), (cam_x0 + 34, cam_y0 + 28)], fill=(244, 63, 94, 255))
-        draw.text((cam_x0 + 42, cam_y0 + 14), "LIVE CAM · 铁三角演播席", font=self._font_sm, fill=(224, 242, 254, 255))
+        draw.text((cam_x0 + 42, cam_y0 + 14), "LIVE CAM · 主创演播席", font=self._font_sm, fill=(224, 242, 254, 255))
 
         card_w, card_h, card_gap = 148, 184, 10
         card_start_x = cam_x0 + 14
@@ -2116,7 +2209,7 @@ class WorldStageRenderer:
             cx1 = cx0 + card_w
             cy1 = card_y + card_h
             is_act = sid == resolved
-            accent = SPEAKER_ACCENT_RGB.get(sid, (56, 189, 248))
+            accent = resolve_speaker_accent(sid, self._personas, self.cast)
             card_bg = (22, 34, 68, 240) if is_act else (13, 20, 40, 215)
             card_rim = (*accent, 255) if is_act else (71, 85, 105, 175)
             draw.rounded_rectangle(
@@ -2146,7 +2239,9 @@ class WorldStageRenderer:
             # Clean nameplate pill along bottom of card
             bar_col = (*accent, 242) if is_act else (30, 41, 59, 232)
             draw.rounded_rectangle([(cx0 + 6, cy1 - 28), (cx1 - 6, cy1 - 4)], radius=8, fill=bar_col)
-            lbl = f"● {PERSONAS[sid].short_name}" if is_act else PERSONAS[sid].short_name
+            profile = self._personas.get(sid)
+            short_lbl = profile.short_name if profile is not None else sid
+            lbl = f"● {short_lbl}" if is_act else short_lbl
             draw.text((cx0 + card_w // 2, cy1 - 16), lbl, font=self._font_xs, fill=(255, 255, 255, 255), anchor="mm")
 
         # Right Unified Frosted Glass Sidebar (x=1330..1896, y=88..876)
@@ -2191,7 +2286,7 @@ class WorldStageRenderer:
             outline=(148, 163, 184, 155),
             width=2,
         )
-        accent = SPEAKER_ACCENT_RGB.get(resolved, (56, 189, 248))
+        accent = resolve_speaker_accent(resolved, self._personas, self.cast)
         draw.rounded_rectangle([(48, 888), (self.width - 48, 892)], radius=2, fill=(*accent, 235))
 
         out = Image.alpha_composite(canvas, chrome).convert("RGB")
@@ -2399,7 +2494,7 @@ class WorldStageRenderer:
     ) -> Tuple[Image.Image, Optional[Tuple[int, int]]]:
         stage_key = str(prod.get("stage") or "internet_sea")
         stage_title = str(prod.get("stage_title") or PRODUCTION_STAGE_TO_STATION.get(stage_key, "互联网热点海"))
-        episode = str(prod.get("episode") or "Ep024 筹备中")
+        episode = str(prod.get("episode") or "新企划筹备中")
         detail = str(prod.get("detail") or "")
         progress_pct = max(0, min(100, int(prod.get("progress_pct", 15))))
         mode = "preview" if str(prod.get("monitor_mode") or "poll") == "preview" else "poll"
@@ -2408,7 +2503,7 @@ class WorldStageRenderer:
         code_lines = [str(ln) for ln in (prod.get("code_lines") or []) if str(ln).strip()][:6]
         raw_poll = prod.get("topic_poll")
         poll_obj: Dict[str, Any] = raw_poll if isinstance(raw_poll, dict) else {}
-        poll_q = str(poll_obj.get("question") or "下期 Ep024 拍什么？发弹幕 A / B / C 投票！")
+        poll_q = str(poll_obj.get("question") or "下期新企划拍什么？发弹幕 A / B / C 投票！")
         raw_opts = poll_obj.get("options")
         poll_opts: List[Dict[str, Any]] = (
             [o for o in raw_opts if isinstance(o, dict)] if isinstance(raw_opts, list) else []
@@ -2731,7 +2826,7 @@ class WorldStageRenderer:
         draw.rounded_rectangle([(10, 10), (96, 48)], radius=14, fill=(239, 68, 68, 255))
         draw.ellipse([(22, 23), (34, 35)], fill=(255, 255, 255, 255))
         draw.text((42, 16), "LIVE", font=self._font_md, fill=(255, 255, 255, 255))
-        info = f"AI 现场制片厂 · 铁三角   在线 {online} · {watched_text} · 冲粉 {f_count}/{f_goal}"
+        info = f"AI 现场制片厂 · 多主持共创   在线 {online} · {watched_text} · 冲粉 {f_count}/{f_goal}"
         lines = _wrap_text_by_width(draw, info, self._font_md, max_width=w - 130, max_lines=1)
         draw.text((112, 16), lines[0] if lines else info, font=self._font_md, fill=(241, 245, 249, 255))
 
@@ -2819,7 +2914,7 @@ class WorldStageRenderer:
             )
         else:
             st_title = str(prod.get("stage_title") or "互联网热点海")
-            ep_str = str(prod.get("episode") or "Ep024 筹备中")
+            ep_str = str(prod.get("episode") or "新企划筹备中")
             prog_val = int(prod.get("progress_pct", 15))
             accent = STATIONS.get(st_title, STATIONS["互联网热点海"])[3]
             draw.rounded_rectangle(
@@ -3053,8 +3148,9 @@ class WorldStageRenderer:
         img.paste(token, (0, 14), token)
 
         sx0 = token.width + 22
-        accent = SPEAKER_ACCENT_RGB.get(speaker, (56, 189, 248))
-        s_name = PERSONAS[speaker].display_name
+        accent = resolve_speaker_accent(speaker, self._personas, self.cast)
+        profile = self._personas.get(speaker)
+        s_name = profile.display_name if profile is not None else speaker
         nw = int(draw.textlength(s_name, font=self._font_lg)) + 34
         draw.rounded_rectangle([(sx0, 8), (sx0 + nw, 44)], radius=14, fill=(*accent, 255))
         draw.text((sx0 + 17, 12), s_name, font=self._font_lg, fill=(255, 255, 255, 255))
@@ -3082,7 +3178,7 @@ class WorldStageRenderer:
         self,
         *,
         frame_index: int,
-        active_speaker: SpeakerId = "dafeiyu",
+        active_speaker: Optional[SpeakerId] = None,
         current_turn: Optional[PersonaTurn] = None,
         recent_danmaku: Sequence[Dict[str, Any]] = (),
         audio_level: float = 0.0,
@@ -3103,7 +3199,9 @@ class WorldStageRenderer:
         )
         f_goal = telem["follower_goal"] if follower_goal is None else max(1, int(follower_goal))
 
-        resolved_active: SpeakerId = active_speaker if active_speaker in self._host_tokens else self.cast[0]
+        resolved_active: SpeakerId = (
+            active_speaker if (active_speaker and active_speaker in self._host_tokens) else self.cast[0]
+        )
         raw_prod = ws.get("production")
         prod: Dict[str, Any] = raw_prod if isinstance(raw_prod, dict) else {}
         stage_key = str(prod.get("stage") or "internet_sea")
@@ -3238,8 +3336,10 @@ class WorldStageRenderer:
             px = int(round(hx - tok.width / 2))
             py = int(round(hy - tok.height + 6 - bob))
             frame.paste(tok, (ox_map + px, oy_map + py), tok)
-            accent = SPEAKER_ACCENT_RGB.get(sid, (37, 99, 235))
-            lbl = f"{PERSONAS[sid].short_name}·{hact[:4]}"
+            accent = resolve_speaker_accent(sid, self._personas, self.cast)
+            profile = self._personas.get(sid)
+            short_lbl = profile.short_name if profile is not None else sid
+            lbl = f"{short_lbl}·{hact[:4]}"
             lw = int(fdraw.textlength(lbl, font=self._font_xs)) + 12
             lx0 = max(18, min(MAP_LEFT_WIDTH - lw - 8, int(round(hx - lw / 2))))
             ly0 = min(334, int(round(hy + 7))) if hy <= 354.0 else min(WORLD_HEIGHT - 24, int(round(hy + 7)))

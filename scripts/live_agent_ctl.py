@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_inbox.add_argument("--tail", type=int, default=20, help="Number of trailing inbox entries to print")
 
     p_speak = sub.add_parser("speak", help="Inject a high-priority spoken line via a live AI host")
-    p_speak.add_argument("--speaker", choices=("dafeiyu", "gemini", "yowane"), default="dafeiyu")
+    p_speak.add_argument("--speaker", type=str, default="host_a")
     p_speak.add_argument("--text", type=str, required=True)
     p_speak.add_argument("--mood", type=str, default="lively")
 
@@ -98,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_stage = sub.add_parser(
         "studio-stage",
-        help="Switch live video-production stage building, live monitor mode/previews, code ticker, or Ep024 A/B/C topic poll",
+        help="Switch live video-production stage building, live monitor mode/previews, code ticker, or live A/B/C topic poll",
     )
     p_stage.add_argument(
         "--stage",

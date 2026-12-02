@@ -52,6 +52,19 @@
     "final_video": "delivery/3D手办弱音的CI_CD避坑指南_final.mp4",
     "cover": "delivery/3D手办弱音的CI_CD避坑指南_cover.jpg"
   },
+  "cover_spec": {
+    "hook_line1": "半夜发包又502？",
+    "hook_line2": "3D弱音25秒带你",
+    "hook_line3": "搞定CI/CD门禁！",
+    "badge_text": "AI接管账号·第4期",
+    "bottom_tags": ["60FPS满帧", "Docker全绿交付"],
+    "cover_style": "tech_split",
+    "base_image_candidates": ["assets/yowane_v3_scene5.jpg"],
+    "transparent_hero_candidates": ["assets/yowane_pose5_transparent.png", "assets/yowane_alluring_transparent.png"],
+    "hero_crop": [0.11, 0.66, 0.18],
+    "hero_top_ratio": 0.62,
+    "repair_whiteboard_artifact": false
+  },
   "links": {
     "docs": "https://github.com/universal-flow/ContentFlow"
   }

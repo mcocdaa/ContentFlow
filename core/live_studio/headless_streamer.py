@@ -1,10 +1,10 @@
 """100% Headless Zero-Mic Autonomous Bilibili Livestream Engine.
 
 Combines three lightweight CPU/NVENC components with ZERO microphone or hardware audio input:
-1. `HeadlessStageRenderer`: 1920x1080 @ 30 FPS Pillow + NumPy broadcast canvas with canonical
-   DeepSeek 蓝色大肥鱼 & Gemini娘 sprites, active-speaker glow halo & bounce, animated waveform
-   visualizer, live `15 / 1,000 粉` milestone bar, permanent GB 45438-2025 compliance badge,
-   right-side sanitized danmaku ticker, and high-contrast wrapped Chinese subtitles.
+1. `HeadlessStageRenderer`: 1920x1080 @ 30 FPS Pillow + NumPy broadcast canvas with configurable
+   multi-host sprites, active-speaker glow halo & bounce, animated waveform visualizer, live
+   milestone bar, permanent GB 45438-2025 compliance badge, right-side sanitized danmaku ticker,
+   and high-contrast wrapped Chinese subtitles.
 2. `SyntheticAudioMixer`: 100% synthetic 48 kHz stereo `s16le` PCM generator (`edge-tts` neural
    voices with pure-NumPy dual-pitch melodic fallback when offline) mixed with gently ducked
    synthetic lo-fi ambient BGM (or optional `--bgm-path`) on exact video-frame boundaries
@@ -33,7 +33,21 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Deque, Dict, Final, List, Literal, Optional, Sequence, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Deque,
+    Dict,
+    Final,
+    List,
+    Literal,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 if TYPE_CHECKING:
     from core.live_studio.world_engine import AutonomousWorldBrain, LiveAgentWorld
@@ -57,14 +71,20 @@ from core.live_studio.bilibili_live_api import (
 )
 from core.live_studio.danmaku import BilibiliDanmakuClient, DanmakuEvent, MockDanmakuSource
 from core.live_studio.director import (
+    DEFAULT_SLOT_ACCENT_RGB,
+    DEFAULT_SLOT_DEEPSEEK_PAN,
+    DEFAULT_SLOT_EDGE_VOICES,
     PERSONAS,
     TRIO_CAST,
     DualAILiveDirector,
+    PersonaProfile,
     PersonaTurn,
     PollSnapshot,
     SpeakerId,
+    load_live_personas,
 )
 from core.live_studio.safety import AI_DISCLOSURE_BANNER, redact_pii
+from core.studio_pack import StudioPack, load_studio_pack
 
 logger = logging.getLogger(__name__)
 
@@ -80,44 +100,106 @@ BYTES_PER_SAMPLE: Final[int] = 2  # s16le
 SAMPLES_PER_VIDEO_FRAME: Final[int] = SAMPLE_RATE // DEFAULT_FPS  # 1600
 BYTES_PER_VIDEO_FRAME: Final[int] = SAMPLES_PER_VIDEO_FRAME * AUDIO_CHANNELS * BYTES_PER_SAMPLE  # 6400
 
-DEFAULT_STUDIO_BG_REL: Final[str] = "projects/017_dafeiyu_gemini_channel_war_ep1/assets/cover_clean_studio_bg_16x9.jpg"
-CHARACTER_CUTOUT_RELS: Final[Dict[SpeakerId, str]] = {
-    "dafeiyu": "library/characters/deepseek_dafeiyu/dafeiyu_canonical_front_cutout.png",
-    "gemini": "projects/015_gemini_neko_cyber_worker_vlog/output/cutouts/neko_vlog_hero_cutout.png",
-    "yowane": "projects/013_yowane_rooftop_lixicheng_march/output/cutouts/yowane_rooftop_hero_cutout.png",
-}
-CHARACTER_CANONICAL_RELS: Final[Dict[SpeakerId, str]] = {
-    "dafeiyu": "library/characters/deepseek_dafeiyu/dafeiyu_canonical_front.png",
-    "gemini": "library/characters/gemini_neko/gemini_canonical_full.png",
-    "yowane": "library/characters/yowane_haku/master_reference.jpg",
-}
+DEFAULT_STUDIO_BG_REL: Final[str] = "library/scenes/default_studio_bg.jpg"
+DEFAULT_STAGE_SHOW_TITLE: Final[str] = "ContentFlow AI 互动演播厅 · 实时弹幕共创"
+CHARACTER_CUTOUT_RELS: Final[Dict[SpeakerId, str]] = {}
+CHARACTER_CANONICAL_RELS: Final[Dict[SpeakerId, str]] = {}
 
 VOICE_MAP: Final[Dict[SpeakerId, str]] = {
-    "dafeiyu": "zh-CN-XiaoxiaoNeural",
-    "gemini": "zh-CN-XiaoyiNeural",
-    "yowane": "zh-TW-HsiaoYuNeural",
+    "host_a": "zh-CN-XiaoxiaoNeural",
+    "host_b": "zh-CN-XiaoyiNeural",
+    "host_c": "zh-TW-HsiaoYuNeural",
 }
 VOICE_STYLE_MAP: Final[Dict[SpeakerId, Tuple[str, str]]] = {
-    "dafeiyu": ("+4%", "-2Hz"),
-    "gemini": ("+8%", "+4Hz"),
-    "yowane": ("+0%", "-4Hz"),
+    "host_a": ("+4%", "-2Hz"),
+    "host_b": ("+8%", "+4Hz"),
+    "host_c": ("+0%", "-4Hz"),
 }
 
 SPEAKER_ACCENT_RGB: Final[Dict[SpeakerId, Tuple[int, int, int]]] = {
-    "dafeiyu": (37, 99, 235),
-    "gemini": (236, 72, 153),
-    "yowane": (124, 58, 237),
+    "host_a": (37, 99, 235),
+    "host_b": (236, 72, 153),
+    "host_c": (124, 58, 237),
 }
 SPEAKER_EQ_LIGHT_RGB: Final[Dict[SpeakerId, Tuple[int, int, int]]] = {
-    "dafeiyu": (56, 189, 248),
-    "gemini": (244, 114, 182),
-    "yowane": (167, 139, 250),
+    "host_a": (56, 189, 248),
+    "host_b": (244, 114, 182),
+    "host_c": (167, 139, 250),
 }
 SPEAKER_EQ_PEAK_RGB: Final[Dict[SpeakerId, Tuple[int, int, int]]] = {
-    "dafeiyu": (37, 99, 235),
-    "gemini": (219, 39, 119),
-    "yowane": (109, 40, 217),
+    "host_a": (37, 99, 235),
+    "host_b": (219, 39, 119),
+    "host_c": (109, 40, 217),
 }
+_SLOT_EQ_LIGHT: Final[Tuple[Tuple[int, int, int], ...]] = (
+    (56, 189, 248),
+    (244, 114, 182),
+    (167, 139, 250),
+)
+_SLOT_EQ_PEAK: Final[Tuple[Tuple[int, int, int], ...]] = (
+    (37, 99, 235),
+    (219, 39, 119),
+    (109, 40, 217),
+)
+
+
+def _speaker_slot_index(sid: SpeakerId, cast: Sequence[SpeakerId] = ()) -> int:
+    if sid in cast:
+        return cast.index(sid) % 3
+    if sid in TRIO_CAST:
+        return TRIO_CAST.index(sid)
+    return sum(ord(ch) for ch in sid) % 3 if sid else 0
+
+
+def resolve_speaker_accent(
+    sid: SpeakerId,
+    personas: Mapping[SpeakerId, PersonaProfile],
+    cast: Sequence[SpeakerId] = (),
+) -> Tuple[int, int, int]:
+    """Resolve an RGB accent color for a persona or fallback cleanly by cast slot."""
+    profile = personas.get(sid)
+    if profile is not None:
+        return profile.accent_rgb
+    if sid in SPEAKER_ACCENT_RGB:
+        return SPEAKER_ACCENT_RGB[sid]
+    return DEFAULT_SLOT_ACCENT_RGB[_speaker_slot_index(sid, cast)]
+
+
+def resolve_speaker_eq_colors(
+    sid: SpeakerId,
+    cast: Sequence[SpeakerId] = (),
+) -> Tuple[Tuple[int, int, int], Tuple[int, int, int]]:
+    """Resolve EQ bar `(light_rgb, peak_rgb)` for a speaker ID or slot."""
+    if sid in SPEAKER_EQ_LIGHT_RGB and sid in SPEAKER_EQ_PEAK_RGB:
+        return SPEAKER_EQ_LIGHT_RGB[sid], SPEAKER_EQ_PEAK_RGB[sid]
+    slot = _speaker_slot_index(sid, cast)
+    return _SLOT_EQ_LIGHT[slot], _SLOT_EQ_PEAK[slot]
+
+
+def resolve_speaker_asset_rel(
+    sid: SpeakerId,
+    personas: Mapping[SpeakerId, PersonaProfile],
+    *,
+    kind: Literal["cutout", "canonical"],
+    studio_pack: Optional[StudioPack] = None,
+) -> str:
+    """Resolve optional cutout or canonical portrait path from persona or `StudioPack`."""
+    if studio_pack is not None:
+        pack_key = "character_cutouts" if kind == "cutout" else "character_assets"
+        raw_map = studio_pack.live_cast.get(pack_key)
+        if isinstance(raw_map, Mapping):
+            val = raw_map.get(sid)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    profile = personas.get(sid)
+    if profile is not None:
+        val = profile.cutout_rel if kind == "cutout" else profile.portrait_rel
+        if val:
+            return val
+    legacy_map = CHARACTER_CUTOUT_RELS if kind == "cutout" else CHARACTER_CANONICAL_RELS
+    return legacy_map.get(sid, "")
+
+
 POLL_BAR_COLORS: Final[Tuple[Tuple[int, int, int], ...]] = (
     (37, 99, 235),
     (236, 72, 153),
@@ -298,9 +380,11 @@ class HeadlessStageRenderer:
         repo_root: Optional[Path] = None,
         follower_count: int = 15,
         follower_goal: int = 1000,
-        show_title: str = "铁三角AI合租直播 · 大肥鱼 × 弱音 × Gemini娘",
+        show_title: Optional[str] = None,
         font_path: Optional[Path] = None,
-        cast: Sequence[SpeakerId] = TRIO_CAST,
+        cast: Optional[Sequence[SpeakerId]] = None,
+        personas: Optional[Mapping[SpeakerId, PersonaProfile]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> None:
         self.width = width
         self.height = height
@@ -313,16 +397,36 @@ class HeadlessStageRenderer:
             if main_root is not None and main_root not in self._asset_roots:
                 self._asset_roots.append(main_root)
 
+        pack = studio_pack if isinstance(studio_pack, StudioPack) else load_studio_pack(studio_pack)
+        self._studio_pack: StudioPack = pack
+        loaded_personas = dict(personas) if personas is not None else load_live_personas(pack)
+        self._personas: Dict[SpeakerId, PersonaProfile] = loaded_personas if loaded_personas else dict(PERSONAS)
+
+        raw_default_cast = pack.live_cast.get("default_cast")
+        if cast is not None:
+            requested_cast = list(cast)
+        elif isinstance(raw_default_cast, (list, tuple)) and raw_default_cast:
+            requested_cast = [str(s) for s in raw_default_cast]
+        elif self._personas != PERSONAS:
+            requested_cast = list(self._personas.keys())[:3]
+        else:
+            requested_cast = list(TRIO_CAST)
+
         normalized_cast: List[SpeakerId] = []
-        for sid in cast:
-            if sid in PERSONAS and sid not in normalized_cast:
+        for sid in requested_cast:
+            if sid in self._personas and sid not in normalized_cast:
                 normalized_cast.append(sid)
+        if not normalized_cast:
+            normalized_cast = list(self._personas.keys())[:3]
         self.cast: Tuple[SpeakerId, ...] = tuple(normalized_cast) if normalized_cast else TRIO_CAST
         self._is_trio: bool = len(self.cast) >= 3
 
         self.follower_count = max(0, int(follower_count))
         self.follower_goal = max(1, int(follower_goal))
-        self.show_title = scrub_rtmp_secrets(show_title).replace("@", "").strip() or "AI合租演播厅"
+        resolved_title = (
+            show_title if show_title is not None else str(pack.live_cast.get("show_title") or DEFAULT_STAGE_SHOW_TITLE)
+        )
+        self.show_title = scrub_rtmp_secrets(resolved_title).replace("@", "").strip() or "AI互动演播厅"
 
         self.font_path: Optional[Path] = font_path or resolve_cjk_font_path()
         self._font_title = _load_font(self.font_path, 24)
@@ -387,7 +491,8 @@ class HeadlessStageRenderer:
         return Image.fromarray(rgb, mode="RGB")
 
     def _build_base_canvas(self) -> Image.Image:
-        bg_path = self._find_asset(DEFAULT_STUDIO_BG_REL)
+        bg_rel = str(self._studio_pack.live_cast.get("studio_bg_rel") or DEFAULT_STUDIO_BG_REL).strip()
+        bg_path = self._find_asset(bg_rel) if bg_rel else None
         if bg_path is not None:
             try:
                 with Image.open(bg_path) as raw_bg:
@@ -447,7 +552,7 @@ class HeadlessStageRenderer:
         title_lines = _wrap_text_by_width(draw, self.show_title, self._font_title, max_width=420, max_lines=1)
         draw.text(
             (146, 36),
-            title_lines[0] if title_lines else "双AI合租演播厅",
+            title_lines[0] if title_lines else "AI互动演播厅",
             font=self._font_title,
             fill=(15, 23, 42, 255),
         )
@@ -583,15 +688,21 @@ class HeadlessStageRenderer:
         cx0 = (tw - circle_d) // 2
         cy0 = 76
         draw.ellipse([(cx0, cy0), (cx0 + circle_d, cy0 + circle_d)], fill=(*accent_rgb, 220))
-        label = PERSONAS[speaker_id].short_name
+        profile = self._personas.get(speaker_id)
+        label = profile.short_name if profile is not None else speaker_id
         w = draw.textlength(label, font=self._font_sub_text)
         draw.text(((tw - w) / 2, cy0 + circle_d + 40), label, font=self._font_sub_text, fill=(15, 23, 42, 255))
         return card
 
     def _build_character_sprites(self, speaker_id: SpeakerId) -> Dict[str, Image.Image]:
-        accent_rgb = SPEAKER_ACCENT_RGB.get(speaker_id, (37, 99, 235))
-        cutout_path = self._find_asset(CHARACTER_CUTOUT_RELS[speaker_id])
-        canonical_path = self._find_asset(CHARACTER_CANONICAL_RELS[speaker_id])
+        accent_rgb = resolve_speaker_accent(speaker_id, self._personas, self.cast)
+        cutout_rel = resolve_speaker_asset_rel(speaker_id, self._personas, kind="cutout", studio_pack=self._studio_pack)
+        canonical_rel = resolve_speaker_asset_rel(
+            speaker_id, self._personas, kind="canonical", studio_pack=self._studio_pack
+        )
+        cutout_path = self._find_asset(cutout_rel) if cutout_rel else None
+        canonical_path = self._find_asset(canonical_rel) if canonical_rel else None
+        slot_idx = _speaker_slot_index(speaker_id, self.cast)
 
         fg_rgba: Optional[Image.Image] = None
         if cutout_path is not None:
@@ -608,20 +719,20 @@ class HeadlessStageRenderer:
                         rgba = rgba.crop((0, 0, w, int(h * 0.59)))
                         w, h = rgba.size
                     elif ratio > 1.45:
-                        crop_frac = 0.72 if speaker_id == "yowane" else 0.66
+                        crop_frac = 0.72 if slot_idx == 2 else 0.66
                         rgba = rgba.crop((0, 0, w, int(h * crop_frac)))
                         w, h = rgba.size
 
                     if self._is_trio:
-                        trio_dims: Dict[SpeakerId, Tuple[int, int]] = {
-                            "dafeiyu": (575, 370),
-                            "yowane": (555, 395),
-                            "gemini": (510, 470),
-                        }
-                        target_h, max_w = trio_dims.get(speaker_id, (560, 390))
+                        trio_dims: Tuple[Tuple[int, int], ...] = (
+                            (575, 370),
+                            (510, 470),
+                            (555, 395),
+                        )
+                        target_h, max_w = trio_dims[slot_idx]
                     else:
-                        target_h = 700 if speaker_id == "dafeiyu" else 620
-                        max_w = 600 if speaker_id == "dafeiyu" else 690
+                        target_h = 700 if slot_idx == 0 else 620
+                        max_w = 600 if slot_idx == 0 else 690
                     scale = min(target_h / max(1, h), max_w / max(1, w))
                     nw = max(1, int(round(w * scale)))
                     nh = max(1, int(round(h * scale)))
@@ -898,14 +1009,18 @@ class HeadlessStageRenderer:
 
     def _get_subtitle_overlay(self, turn: Optional[PersonaTurn]) -> Image.Image:
         if turn is None:
-            default_line = (
-                "欢迎进入铁三角AI合租直播间！大肥鱼、弱音和Gemini娘正在等你扣1/扣2/扣3投票！"
-                if self._is_trio
-                else "欢迎进入双AI合租直播间！大肥鱼和Gemini娘正在热身开播！"
+            names = "、".join(
+                (self._personas[sid].short_name if sid in self._personas else sid) for sid in self.cast[:3]
             )
-            key = (0, "dafeiyu", "lively", default_line, False)
-            speaker_id: SpeakerId = "dafeiyu"
-            speaker_name = PERSONAS["dafeiyu"].display_name
+            default_line = (
+                f"欢迎进入 AI 互动演播厅！{names}正在等你扣1/扣2/扣3投票！"
+                if self._is_trio
+                else f"欢迎进入 AI 互动演播厅！{names}正在热身开播！"
+            )
+            speaker_id: SpeakerId = self.cast[0]
+            profile = self._personas.get(speaker_id)
+            speaker_name = profile.display_name if profile is not None else speaker_id
+            key = (0, speaker_id, "lively", default_line, False)
             mood = "lively"
             text = default_line
             is_highlight = False
@@ -925,7 +1040,7 @@ class HeadlessStageRenderer:
         img = Image.new("RGBA", (dock_w, dock_h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
 
-        accent_rgb = SPEAKER_ACCENT_RGB.get(speaker_id, (37, 99, 235))
+        accent_rgb = resolve_speaker_accent(speaker_id, self._personas, self.cast)
         accent = (*accent_rgb, 255)
         name_w = int(draw.textlength(speaker_name, font=self._font_sub_speaker)) + 44
         draw.rounded_rectangle([(0, 4), (name_w, 48)], radius=18, fill=accent)
@@ -960,7 +1075,7 @@ class HeadlessStageRenderer:
         self,
         *,
         frame_index: int,
-        active_speaker: SpeakerId = "dafeiyu",
+        active_speaker: Optional[SpeakerId] = None,
         current_turn: Optional[PersonaTurn] = None,
         recent_danmaku: Sequence[Dict[str, Any]] = (),
         audio_level: float = 0.0,
@@ -974,7 +1089,9 @@ class HeadlessStageRenderer:
         level = max(0.0, min(1.0, float(audio_level)))
         f_count = self.follower_count if follower_count is None else max(0, int(follower_count))
         f_goal = self.follower_goal if follower_goal is None else max(1, int(follower_goal))
-        resolved_active: SpeakerId = active_speaker if active_speaker in self._sprites else self.cast[0]
+        resolved_active: SpeakerId = (
+            active_speaker if (active_speaker and active_speaker in self._sprites) else self.cast[0]
+        )
 
         frame = self._base_bg.copy()
 
@@ -984,24 +1101,23 @@ class HeadlessStageRenderer:
 
         # 2) Characters (draw inactive first, active on top with vertical bounce & glow halo)
         # Stage horizontal anchors keep all characters cleanly left of right-side panel (x < 1370)
-        if self._is_trio:
-            anchors: Dict[SpeakerId, Tuple[int, int]] = {
-                "dafeiyu": (265, 814),
-                "yowane": (685, 814),
-                "gemini": (1110, 796),
-            }
-            visual_order: Tuple[SpeakerId, ...] = tuple(
-                sid for sid in ("dafeiyu", "yowane", "gemini") if sid in self._sprites
-            )
-            phase_offsets: Dict[SpeakerId, float] = {"dafeiyu": 0.0, "yowane": 1.1, "gemini": 2.2}
+        anchors: Dict[SpeakerId, Tuple[int, int]] = {}
+        phase_offsets: Dict[SpeakerId, float] = {}
+        if self._is_trio and len(self.cast) >= 3:
+            trio_slot_coords: Tuple[Tuple[int, int], ...] = ((265, 814), (1110, 796), (685, 814))
+            trio_phases: Tuple[float, ...] = (0.0, 2.2, 1.1)
+            for idx, sid in enumerate(self.cast[:3]):
+                anchors[sid] = trio_slot_coords[idx]
+                phase_offsets[sid] = trio_phases[idx]
+            ordered_trio = [self.cast[0], self.cast[2], self.cast[1]]
+            visual_order: Tuple[SpeakerId, ...] = tuple(sid for sid in ordered_trio if sid in self._sprites)
         else:
-            anchors = {
-                "dafeiyu": (360, 822),
-                "gemini": (985, 818),
-                "yowane": (685, 818),
-            }
-            visual_order = self.cast
-            phase_offsets = {"dafeiyu": 0.0, "gemini": 1.5, "yowane": 0.8}
+            dual_slot_coords: Tuple[Tuple[int, int], ...] = ((360, 822), (985, 818), (685, 818))
+            dual_phases: Tuple[float, ...] = (0.0, 1.5, 0.8)
+            for idx, sid in enumerate(self.cast[:3]):
+                anchors[sid] = dual_slot_coords[idx]
+                phase_offsets[sid] = dual_phases[idx]
+            visual_order = tuple(sid for sid in self.cast if sid in self._sprites)
 
         draw_order = [sid for sid in visual_order if sid != resolved_active]
         draw_order.append(resolved_active)
@@ -1028,8 +1144,10 @@ class HeadlessStageRenderer:
         for sid in visual_order:
             is_active = sid == resolved_active
             cx, _ = anchors[sid]
-            accent = SPEAKER_ACCENT_RGB.get(sid, (37, 99, 235))
-            plate_label = f"{PERSONAS[sid].short_name} · {'发言中' if is_active else '待机'}"
+            accent = resolve_speaker_accent(sid, self._personas, self.cast)
+            profile = self._personas.get(sid)
+            short_name = profile.short_name if profile is not None else sid
+            plate_label = f"{short_name} · {'发言中' if is_active else '待机'}"
             pw = int(draw.textlength(plate_label, font=self._font_nameplate)) + 34
             px0 = cx - pw // 2
             py0 = 782
@@ -1058,8 +1176,7 @@ class HeadlessStageRenderer:
         frame.paste(sub_overlay, (56, 846), sub_overlay)
 
         # 6) Animated audio waveform visualizer bars (center stage in dual mode; subtitle console right in trio mode)
-        eq_color = SPEAKER_EQ_LIGHT_RGB.get(resolved_active, (56, 189, 248))
-        eq_peak = SPEAKER_EQ_PEAK_RGB.get(resolved_active, (37, 99, 235))
+        eq_color, eq_peak = resolve_speaker_eq_colors(resolved_active, self.cast)
         draw = ImageDraw.Draw(frame)
         if self._is_trio:
             bar_count = 22
@@ -1100,6 +1217,7 @@ def synthesize_offline_fallback_pcm(
     speaker_id: SpeakerId,
     *,
     sample_rate: int = SAMPLE_RATE,
+    slot_index: Optional[int] = None,
 ) -> np.ndarray:
     """Pure-NumPy dual-pitch melodic vocal-cadence synth used when `edge-tts` is offline."""
     clean = "".join(ch for ch in (text or "") if not ch.isspace())
@@ -1107,11 +1225,12 @@ def synthesize_offline_fallback_pcm(
     duration_sec = max(1.6, min(5.8, syllable_count * 0.19))
     total_samples = int(round(duration_sec * sample_rate))
 
-    # Distinct pentatonic registers: 大肥鱼 warm mid, Gemini娘 bright upper, 弱音 cool lower-mid
-    if speaker_id == "dafeiyu":
+    slot = slot_index % 3 if slot_index is not None else _speaker_slot_index(speaker_id)
+    # Distinct pentatonic registers by host slot: warm mid (0), bright upper (1), cool lower-mid (2)
+    if slot == 0:
         scale_hz = np.array([261.63, 293.66, 329.63, 392.00, 349.23, 329.63], dtype=np.float32)
         pan_l, pan_r = 0.88, 0.72
-    elif speaker_id == "yowane":
+    elif slot == 2:
         scale_hz = np.array([196.00, 220.00, 246.94, 293.66, 261.63, 220.00], dtype=np.float32)
         pan_l, pan_r = 0.80, 0.80
     else:
@@ -1203,14 +1322,14 @@ def build_ambient_lofi_bgm_loop(
 
 DEEPSEEK_FEMALE_VOICE: Final[str] = "stella"
 DEEPSEEK_VOICE_MAP: Final[Dict[SpeakerId, str]] = {
-    "dafeiyu": DEEPSEEK_FEMALE_VOICE,
-    "gemini": DEEPSEEK_FEMALE_VOICE,
-    "yowane": DEEPSEEK_FEMALE_VOICE,
+    "host_a": DEEPSEEK_FEMALE_VOICE,
+    "host_b": DEEPSEEK_FEMALE_VOICE,
+    "host_c": DEEPSEEK_FEMALE_VOICE,
 }
 DEEPSEEK_PAN_MAP: Final[Dict[SpeakerId, Tuple[float, float]]] = {
-    "dafeiyu": (0.94, 0.86),
-    "gemini": (0.86, 0.94),
-    "yowane": (0.90, 0.90),
+    "host_a": (0.94, 0.86),
+    "host_b": (0.86, 0.94),
+    "host_c": (0.90, 0.90),
 }
 TtsBackendMode = Literal["edge", "smart", "auto", "deepseek", "offline"]
 
@@ -1241,12 +1360,22 @@ class SyntheticAudioMixer:
         edge_failure_threshold: int = 2,
         edge_cooldown_sec: float = 60.0,
         edge_max_attempts: int = 2,
+        personas: Optional[Mapping[SpeakerId, PersonaProfile]] = None,
+        cast: Optional[Sequence[SpeakerId]] = None,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
+        primary_speaker: Optional[SpeakerId] = None,
     ) -> None:
         self.sample_rate = sample_rate
         self.channels = channels
         self.fps = max(1, int(fps))
         self.samples_per_frame = self.sample_rate // self.fps
         self.bytes_per_frame = self.samples_per_frame * self.channels * BYTES_PER_SAMPLE
+
+        pack = studio_pack if isinstance(studio_pack, StudioPack) else load_studio_pack(studio_pack)
+        loaded_personas = dict(personas) if personas is not None else load_live_personas(pack)
+        self._personas: Dict[SpeakerId, PersonaProfile] = loaded_personas if loaded_personas else dict(PERSONAS)
+        self._cast: Tuple[SpeakerId, ...] = tuple(cast) if cast else tuple(self._personas.keys())[:3]
+        self.primary_speaker: SpeakerId = primary_speaker or (self._cast[0] if self._cast else "host_a")
 
         if tts_backend is None:
             resolved_backend: TtsBackendMode = "edge" if use_edge_tts else "offline"
@@ -1272,7 +1401,12 @@ class SyntheticAudioMixer:
             self.deepseek_tts_url = f"{ds_base}/tools/tts"
         else:
             self.deepseek_tts_url = DEFAULT_DEEPSEEK_TTS_URL
-        self._deepseek_voice_map: Dict[SpeakerId, str] = {**DEEPSEEK_VOICE_MAP, **(deepseek_voice_map or {})}
+        persona_ds_voices = {sid: p.deepseek_voice for sid, p in self._personas.items() if p.deepseek_voice}
+        self._deepseek_voice_map: Dict[SpeakerId, str] = {
+            **DEEPSEEK_VOICE_MAP,
+            **persona_ds_voices,
+            **(deepseek_voice_map or {}),
+        }
         self._deepseek_http_client = deepseek_http_client
         self._deepseek_lock: Optional[asyncio.Lock] = None
         self._deepseek_lock_loop: Optional[asyncio.AbstractEventLoop] = None
@@ -1419,7 +1553,13 @@ class SyntheticAudioMixer:
         peak = float(np.max(np.abs(mono)))
         if peak > 1e-4:
             mono = mono * min(1.8, 0.78 / peak)
-        pan_l, pan_r = DEEPSEEK_PAN_MAP.get(speaker_id, (0.90, 0.90))
+        profile = self._personas.get(speaker_id)
+        if profile is not None:
+            pan_l, pan_r = profile.deepseek_pan
+        elif speaker_id in DEEPSEEK_PAN_MAP:
+            pan_l, pan_r = DEEPSEEK_PAN_MAP[speaker_id]
+        else:
+            pan_l, pan_r = DEFAULT_SLOT_DEEPSEEK_PAN[_speaker_slot_index(speaker_id, self._cast)]
         return np.stack([mono * pan_l, mono * pan_r], axis=-1).astype(np.float32)
 
     async def _synthesize_deepseek_tts_pcm(
@@ -1522,8 +1662,15 @@ class SyntheticAudioMixer:
             try:
                 import edge_tts
 
-                voice = VOICE_MAP.get(speaker_id, VOICE_MAP["dafeiyu"])
-                rate, pitch = VOICE_STYLE_MAP.get(speaker_id, ("+0%", "+0Hz"))
+                profile = self._personas.get(speaker_id)
+                if profile is not None and profile.edge_voice:
+                    voice = profile.edge_voice
+                    rate, pitch = profile.edge_rate or "+0%", profile.edge_pitch or "+0Hz"
+                else:
+                    slot = _speaker_slot_index(speaker_id, self._cast)
+                    d_voice, d_rate, d_pitch = DEFAULT_SLOT_EDGE_VOICES[slot]
+                    voice = VOICE_MAP.get(speaker_id, d_voice)
+                    rate, pitch = VOICE_STYLE_MAP.get(speaker_id, (d_rate, d_pitch))
                 comm = edge_tts.Communicate(text=safe_text, voice=voice, rate=rate, pitch=pitch)
                 mp3_buf = io.BytesIO()
                 async with asyncio.timeout(self.edge_tts_timeout_sec):
@@ -1568,20 +1715,21 @@ class SyntheticAudioMixer:
 
         order: Tuple[str, ...]
         is_interactive = turn.trigger_type in ("danmaku", "gift", "enter", "system")
+        is_primary = turn.speaker_id == self.primary_speaker
         if self.tts_backend == "offline":
             order = ()
         elif self.tts_backend == "edge":
             order = ("edge",)
         elif self.tts_backend == "smart":
-            if is_interactive and turn.speaker_id == "dafeiyu":
+            if is_interactive and is_primary:
                 order = ("deepseek", "edge") if self.use_edge_tts else ("deepseek",)
             else:
                 order = ("edge",) if self.use_edge_tts else ()
         elif self.tts_backend == "deepseek":
             order = ("deepseek", "edge") if self.use_edge_tts else ("deepseek",)
         else:
-            # auto: give DeepSeek 蓝色大肥鱼 official DeepSeek female voice while keeping distinct Edge voices for partners
-            if turn.speaker_id == "dafeiyu":
+            # auto: prioritize DeepSeek TTS on primary host while keeping distinct Edge voices for co-hosts
+            if is_primary:
                 order = ("deepseek", "edge") if self.use_edge_tts else ("deepseek",)
             else:
                 order = ("edge", "deepseek") if self.use_edge_tts else ("deepseek",)
@@ -2198,10 +2346,11 @@ class HeadlessLiveStreamer:
                     fallback_speaker: SpeakerId = (
                         audio_cur_turn.speaker_id if audio_cur_turn is not None else self.director.cast[0]
                     )
+                    fb_profile = self.director.personas.get(fallback_speaker)
                     next_turn = audio_cur_turn or PersonaTurn(
                         turn_id=0,
                         speaker_id=fallback_speaker,
-                        speaker_name=PERSONAS[fallback_speaker].display_name,
+                        speaker_name=fb_profile.display_name if fb_profile is not None else fallback_speaker,
                         text="直播间互动继续进行中！",
                     )
                     self.audio_mixer.tts_stats["offline"] = self.audio_mixer.tts_stats.get("offline", 0) + 1
@@ -2243,18 +2392,23 @@ class HeadlessLiveStreamer:
                         ),
                     ]
                 else:
+                    cast_names = [
+                        (self.director.personas[sid].short_name if sid in self.director.personas else sid)
+                        for sid in self.director.cast[:3]
+                    ]
+                    n0 = cast_names[0] if len(cast_names) > 0 else "主创"
+                    n1 = cast_names[1] if len(cast_names) > 1 else n0
+                    n2 = cast_names[2] if len(cast_names) > 2 else n1
                     dry_seed_events = [
-                        DanmakuEvent(event_type="enter", user_alias="熬夜写代码的小蓝", text="进入了直播间"),
+                        DanmakuEvent(event_type="enter", user_alias="熬夜写代码的观众", text="进入了直播间"),
+                        DanmakuEvent(event_type="danmaku", user_alias="支持者一号", text=f"扣1 支持{n0}继续整活！"),
                         DanmakuEvent(
-                            event_type="danmaku", user_alias="鱼粉一号", text="扣1 支持大肥鱼继续吐槽24G内存！"
-                        ),
-                        DanmakuEvent(
-                            event_type="danmaku", user_alias="封面颜控", text="扣2 Gemini娘4.9星高明度封面必胜！"
+                            event_type="danmaku", user_alias="封面颜控", text=f"扣2 {n1}的高明度封面构图稳赢！"
                         ),
                         DanmakuEvent(
                             event_type="danmaku",
-                            user_alias="财务旁听生",
-                            text="扣3 弱音大姐头冷面查账太好笑了，快评评理！",
+                            user_alias="质量观察员",
+                            text=f"扣3 {n2}把关预算与节奏太专业了，快评评理！",
                         ),
                         DanmakuEvent(
                             event_type="gift",

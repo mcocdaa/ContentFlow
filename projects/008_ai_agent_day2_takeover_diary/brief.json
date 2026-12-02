@@ -27,5 +27,18 @@
     "cover_16x9": "delivery/AI接管账号第5天全自动日更工作室_cover.jpg",
     "cover_4x3": "delivery/AI接管账号第5天全自动日更工作室_cover_4x3.jpg",
     "subtitle_srt": "delivery/AI接管账号第5天全自动日更工作室_subtitle.srt"
+  },
+  "cover_spec": {
+    "hook_line1": "以为服务器繁忙？",
+    "hook_line2": "监控拍到大肥鱼",
+    "hook_line3": "半夜机房偷跳舞！",
+    "badge_text": "机房监控抓拍整活",
+    "bottom_tags": ["60FPS真热舞", "纤细原比例"],
+    "cover_style": "vivid_scene",
+    "base_image_candidates": ["assets/dafeiyu_server_room_slender_16x9.jpg"],
+    "transparent_hero_candidates": ["output/cutouts/dafeiyu_server_slender_cutout.png"],
+    "hero_crop": [0.04, 0.78, 0.5],
+    "hero_top_ratio": 0.72,
+    "repair_whiteboard_artifact": false
   }
 }

@@ -311,10 +311,10 @@ def test_viewer_memory_and_live_agent_world_commands(tmp_path: Path) -> None:
     assert "@" not in world.work_log[-1]["text"]
 
     spk_res = world.apply_agent_command(
-        {"cmd": "speak", "speaker": "yowane", "text": "建议收到，电饭煲已经加满！", "mood": "hype"}
+        {"cmd": "speak", "speaker": "host_c", "text": "建议收到，电饭煲已经加满！", "mood": "hype"}
     )
     assert spk_res["ok"] is True
-    assert spk_res["speech_request"][0] == "yowane"
+    assert spk_res["speech_request"][0] == "host_c"
 
     world.tick(1.5)
     snap = world.export_state_dict()
@@ -324,9 +324,9 @@ def test_viewer_memory_and_live_agent_world_commands(tmp_path: Path) -> None:
 
     # Director high-priority Agent speech
     director = DualAILiveDirector(responder=OfflineBanterResponder(), cast=TRIO_CAST)
-    assert director.enqueue_agent_speech("yowane", "现在由弱音现场播报最新改动！") is True
+    assert director.enqueue_agent_speech("host_c", "现在由监制席现场播报最新改动！") is True
     turn = asyncio.run(director.next_turn())
-    assert turn.speaker_id == "yowane"
+    assert turn.speaker_id == "host_c"
     assert turn.trigger_type == "system"
     assert "现场播报" in turn.text
 
@@ -340,12 +340,12 @@ def test_world_stage_renderer_and_dry_stream_e2e(tmp_path: Path) -> None:
     assert renderer.width == 1920 and renderer.height == 1080
     assert AI_DISCLOSURE_BANNER == "本直播间由 AI 实时驱动互动 · GB 45438-2025"
 
-    turn = PersonaTurn(turn_id=1, speaker_id="dafeiyu", speaker_name="DeepSeek 蓝色大肥鱼", text="工坊运转正常！")
+    turn = PersonaTurn(turn_id=1, speaker_id="host_a", speaker_name="星帆 · 主控策划", text="工坊运转正常！")
     # Warm caches on frame 0 then measure steady-state render latency (target < 33ms for 30 FPS)
-    _ = renderer.render_frame(frame_index=0, active_speaker="dafeiyu", current_turn=turn, audio_level=0.6)
+    _ = renderer.render_frame(frame_index=0, active_speaker="host_a", current_turn=turn, audio_level=0.6)
     t_start = time.monotonic()
     for fi in range(1, 11):
-        frame = renderer.render_frame(frame_index=fi, active_speaker="dafeiyu", current_turn=turn, audio_level=0.6)
+        frame = renderer.render_frame(frame_index=fi, active_speaker="host_a", current_turn=turn, audio_level=0.6)
     avg_ms = (time.monotonic() - t_start) * 1000.0 / 10.0
     assert isinstance(frame, np.ndarray)
     assert frame.shape == (1080, 1920, 3)
@@ -453,9 +453,7 @@ def test_deepseek_tts_mixer_pcm_upsampling_and_fallback() -> None:
             )
             assert "sk-ds-live-secret-99" not in repr(mixer)
             pcm_out = await mixer.synthesize_turn_pcm(
-                PersonaTurn(
-                    turn_id=1, speaker_id="dafeiyu", speaker_name="DeepSeek 蓝色大肥鱼", text="发开工生成小人！"
-                )
+                PersonaTurn(turn_id=1, speaker_id="host_a", speaker_name="星帆 · 主控策划", text="发开工生成小人！")
             )
             assert pcm_out.ndim == 2 and pcm_out.shape == (9600, 2)
             assert pcm_out.dtype == np.float32
@@ -480,7 +478,7 @@ def test_deepseek_tts_mixer_pcm_upsampling_and_fallback() -> None:
                 deepseek_http_client=err_client,
             )
             fb_pcm = await err_mixer.synthesize_turn_pcm(
-                PersonaTurn(turn_id=2, speaker_id="gemini", speaker_name="Gemini娘", text="遇到限流自动回退！")
+                PersonaTurn(turn_id=2, speaker_id="host_b", speaker_name="云汐 · 视觉导演", text="遇到限流自动回退！")
             )
             assert fb_pcm.ndim == 2 and fb_pcm.shape[1] == 2
             assert len(fb_pcm) >= 48000
@@ -549,7 +547,7 @@ def test_world_context_prompting_and_autonomous_world_brain(tmp_path: Path) -> N
                                         "log_text": "正在采纳建议 S1 并部署夜间灯效 uid=998877",
                                         "world_action": {"action": "accept_suggestion", "suggestion_id": "S1"},
                                         "speech": {
-                                            "speaker": "yowane",
+                                            "speaker": "host_c",
                                             "mood": "focused",
                                             "text": "点子达人的建议已经采纳，夜间霓虹灯效马上上线！",
                                         },
@@ -575,7 +573,7 @@ def test_world_context_prompting_and_autonomous_world_brain(tmp_path: Path) -> N
             assert "@" not in cmds[0]["task"]
             assert "998877" not in cmds[0]["text"]
             assert cmds[1] == {"cmd": "world_action", "action": "accept_suggestion", "suggestion_id": "S1"}
-            assert cmds[2]["cmd"] == "speak" and cmds[2]["speaker"] == "yowane"
+            assert cmds[2]["cmd"] == "speak" and cmds[2]["speaker"] == "host_c"
 
             for c in cmds:
                 res = world.apply_agent_command(c)
@@ -644,7 +642,7 @@ def test_zero_burn_cli_defaults_smart_cache_female_voice_and_call_caps(
             # Idle turn -> 0 DeepSeek calls
             await smart_mixer.synthesize_turn_pcm(
                 PersonaTurn(
-                    turn_id=1, speaker_id="dafeiyu", speaker_name="大肥鱼", text="无人暖场idle", trigger_type="idle"
+                    turn_id=1, speaker_id="host_a", speaker_name="星帆", text="无人暖场idle", trigger_type="idle"
                 )
             )
             assert smart_mixer.deepseek_api_calls == 0
@@ -653,20 +651,20 @@ def test_zero_burn_cli_defaults_smart_cache_female_voice_and_call_caps(
             await smart_mixer.synthesize_turn_pcm(
                 PersonaTurn(
                     turn_id=2,
-                    speaker_id="gemini",
-                    speaker_name="Gemini娘",
+                    speaker_id="host_b",
+                    speaker_name="云汐",
                     text="感谢小花花！",
                     trigger_type="danmaku",
                 )
             )
             assert smart_mixer.deepseek_api_calls == 0
 
-            # Interactive dafeiyu turn -> 1 DeepSeek female stella call & persisted to disk cache
+            # Interactive primary host turn -> 1 DeepSeek female stella call & persisted to disk cache
             await smart_mixer.synthesize_turn_pcm(
                 PersonaTurn(
                     turn_id=3,
-                    speaker_id="dafeiyu",
-                    speaker_name="大肥鱼",
+                    speaker_id="host_a",
+                    speaker_name="星帆",
                     text="感谢开工建造工坊！",
                     trigger_type="danmaku",
                 )
@@ -679,8 +677,8 @@ def test_zero_burn_cli_defaults_smart_cache_female_voice_and_call_caps(
             await smart_mixer.synthesize_turn_pcm(
                 PersonaTurn(
                     turn_id=4,
-                    speaker_id="dafeiyu",
-                    speaker_name="大肥鱼",
+                    speaker_id="host_a",
+                    speaker_name="星帆",
                     text="感谢开工建造工坊！",
                     trigger_type="gift",
                 )
@@ -692,8 +690,8 @@ def test_zero_burn_cli_defaults_smart_cache_female_voice_and_call_caps(
             fb = await smart_mixer.synthesize_turn_pcm(
                 PersonaTurn(
                     turn_id=5,
-                    speaker_id="dafeiyu",
-                    speaker_name="大肥鱼",
+                    speaker_id="host_a",
+                    speaker_name="星帆",
                     text="全新未缓存句触发封顶",
                     trigger_type="danmaku",
                 )
@@ -802,11 +800,11 @@ def test_world_crisis_cooldown_corridor_bots_and_visitor_icebreaker(tmp_path: Pa
     assert r2["kind"] == "join"
     assert empty_world.export_state_dict()["world"]["active_worker_count"] == 2
 
-    # 4. Real-visitor arrival triggers cacheable dafeiyu female icebreaker with 45s cooldown
+    # 4. Real-visitor arrival triggers cacheable primary-host female icebreaker with 45s cooldown
     empty_world.update_telemetry(watched_num=1)
     ice1 = empty_world.consume_visitor_icebreaker()
     assert ice1 is not None
-    assert ice1[0] == "dafeiyu"
+    assert ice1[0] == "host_a"
     assert ice1[2] == "lively"
     assert "数字1" in ice1[1]
     assert "欢迎新伙伴进房" in empty_world.banner_text
@@ -1263,9 +1261,9 @@ def test_topic_abc_danmaku_voting_dedup_and_offline_comedy_replies(tmp_path: Pat
         return turns
 
     replies = asyncio.run(_collect_replies())
-    assert [t.speaker_id for t in replies] == ["dafeiyu", "gemini", "yowane"]
+    assert [t.speaker_id for t in replies] == ["host_a", "host_b", "host_c"]
     assert "A" in replies[0].text and "热点海" in replies[0].text
-    assert "B" in replies[1].text and "可灵炼丹房" in replies[1].text
+    assert "B" in replies[1].text and "拍成正片" in replies[1].text
     assert "C" in replies[2].text and "+120s" in replies[2].text
     for turn in replies:
         assert "@" not in turn.text
@@ -1365,15 +1363,13 @@ def test_world_stage_renderer_poll_and_preview_monitor_modes_perf(tmp_path: Path
     Image.new("RGB", (480, 640), (235, 70, 165)).save(slide2, format="PNG")
 
     renderer = WorldStageRenderer(repo_root=tmp_path, world=world, fps=30)
-    turn = PersonaTurn(
-        turn_id=1, speaker_id="dafeiyu", speaker_name="DeepSeek 蓝色大肥鱼", text="欢迎收看AI现场制片厂！"
-    )
+    turn = PersonaTurn(turn_id=1, speaker_id="host_a", speaker_name="星帆 · 主控策划", text="欢迎收看AI现场制片厂！")
 
     # 1) monitor_mode="poll"
-    _ = renderer.render_frame(frame_index=0, active_speaker="dafeiyu", current_turn=turn, audio_level=0.5)
+    _ = renderer.render_frame(frame_index=0, active_speaker="host_a", current_turn=turn, audio_level=0.5)
     t0 = time.monotonic()
     for fi in range(1, 16):
-        poll_frame = renderer.render_frame(frame_index=fi, active_speaker="dafeiyu", current_turn=turn, audio_level=0.5)
+        poll_frame = renderer.render_frame(frame_index=fi, active_speaker="host_a", current_turn=turn, audio_level=0.5)
     poll_avg_ms = (time.monotonic() - t0) * 1000.0 / 15.0
     assert poll_frame.shape == (1080, 1920, 3) and poll_frame.dtype == np.uint8
     assert poll_avg_ms < 80.0, f"Poll mode render_frame too slow: {poll_avg_ms:.2f}ms"
@@ -1393,8 +1389,8 @@ def test_world_stage_renderer_poll_and_preview_monitor_modes_perf(tmp_path: Path
             ],
         }
     )
-    frame_s1 = renderer.render_frame(frame_index=0, active_speaker="gemini", current_turn=turn, audio_level=0.6)
-    frame_s2 = renderer.render_frame(frame_index=150, active_speaker="gemini", current_turn=turn, audio_level=0.6)
+    frame_s1 = renderer.render_frame(frame_index=0, active_speaker="host_b", current_turn=turn, audio_level=0.6)
+    frame_s2 = renderer.render_frame(frame_index=150, active_speaker="host_b", current_turn=turn, audio_level=0.6)
     assert frame_s1.shape == (1080, 1920, 3) and frame_s2.shape == (1080, 1920, 3)
     # Monitor viewport region (ox_map=24, oy_map=88, MONITOR_X=754, MONITOR_Y=78, vp=(14, 66, 504, 314))
     vp1 = frame_s1[240:440, 810:1260]
@@ -1403,7 +1399,7 @@ def test_world_stage_renderer_poll_and_preview_monitor_modes_perf(tmp_path: Path
 
     t1 = time.monotonic()
     for fi in range(1, 16):
-        prev_frame = renderer.render_frame(frame_index=fi, active_speaker="gemini", current_turn=turn, audio_level=0.6)
+        prev_frame = renderer.render_frame(frame_index=fi, active_speaker="host_b", current_turn=turn, audio_level=0.6)
     preview_avg_ms = (time.monotonic() - t1) * 1000.0 / 15.0
     assert prev_frame.shape == (1080, 1920, 3) and prev_frame.dtype == np.uint8
     assert preview_avg_ms < 80.0, f"Preview mode render_frame too slow: {preview_avg_ms:.2f}ms"
@@ -1419,10 +1415,10 @@ def test_world_stage_renderer_poll_and_preview_monitor_modes_perf(tmp_path: Path
             "preview_caption": "缺失预览图安全降级占位",
         }
     )
-    _ = renderer.render_frame(frame_index=0, active_speaker="yowane", current_turn=turn, audio_level=0.4)
+    _ = renderer.render_frame(frame_index=0, active_speaker="host_c", current_turn=turn, audio_level=0.4)
     t2 = time.monotonic()
     for fi in range(1, 11):
-        fb_frame = renderer.render_frame(frame_index=fi, active_speaker="yowane", current_turn=turn, audio_level=0.4)
+        fb_frame = renderer.render_frame(frame_index=fi, active_speaker="host_c", current_turn=turn, audio_level=0.4)
     fallback_avg_ms = (time.monotonic() - t2) * 1000.0 / 10.0
     assert fb_frame.shape == (1080, 1920, 3) and fb_frame.dtype == np.uint8
     assert fallback_avg_ms < 80.0, f"Missing-preview fallback render_frame too slow: {fallback_avg_ms:.2f}ms"

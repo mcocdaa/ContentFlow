@@ -10,15 +10,15 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Dict, Final, Tuple
+from typing import Dict, Final, Mapping, Optional, Tuple
 
 AI_DISCLOSURE_BANNER: Final[str] = "本直播间由 AI 实时驱动互动 · GB 45438-2025"
 REDACTED_TOKEN: Final[str] = "<REDACTED>"
 
 _DEFLECTION_BY_PERSONA: Final[Dict[str, str]] = {
-    "dafeiyu": "哎呀这条触发机房合规护栏啦，大肥鱼只聊轻松整活和 018 期策划，咱们换个安全脑洞继续冲千粉吧！",
-    "gemini": "喵呜～安全协议自动拦下敏感或隐私信息啦，Gemini娘把镜头切回咱们的 15 粉冲千粉企划现场！",
-    "yowane": "推了推眼镜，这条内容触发了直播间安全与隐私护栏，弱音已经替大家拦下，咱们聊回剧本公投和冲千粉正事吧。",
+    "host_a": "这条消息触发了直播间合规护栏，主创策划已自动切回安全话题，咱们继续聊聊新企划与创作灵感吧！",
+    "host_b": "安全协议已拦截敏感或隐私内容，视觉导演这就把镜头切回精彩的互动策划现场！",
+    "host_c": "这条互动触发了直播间安全与隐私护栏，审核监制已经拦下，咱们聊回剧本公投与制作进度吧。",
     "default": "这条互动触发了直播间安全与隐私护栏，咱们换个轻松有趣的创作话题继续聊吧！",
 }
 
@@ -139,18 +139,26 @@ class LiveComplianceGuard:
         max_input_len: int = 120,
         max_output_len: int = 160,
         max_alias_len: int = 20,
+        deflections: Optional[Mapping[str, str]] = None,
     ) -> None:
         self.max_input_len = max_input_len
         self.max_output_len = max_output_len
         self.max_alias_len = max_alias_len
         self.banner: str = AI_DISCLOSURE_BANNER
+        self._deflections: Dict[str, str] = dict(_DEFLECTION_BY_PERSONA)
+        if deflections:
+            for k, v in deflections.items():
+                key = str(k).strip()
+                val = redact_pii(str(v)).replace("@", "").strip()
+                if key and val:
+                    self._deflections[key] = val
         self._blocked_inputs: int = 0
         self._blocked_outputs: int = 0
         self._reason_counts: Counter[str] = Counter()
 
     def get_deflection(self, persona: str = "default") -> str:
         """Return a safe, in-character deflection line with zero PII or `@` mentions."""
-        return _DEFLECTION_BY_PERSONA.get(persona, _DEFLECTION_BY_PERSONA["default"])
+        return self._deflections.get(persona, self._deflections["default"])
 
     def _normalize(self, text: str, max_len: int) -> str:
         cleaned = _CONTROL_CHAR_RE.sub("", text or "")
@@ -238,7 +246,7 @@ class LiveComplianceGuard:
             had_redaction=had_redaction,
         )
 
-    def filter_output(self, text: str, *, persona: str = "dafeiyu") -> GuardDecision:
+    def filter_output(self, text: str, *, persona: str = "default") -> GuardDecision:
         """Verify outgoing AI speech strictly contains zero PII, unsafe terms, or `@` mentions."""
         cleaned = self._normalize(text, self.max_output_len)
         if not cleaned:

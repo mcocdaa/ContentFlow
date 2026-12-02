@@ -359,7 +359,10 @@ class CompetitorBenchmarkEngine:
                 if 1 <= ep_num <= 6:
                     return "legacy_whiteboard_tech"
             low_pid = proj_id.lower()
-            if any(k in low_pid for k in ("meme", "dance", "dafeiyu", "takeover", "march", "villa")):
+            if any(
+                k in low_pid
+                for k in ("meme", "dance", "comedy", "sitcom", "drama", "vlog", "music", "entertainment", "cultivation")
+            ):
                 return "vivid_entertainment"
             if any(k in low_pid for k in ("tutorial", "whiteboard", "api", "transformer", "cicd")):
                 return "legacy_whiteboard_tech"

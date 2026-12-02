@@ -292,9 +292,6 @@ def test_canonical_http_server_and_webui(tmp_path: Path) -> None:
             "3D Render + AI Interpolation",
             "2D Keyframe + Motion Synthesis",
             "Single Figurine -> Video LLM",
-            "001 · Universal Dev Engine",
-            "002 · Yowane Haku CI/CD",
-            "Yowane Haku",
         ):
             assert en_phrase in r_ui.text
         for zh_phrase in (
@@ -305,8 +302,6 @@ def test_canonical_http_server_and_webui(tmp_path: Path) -> None:
             "全渠道文案与全息白板排版引擎",
             "ContentFlow Studio — 2D/3D 手办与全息教学视频工作台",
             "点击「渲染全息排版」预览排版效果...",
-            "001 · 通用开发引擎科普",
-            "002 · 弱音白 CI/CD 教程",
             "复用资产失败",
             "未找到角色资产",
         ):
@@ -337,24 +332,42 @@ def test_canonical_http_server_and_webui(tmp_path: Path) -> None:
 
 
 def test_resolve_project_layers_per_project(tmp_path: Path) -> None:
+    import json
+
     from core.server import resolve_project_layers
 
-    layers_002 = resolve_project_layers(tmp_path / "002_yowane_cicd")
-    assert "002_yowane_cicd" in layers_002["z1_whiteboard"]
-    assert "yowane" in layers_002["z2_cutout"]
+    proj_a = tmp_path / "001_demo_a"
+    (proj_a / "output" / "cutouts").mkdir(parents=True, exist_ok=True)
+    (proj_a / "delivery").mkdir(parents=True, exist_ok=True)
+    (proj_a / "assets").mkdir(parents=True, exist_ok=True)
+    (proj_a / "assets" / "hero_bg.jpg").write_bytes(b"BG")
+    (proj_a / "output" / "demo_whiteboard.png").write_bytes(b"WB")
+    (proj_a / "output" / "cutouts" / "host_cutout.png").write_bytes(b"CUT")
+    (proj_a / "delivery" / "001_demo_a_cover.jpg").write_bytes(b"COVER")
 
-    layers_005 = resolve_project_layers(tmp_path / "005_transformer_noshiro_tutorial")
-    assert layers_005["z0_background"] != layers_002["z0_background"]
-    assert layers_005["z1_whiteboard"] != layers_002["z1_whiteboard"]
-    assert "noshiro" in layers_005["z2_cutout"]
-    assert "005_transformer_noshiro_tutorial" in layers_005["final_composited"]
+    layers_a = resolve_project_layers(proj_a)
+    assert "hero_bg.jpg" in layers_a["z0_background"]
+    assert "demo_whiteboard.png" in layers_a["z1_whiteboard"]
+    assert "host_cutout.png" in layers_a["z2_cutout"]
+    assert "001_demo_a_cover.jpg" in layers_a["final_composited"]
 
-    layers_004 = resolve_project_layers(tmp_path / "004_ai_api_tutorial_2b")
-    assert layers_004["z0_background"] != layers_002["z0_background"]
-    assert layers_004["z1_whiteboard"] != layers_002["z1_whiteboard"]
-    assert "2b" in layers_004["z2_cutout"]
-    assert "004_ai_api_tutorial_2b" in layers_004["final_composited"]
-
-    layers_006 = resolve_project_layers(tmp_path / "006_deepseek_whale_phone_number")
-    assert layers_006["z1_whiteboard"] != layers_002["z1_whiteboard"]
-    assert "006_deepseek_whale_phone_number" in layers_006["final_composited"]
+    proj_b = tmp_path / "002_demo_b"
+    proj_b.mkdir(parents=True, exist_ok=True)
+    (proj_b / "brief.json").write_text(
+        json.dumps(
+            {
+                "preview_layers": {
+                    "z0_background": "assets/custom_b_bg.jpg",
+                    "z1_whiteboard": "output/custom_b_wb.png",
+                    "z2_cutout": "output/cutouts/custom_b.png",
+                    "final_composited": "delivery/custom_b_cover.jpg",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    layers_b = resolve_project_layers(proj_b)
+    assert layers_b["z0_background"] == "/media/projects/002_demo_b/assets/custom_b_bg.jpg"
+    assert layers_b["z1_whiteboard"] == "/media/projects/002_demo_b/output/custom_b_wb.png"
+    assert layers_b["z2_cutout"] == "/media/projects/002_demo_b/output/cutouts/custom_b.png"
+    assert layers_b["final_composited"] == "/media/projects/002_demo_b/delivery/custom_b_cover.jpg"

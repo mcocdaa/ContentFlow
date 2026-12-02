@@ -9,7 +9,9 @@ import shutil
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
+
+from core.studio_pack import StudioPack, load_studio_pack
 
 
 @dataclass
@@ -42,32 +44,32 @@ class AssetItem:
         return cls(**filtered)
 
 
-DEFAULT_ATTRIBUTION_RULES: Dict[str, Dict[str, str]] = {
-    "noshiro": {
-        "license": "Azur Lane Fan Creation Guidelines (Non-Commercial Derivative)",
-        "author": "B站UP主 @小咩先生 (3D渲染参考) / Manjuu & Yongshi (《碧蓝航线》能代) / 原画: ATDAN",
-        "source_url": "https://wiki.biligame.com/blhx/%E8%83%BD%E4%BB%A3",
-        "credit_line": "3D形象与光影参考：B站UP主 @小咩先生 | 角色原型：《碧蓝航线》能代 (Noshiro，版权归属上海蛮啾网络/厦门勇仕网络，原画设计：ATDAN)",
-    },
-    "deepseek_dafeiyu": {
-        "license": "CC BY-NC-SA 4.0",
-        "author": "@上善无形 (溟月) & @ZipZipPipe / ContentFlow × Doubao-Seedream-5.0-Pro",
-        "source_url": "https://www.bilibili.com/video/BV1c9F9eEE5d/",
-        "credit_line": "角色设定：DeepSeek娘（蓝色大肥鱼）— 初版拟人设定：@上善无形（溟月）| 模型与三视图设计：@ZipZipPipe (CC BY-NC-SA 4.0)",
-    },
-    "yorha_2b": {
-        "license": "SQUARE ENIX Fan Content Guidelines (Non-Commercial)",
-        "author": "SQUARE ENIX (NieR:Automata) / 吉田明彦 (Akihiko Yoshida) / ContentFlow × Doubao-Seedream-5.0-Pro",
-        "source_url": "https://www.jp.square-enix.com/nierautomata/",
-        "credit_line": "角色原型：YoRHa No.2 Type B (2B) — 出自《NieR:Automata》SQUARE ENIX / 角色设计：吉田明彦 (Akihiko Yoshida)",
-    },
-    "yowane_haku": {
-        "license": "PCL (Piapro Character License) / CC BY-NC 3.0",
-        "author": "CAFFEIN / Crypton Future Media, INC. / ContentFlow × Doubao-Seedream-5.0-Pro",
-        "source_url": "https://piapro.net/intl/zh/character.html",
-        "credit_line": "角色原型：弱音ハク (Yowane Haku) — 原案设计 CAFFEIN / Crypton Future Media, INC. (遵循 PCL & CC BY-NC 3.0 非商业同人规范)",
-    },
-}
+DEFAULT_ATTRIBUTION_RULES: Dict[str, Dict[str, str]] = {}
+
+
+def load_attribution_rules(
+    root_dir: Optional[Path] = None,
+    *,
+    studio_pack: Optional[Union[StudioPack, str, Path]] = None,
+) -> Dict[str, Dict[str, str]]:
+    """Load external project/character attribution rules from `library/` and `StudioPack`."""
+    rules: Dict[str, Dict[str, str]] = {}
+    if root_dir is not None:
+        rules_file = Path(root_dir) / "library" / "attribution_rules.json"
+        if rules_file.is_file():
+            try:
+                raw = json.loads(rules_file.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    for key, val in raw.items():
+                        if isinstance(val, dict):
+                            rules[str(key)] = {str(k): str(v) for k, v in val.items()}
+            except Exception:
+                pass
+    pack = load_studio_pack(studio_pack)
+    for key, val in pack.attribution_rules.items():
+        if isinstance(val, dict):
+            rules[str(key)] = {str(k): str(v) for k, v in val.items()}
+    return rules
 
 
 class AssetLibrary:
@@ -361,6 +363,7 @@ class AssetLibrary:
         self,
         project_id: str,
         extra_credits: Optional[List[str]] = None,
+        studio_pack: Optional[Union[str, Path]] = None,
     ) -> str:
         """Generates a complete Bilibili Credits (借物表) and GB 45438-2025 AIGC compliance block."""
         proj_key = project_id.strip()
@@ -390,28 +393,34 @@ class AssetLibrary:
                 seen_credits.add(line)
                 credit_lines.append(f"- {line}")
 
-        # Default fallback based on project_id keywords if no registry match yet
+        # Match external pluggable attribution rules (library/attribution_rules.json + StudioPack)
         low_id = proj_key.lower()
+        external_rules = load_attribution_rules(self.root_dir, studio_pack=studio_pack)
+        for rule_key, rule in external_rules.items():
+            raw_aliases = str(rule.get("match_keywords") or rule_key)
+            keywords = [kw.strip().lower() for kw in raw_aliases.split(",") if kw.strip()]
+            if rule_key.lower() not in keywords:
+                keywords.append(rule_key.lower())
+            if any(kw in low_id for kw in keywords):
+                rule_line = str(rule.get("credit_line") or "").strip()
+                if rule_line and rule_line not in seen_credits:
+                    seen_credits.add(rule_line)
+                    credit_lines.append(f"- {rule_line}")
+
+        # Include optional project-level bible credits template
+        bible_file = self.root_dir / "projects" / proj_key / "bible.json"
+        if bible_file.is_file():
+            try:
+                bible_obj = json.loads(bible_file.read_text(encoding="utf-8"))
+                tmpl = str(bible_obj.get("credits_template") or "").strip()
+                if tmpl and tmpl not in seen_credits:
+                    seen_credits.add(tmpl)
+                    credit_lines.append(f"- {tmpl}")
+            except Exception:
+                pass
+
         if not credit_lines:
-            if "dafeiyu" in low_id or "whale" in low_id or "007" in low_id or "006" in low_id:
-                credit_lines.append(
-                    "- 角色设定：DeepSeek娘（蓝色大肥鱼 / 鲸鱼娘）— 初版拟人设定：@上善无形（溟月）| 模型与三视图设计：@ZipZipPipe（遵循 CC BY-NC-SA 4.0 协议）"
-                )
-                credit_lines.append(
-                    "- MMD动作数据：Phone Number by ureshiiiiii | 3D骨骼基底参考：TDA Luka Dress (TDA / agahat) | 音乐原曲：TAHITI - Phone Number"
-                )
-            elif "noshiro" in low_id or "005" in low_id:
-                credit_lines.append(f"- {DEFAULT_ATTRIBUTION_RULES['noshiro']['credit_line']}")
-            elif "2b" in low_id or "004" in low_id:
-                credit_lines.append(
-                    "- 角色原型：YoRHa No.2 Type B (2B) — 出自《NieR:Automata》SQUARE ENIX / 角色设计：吉田明彦 (Akihiko Yoshida)"
-                )
-            elif "yowane" in low_id or "002" in low_id:
-                credit_lines.append(
-                    "- 角色原型：弱音ハク (Yowane Haku) — 原案设计 CAFFEIN / Crypton Future Media, INC. (Piapro Character License / CC BY-NC 3.0)"
-                )
-        elif ("noshiro" in low_id or "005" in low_id) and not any("小咩先生" in c for c in credit_lines):
-            credit_lines.insert(0, f"- {DEFAULT_ATTRIBUTION_RULES['noshiro']['credit_line']}")
+            credit_lines.append("- 原创设定与分镜脚本：ContentFlow 原创制作（或按本项目外部素材协议署名）")
 
         if extra_credits:
             for ec in extra_credits:
@@ -421,11 +430,9 @@ class AssetLibrary:
                     credit_lines.append(f"- {clean_ec}")
 
         # Always include compliant typography, TTS voice, and AIGC declaration
+        credit_lines.append("- 视觉与视频生成引擎：ContentFlow Studio 多引擎音视频编排与合规合成管线")
         credit_lines.append(
-            "- 视觉与视频生成引擎：ContentFlow Studio × 火山方舟 Doubao-Seedream-5.0-Pro / 可灵 Kling AI / Wan2.1"
-        )
-        credit_lines.append(
-            "- 语音合成 (TTS)：100% 使用火山引擎 Seed-TTS 2.0 / Microsoft Edge Neural 官方授权商用合成音色（严禁未经授权克隆真人或声优原声）"
+            "- 语音合成 (TTS)：100% 使用官方授权商用合成音色 / 神经语音合成引擎（严禁未经授权克隆真人或声优原声）"
         )
         credit_lines.append(
             "- 字幕与封面字库：Google Noto Sans CJK (SIL Open Font License 1.1) / 文泉驿正黑 WenQuanYi Zen Hei (GPLv2 + Font Exception) 免费商用开源字库"
@@ -439,6 +446,6 @@ class AssetLibrary:
             "#### ⚖️ AIGC 标识与法律合规声明",
             "- **合成内容标识**：依据国家标准 **GB 45438-2025《人工智能生成合成内容标识办法》**，本作品包含由人工智能生成合成的画面、语音与分镜编排，已在视频角标、简介及元数据中完成显式与隐式标识。",
             "- **声音权益保护**：依据 **《中华人民共和国民法典》第1023条**，本管线严禁未经授权克隆任何真人或动漫声优原声，全片 100% 采用官方授权合成音色。",
-            "- **同人二创声明**：本项目为非商业性技术科普与 AI 创作实验演示，所涉二次元角色形象版权归各自原著作权人所有，衍生资产遵循 CC BY-NC-SA 4.0 或对应同人创作规范。",
+            "- **素材与版权声明**：原创内容版权归制作方所有；若引用开源模型、动捕数据、免版权音乐或非商业衍生素材，均遵循各自许可协议并逐项署名。",
         ]
         return "\n".join(block)

@@ -36,6 +36,7 @@ import requests
 from config.settings import CONTENTFLOW_ROOT
 from core.auth_vault import STANDARD_USER_AGENT, AuthVault
 from core.bgm_hunter import MIXIN_KEY_ENC_TAB
+from core.studio_pack import StudioPack, load_studio_pack
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ BILIBILI_RELATION_STAT_URL = "https://api.bilibili.com/x/relation/stat"
 DEFAULT_RADAR_QUERIES: Tuple[str, ...] = (
     "AI博弈实验",
     "AI开源工具",
-    "DeepSeek大肥鱼",
+    "AI动画短剧",
     "AI科幻短片",
 )
 DEFAULT_ANALYTICS_SNAPSHOT = Path.home() / ".contentflow" / "accounts" / "analytics" / "bilibili_latest.json"
@@ -69,7 +70,7 @@ ALL_HORSE_RACE_TRACKS: Tuple[str, ...] = (
 )
 
 TRACK_DISPLAY_LABELS: Dict[str, str] = {
-    "trio_sitcom": "铁三角AI合租情景剧 (trio_sitcom)",
+    "trio_sitcom": "角色喜剧情景剧 (trio_sitcom)",
     "ai_experiment": "真实多AI博弈实验 (ai_experiment)",
     "scifi_microfilm": "高概念AI科幻微电影 (scifi_microfilm)",
     "oss_tool_demo": "开源AI工具实机演示 (oss_tool_demo)",
@@ -95,8 +96,8 @@ _TRACK_BUCKET_RULES: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = 
     ),
     (
         "ai_persona_comedy",
-        ("大肥鱼", "猫娘", "弱音", "龙娘", "豆姐", "合租", "法庭", "抢麦", "情景剧", "热舞", "宅舞", "鬼畜"),
-        ("deepseek", "gemini", "整活", "搞笑", "吐槽", "吵架", "吵翻", "抽象", "打歌", "面试", "喜剧"),
+        ("角色喜剧", "合租", "法庭", "抢麦", "情景剧", "短剧", "小剧场", "修仙", "热舞", "宅舞", "鬼畜"),
+        ("整活", "搞笑", "吐槽", "吵架", "吵翻", "抽象", "打歌", "面试", "喜剧", "日常"),
     ),
 )
 
@@ -122,7 +123,11 @@ def _sanitize_text(text: str, extra_sensitive: Optional[Set[str]] = None) -> str
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def analyze_title_structure(title: str) -> Dict[str, Any]:
+def analyze_title_structure(
+    title: str,
+    *,
+    extra_bucket_keywords: Optional[Dict[str, Sequence[str]]] = None,
+) -> Dict[str, Any]:
     """Analyzes a Bilibili video title for mobile 20-char hook strength and track bucket."""
     clean_title = _sanitize_text(title)
     first_20_chars = clean_title[:20]
@@ -142,6 +147,10 @@ def analyze_title_structure(title: str) -> Dict[str, Any]:
         for kw in strong_kws:
             if kw in lower_title:
                 score += 3
+        if extra_bucket_keywords and bucket_name in extra_bucket_keywords:
+            for kw in extra_bucket_keywords[bucket_name]:
+                if str(kw).strip().lower() in lower_title:
+                    score += 3
         for kw in weak_kws:
             if kw in lower_title:
                 score += 1
@@ -301,8 +310,12 @@ def _classify_horse_race_track(
     ledger_info: Optional[Dict[str, Any]] = None,
     manifest_info: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Maps a channel archive into its strategic horse-race track."""
-    explicit_track = str(arc.get("track") or "").strip().lower()
+    """Maps a channel archive into its strategic horse-race track using explicit metadata & genre signals."""
+    explicit_track = (
+        str(arc.get("track") or (ledger_info or {}).get("track") or (manifest_info or {}).get("track") or "")
+        .strip()
+        .lower()
+    )
     if explicit_track in ALL_HORSE_RACE_TRACKS:
         return explicit_track
 
@@ -312,26 +325,8 @@ def _classify_horse_race_track(
     archetype = str((ledger_info or {}).get("archetype") or "").strip().lower()
     meme_source = str((ledger_info or {}).get("meme_source") or "").strip()
     title = str(arc.get("title") or "").strip()
-
-    ep_num = _extract_ep_number(proj_id)
-    if ep_num is not None:
-        if ep_num in (17, 18, 19, 20, 24):
-            return "trio_sitcom"
-        if ep_num == 21:
-            return "ai_experiment"
-        if ep_num == 22:
-            return "scifi_microfilm"
-        if ep_num == 23:
-            return "oss_tool_demo"
-        if 7 <= ep_num <= 16:
-            return "short_dance_meme"
-        if 1 <= ep_num <= 6:
-            return "legacy_whiteboard"
-
     combined_low = f"{proj_id} {archetype} {meme_source} {title}".lower()
 
-    if "dafeiyu_openai_dragon" in combined_low:
-        return "short_dance_meme"
     if any(k in combined_low for k in ("game_theory", "博弈实验", "betrayal_experiment", "密室分1000万")):
         return "ai_experiment"
     if any(k in combined_low for k in ("scifi_film", "消失7天", "科幻悬疑", "科幻微电影", "科幻短片", "科幻")):
@@ -346,6 +341,8 @@ def _classify_horse_race_track(
             "karaoke",
             "flatshare",
             "interview",
+            "cultivation",
+            "修仙",
             "ai合租",
             "赛博法庭",
             "打歌棚",
@@ -361,8 +358,8 @@ def _classify_horse_race_track(
             "whiteboard",
             "hologram_lecture",
             "硬核科普",
+            "tutorial",
             "3d手办",
-            "3d能代",
             "全息",
             "ci/cd",
             "transformer",
@@ -383,6 +380,7 @@ class BreakoutRadarEngine:
         cookies: Optional[Dict[str, str]] = None,
         session: Optional[requests.Session] = None,
         request_delay_sec: float = 0.25,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
     ) -> None:
         self.root_dir = Path(root_dir) if root_dir is not None else CONTENTFLOW_ROOT
         if cookies is not None:
@@ -397,6 +395,17 @@ class BreakoutRadarEngine:
         self.session = session or requests.Session()
         self.request_delay_sec = max(0.0, float(request_delay_sec))
         self._mixin_key: Optional[str] = None
+        self._studio_pack = load_studio_pack(studio_pack)
+
+    @property
+    def default_queries(self) -> Tuple[str, ...]:
+        """Return effective WBI search queries (`StudioPack.radar` override or generic defaults)."""
+        pack_queries = self._studio_pack.radar.get("queries")
+        if isinstance(pack_queries, list):
+            cleaned = tuple(str(q).strip() for q in pack_queries if str(q).strip())
+            if cleaned:
+                return cleaned
+        return DEFAULT_RADAR_QUERIES
 
     @staticmethod
     def _headers(referer: str = "https://www.bilibili.com/") -> Dict[str, str]:
@@ -686,7 +695,9 @@ class BreakoutRadarEngine:
         now_ts: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Scans Bilibili WBI search for small-account breakout videos with strict Zero-PII output."""
-        raw_queries = queries if queries is not None else DEFAULT_RADAR_QUERIES
+        pack_queries = self._studio_pack.radar.get("queries")
+        default_q = pack_queries if isinstance(pack_queries, list) and pack_queries else DEFAULT_RADAR_QUERIES
+        raw_queries = queries if queries is not None else default_q
         eff_queries = [str(q).strip() for q in raw_queries if str(q).strip()]
         if not eff_queries:
             eff_queries = list(DEFAULT_RADAR_QUERIES)
@@ -754,7 +765,11 @@ class BreakoutRadarEngine:
                 filtered_high_follower += 1
                 continue
 
-            title_info = analyze_title_structure(str(detail["title"]))
+            extra_kws = self._studio_pack.radar.get("extra_bucket_keywords")
+            title_info = analyze_title_structure(
+                str(detail["title"]),
+                extra_bucket_keywords=extra_kws if isinstance(extra_kws, dict) else None,
+            )
             pubdate = int(detail["pubdate"])
             score_info = score_breakout_candidate(
                 view=view_cnt,
@@ -1068,14 +1083,17 @@ class BreakoutRadarEngine:
             decision_status = "awaiting_horse_race_releases"
             awaiting_str = ", ".join(awaiting_tracks)
             latest_note = f"（最晚定时稿件释放时间：{latest_dtime_iso}）" if latest_dtime_iso else ""
+            custom_note = str(self._studio_pack.radar.get("race_note") or "").strip()
             decision_summary = (
-                f"四大赛道赛马尚未收官：仍有 `{awaiting_str}` 处于定时待发队列（已发布=0、待发>0）{latest_note}。"
-                "请耐心等待至 12/01（2026-12-01）完成 Ep019–023 全赛道 24h+ 数据回收后，再按播放量+投币/收藏/分享率+低3秒划走率锁定单一主攻赛道。"
+                f"核心赛道赛马尚未收官：仍有 `{awaiting_str}` 处于定时待发队列（已发布=0、待发>0）{latest_note}。"
+                "请耐心等待所有赛道均积累 24h+ 公开数据后，再按播放量+投币/收藏/分享率+低3秒划走率锁定单一主攻赛道。"
             )
+            if custom_note:
+                decision_summary = f"{decision_summary} {custom_note}"
             next_actions = [
-                "继续执行 11/26–11/30 既有定时排期（Ep019–Ep023），暂不新增第五条分支赛道。",
-                "12/01 运行 `cli.py analytics` 与 `cli.py breakout-radar --horse-race` 收口四赛道实测对比。",
-                "若 `ai_experiment` 或 `oss_tool_demo` 跑出显著更高投币/收藏率，优先走零可灵积分高杠杆路线连拍 5 期。",
+                "继续执行既有定时排期，待定队列全部释放后再做横向胜出对比，暂不额外扩张分支赛道。",
+                "定时释放满 24h 后运行 `cli.py analytics` 与 `cli.py breakout-radar --horse-race` 收口实测对比。",
+                "若 `ai_experiment` 或 `oss_tool_demo` 等零额外重渲染支出赛道跑出更高投币/收藏率，优先走高杠杆路线连拍。",
             ]
         elif not missing_unscheduled:
             decision_status = "focus_single_track"
@@ -1107,8 +1125,8 @@ class BreakoutRadarEngine:
             decision_status = "insufficient_horse_race_coverage"
             missing_str = ", ".join(missing_unscheduled)
             decision_summary = (
-                f"四大赛道覆盖不足（缺失未排期赛道：`{missing_str}`），尚无法做出赛马收口决策；"
-                "请补齐各核心赛道样本或在 12/01 后重新导入完整遥测快照。"
+                f"核心赛道覆盖不足（缺失未排期赛道：`{missing_str}`），尚无法做出赛马收口决策；"
+                "请补齐各核心赛道样本并在释放后重新导入完整遥测快照。"
             )
             next_actions = [
                 f"检查并补齐缺失赛道样本：{missing_str}。",
@@ -1116,6 +1134,9 @@ class BreakoutRadarEngine:
             ]
 
         snap_ts = _sanitize_text(str(payload.get("timestamp") or "unknown"), sensitive_tokens)
+        readout_target = str(
+            self._studio_pack.radar.get("readout_target_date") or latest_dtime_iso or snap_ts or "pending"
+        )
 
         return {
             "snapshot_timestamp": snap_ts,
@@ -1126,7 +1147,7 @@ class BreakoutRadarEngine:
             "core_tracks": list(HORSE_RACE_CORE_TRACKS),
             "tracks": tracks,
             "awaiting_tracks": awaiting_tracks,
-            "readout_target_date": "2026-12-01",
+            "readout_target_date": readout_target,
             "decision_status": decision_status,
             "recommended_winning_track": recommended_winning_track,
             "decision_summary": decision_summary,

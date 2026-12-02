@@ -1,4 +1,4 @@
-"""ContentFlow Dual-AI Interactive Livestream Studio (`DeepSeek 蓝色大肥鱼 × Gemini娘`).
+"""ContentFlow Multi-AI Interactive Livestream Studio.
 
 Provides both:
 - OBS Browser Source Stage MVP (`stage_server.py`, `danmaku.py`, `director.py`, `safety.py`)
@@ -47,6 +47,7 @@ from core.live_studio.director import (
     PersonaProfile,
     PersonaTurn,
     PollSnapshot,
+    load_live_personas,
 )
 from core.live_studio.headless_streamer import (
     BYTES_PER_VIDEO_FRAME,
@@ -98,6 +99,7 @@ __all__ = [
     "OP_MESSAGE",
     "PERSONAS",
     "REDACTED_RTMP_TOKEN",
+    "load_live_personas",
     "REDACTED_TOKEN",
     "SAMPLES_PER_VIDEO_FRAME",
     "TRIO_CAST",

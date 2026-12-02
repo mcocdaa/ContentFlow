@@ -1,12 +1,13 @@
 """Pluggable External Audio Generation Router for ContentFlow (Kaizen Slices K4 & K6).
 
 Provides a unified, zero-key-safe routing abstraction for:
-- Expressive Speech (TTS) & Canonical Character Voice Profiles (K6):
+- Expressive Speech (TTS) & Pluggable Character Voice Profiles (K6):
   `minimax_speech` (MINIMAX_API_KEY) -> `fish_audio` (FISH_AUDIO_API_KEY)
   -> `deepseek_tts` (DEEPSEEK_API_KEY) -> `local_kokoro` (LocalNeuralTTS)
-  Supports multi-character persona profiles (`dafeiyu`, `gemini_neko`, `yowane_haku`),
-  cross-provider emotion normalization, natural zero-chipmunk speed bounds (`<= 1.18x`),
-  and serial multi-character dialogue batch synthesis (`synthesize_dialogue`).
+  Supports multi-character persona profiles (`host_a`, `host_b`, `host_c`, `narrator`,
+  or custom character packs loaded from `StudioPack`), cross-provider emotion
+  normalization, natural zero-chipmunk speed bounds (`<= 1.18x`), and serial
+  multi-character dialogue batch synthesis (`synthesize_dialogue`).
 - Background Music & Accompaniment (BGM):
   `minimax_music` (MINIMAX_API_KEY) -> `suno` (SUNO_API_KEY) -> `bilibili_bgm_hunter` (BilibiliBgmHunter)
 
@@ -49,6 +50,7 @@ from config.settings import (
     DEFAULT_MINIMAX_SPEECH_VOICE,
     DEFAULT_SUNO_BASE_URL,
 )
+from core.studio_pack import StudioPack, load_studio_pack
 
 logger = logging.getLogger(__name__)
 
@@ -73,9 +75,9 @@ _SECRET_ENV_KEYS = (
     "MINIMAX_GROUP_ID",
     "FISH_AUDIO_API_KEY",
     "FISH_AUDIO_REFERENCE_ID",
-    "FISH_AUDIO_REF_DAFEIYU",
-    "FISH_AUDIO_REF_GEMINI_NEKO",
-    "FISH_AUDIO_REF_YOWANE_HAKU",
+    "FISH_AUDIO_REF_HOST_A",
+    "FISH_AUDIO_REF_HOST_B",
+    "FISH_AUDIO_REF_HOST_C",
     "DEEPSEEK_API_KEY",
     "SUNO_API_KEY",
 )
@@ -206,66 +208,128 @@ class CharacterVoiceProfile:
 
 
 CHARACTER_VOICE_PROFILES: Dict[str, CharacterVoiceProfile] = {
-    "dafeiyu": CharacterVoiceProfile(
-        character_id="dafeiyu",
-        display_name="DeepSeek 蓝色大肥鱼",
-        aliases=("dafeiyu", "deepseek_dafeiyu", "deepseek", "大肥鱼", "蓝色大肥鱼"),
-        persona_note="理智犀利又容易被点破防的硬核吐槽少女鱼",
+    "host_a": CharacterVoiceProfile(
+        character_id="host_a",
+        display_name="主控角色A",
+        aliases=("host_a", "lead", "主机位", "主讲"),
+        persona_note="理性直率、善于拆解痛点并接梗吐槽的主控席位",
         default_emotion="happy",
         default_speed=1.04,
         minimax_voice_id="female-yujie",
         minimax_pitch=0,
-        minimax_env_var="MINIMAX_VOICE_DAFEIYU",
-        fish_env_var="FISH_AUDIO_REF_DAFEIYU",
+        minimax_env_var="MINIMAX_VOICE_HOST_A",
+        fish_env_var="FISH_AUDIO_REF_HOST_A",
         local_kokoro_voice="zf_018",
         edge_tts_voice="zh-CN-XiaoxiaoNeural",
         edge_tts_pitch="-2Hz",
     ),
-    "gemini_neko": CharacterVoiceProfile(
-        character_id="gemini_neko",
-        display_name="Gemini娘",
-        aliases=("gemini_neko", "gemini", "gemini娘", "gemini猫", "猫娘"),
-        persona_note="元气自信、4.9★ 高明度视觉卷王猫娘",
+    "host_b": CharacterVoiceProfile(
+        character_id="host_b",
+        display_name="搭档角色B",
+        aliases=("host_b", "partner", "副机位", "搭档"),
+        persona_note="元气高能、注重视觉呈现与互动节奏的搭档席位",
         default_emotion="excited",
         default_speed=1.06,
         minimax_voice_id="female-shaonv",
         minimax_pitch=1,
-        minimax_env_var="MINIMAX_VOICE_GEMINI_NEKO",
-        fish_env_var="FISH_AUDIO_REF_GEMINI_NEKO",
+        minimax_env_var="MINIMAX_VOICE_HOST_B",
+        fish_env_var="FISH_AUDIO_REF_HOST_B",
         local_kokoro_voice="zf_001",
         edge_tts_voice="zh-CN-XiaoyiNeural",
         edge_tts_pitch="+4Hz",
     ),
-    "yowane_haku": CharacterVoiceProfile(
-        character_id="yowane_haku",
-        display_name="弱音ハク",
-        aliases=("yowane_haku", "yowane", "haku", "弱音", "弱音ハク"),
-        persona_note="清冷佛系、关键时刻一锤定音的社畜御姐前辈",
+    "host_c": CharacterVoiceProfile(
+        character_id="host_c",
+        display_name="评委角色C",
+        aliases=("host_c", "judge", "评委", "观察员"),
+        persona_note="冷静犀利、负责审计把关与关键收尾的观察席位",
         default_emotion="calm",
         default_speed=0.98,
         minimax_voice_id="female-chengshu",
         minimax_pitch=-1,
-        minimax_env_var="MINIMAX_VOICE_YOWANE_HAKU",
-        fish_env_var="FISH_AUDIO_REF_YOWANE_HAKU",
+        minimax_env_var="MINIMAX_VOICE_HOST_C",
+        fish_env_var="FISH_AUDIO_REF_HOST_C",
         local_kokoro_voice="zf_004",
         edge_tts_voice="zh-TW-HsiaoYuNeural",
         edge_tts_pitch="-4Hz",
     ),
+    "narrator": CharacterVoiceProfile(
+        character_id="narrator",
+        display_name="旁白配音",
+        aliases=("narrator", "旁白", "解说"),
+        persona_note="沉稳自然的剧情叙事与系统播报男声",
+        default_emotion="neutral",
+        default_speed=1.00,
+        minimax_voice_id="male-qn-qingse",
+        minimax_pitch=0,
+        minimax_env_var="MINIMAX_VOICE_NARRATOR",
+        fish_env_var="FISH_AUDIO_REF_NARRATOR",
+        local_kokoro_voice="zm_009",
+        edge_tts_voice="zh-CN-YunxiNeural",
+        edge_tts_pitch="+0Hz",
+    ),
 }
 
-_CHARACTER_ALIAS_INDEX: Dict[str, str] = {}
-for _cid, _prof in CHARACTER_VOICE_PROFILES.items():
-    _CHARACTER_ALIAS_INDEX[_cid.lower()] = _cid
-    for _alias in _prof.aliases:
-        _CHARACTER_ALIAS_INDEX[_alias.strip().lower()] = _cid
+
+def _profile_from_mapping(cid: str, raw: Mapping[str, Any]) -> CharacterVoiceProfile:
+    raw_aliases = raw.get("aliases") or ()
+    aliases = tuple(str(a).strip() for a in raw_aliases if str(a).strip()) or (cid,)
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", cid).upper().strip("_") or "CUSTOM"
+    return CharacterVoiceProfile(
+        character_id=cid,
+        display_name=str(raw.get("display_name") or cid),
+        aliases=aliases,
+        persona_note=str(raw.get("persona_note") or ""),
+        default_emotion=str(raw.get("default_emotion") or "neutral"),
+        default_speed=float(raw.get("default_speed", 1.0)),
+        minimax_voice_id=str(raw.get("minimax_voice_id") or DEFAULT_MINIMAX_SPEECH_VOICE),
+        minimax_pitch=int(raw.get("minimax_pitch", 0)),
+        minimax_env_var=str(raw.get("minimax_env_var") or f"MINIMAX_VOICE_{slug}"),
+        fish_env_var=str(raw.get("fish_env_var") or f"FISH_AUDIO_REF_{slug}"),
+        local_kokoro_voice=str(raw.get("local_kokoro_voice") or "zf_001"),
+        edge_tts_voice=str(raw.get("edge_tts_voice") or "zh-CN-XiaoyiNeural"),
+        edge_tts_pitch=str(raw.get("edge_tts_pitch") or "+0Hz"),
+        deepseek_tts_voice=str(raw.get("deepseek_tts_voice") or DEFAULT_DEEPSEEK_TTS_VOICE),
+    )
 
 
-def resolve_character_profile(character: str) -> CharacterVoiceProfile:
+def get_character_voice_profiles(
+    *,
+    pack_path: Optional[Union[StudioPack, str, Path]] = None,
+    extra_profiles: Optional[Mapping[str, Union[CharacterVoiceProfile, Mapping[str, Any]]]] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> Dict[str, CharacterVoiceProfile]:
+    """Return built-in studio voice profiles merged with external StudioPack and caller overrides."""
+    merged: Dict[str, CharacterVoiceProfile] = dict(CHARACTER_VOICE_PROFILES)
+    pack_env = (
+        env if (env is not None and ("CONTENTFLOW_STUDIO_PACK" in env or "CONTENTFLOW_STUDIO_DIR" in env)) else None
+    )
+    pack = load_studio_pack(pack_path, env=pack_env)
+    for raw_id, raw_cfg in pack.voice_profiles.items():
+        merged[str(raw_id)] = _profile_from_mapping(str(raw_id), raw_cfg)
+    if extra_profiles:
+        for raw_id, prof in extra_profiles.items():
+            if isinstance(prof, CharacterVoiceProfile):
+                merged[str(raw_id)] = prof
+            elif isinstance(prof, Mapping):
+                merged[str(raw_id)] = _profile_from_mapping(str(raw_id), prof)
+    return merged
+
+
+def resolve_character_profile(
+    character: str,
+    *,
+    profiles: Optional[Mapping[str, CharacterVoiceProfile]] = None,
+    pack_path: Optional[Union[StudioPack, str, Path]] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> CharacterVoiceProfile:
     """Resolves a character ID or Chinese/English alias to its canonical CharacterVoiceProfile."""
+    catalog = profiles if profiles is not None else get_character_voice_profiles(pack_path=pack_path, env=env)
     key = (character or "").strip().lower()
-    if key in _CHARACTER_ALIAS_INDEX:
-        return CHARACTER_VOICE_PROFILES[_CHARACTER_ALIAS_INDEX[key]]
-    supported = ", ".join(CHARACTER_VOICE_PROFILES.keys())
+    for cid, prof in catalog.items():
+        if key == cid.lower() or any(key == alias.strip().lower() for alias in prof.aliases):
+            return prof
+    supported = ", ".join(catalog.keys())
     raise ValueError(f"Unknown character voice profile {character!r}. Supported: {supported}")
 
 
@@ -511,6 +575,8 @@ class AudioGenerationRouter:
         timeout_sec: float = 60.0,
         poll_interval_sec: float = 2.0,
         max_poll_attempts: int = 15,
+        studio_pack: Optional[Union[StudioPack, str, Path]] = None,
+        voice_profiles: Optional[Mapping[str, Union[CharacterVoiceProfile, Mapping[str, Any]]]] = None,
     ) -> None:
         self._env: Mapping[str, str] = dict(env) if env is not None else os.environ
         self.session: requests.Session = session if session is not None else requests.Session()
@@ -519,6 +585,16 @@ class AudioGenerationRouter:
         self.timeout_sec = float(timeout_sec)
         self.poll_interval_sec = float(poll_interval_sec)
         self.max_poll_attempts = max(1, int(max_poll_attempts))
+        self._voice_profiles: Dict[str, CharacterVoiceProfile] = get_character_voice_profiles(
+            pack_path=studio_pack,
+            extra_profiles=voice_profiles,
+            env=self._env,
+        )
+
+    @property
+    def voice_profiles(self) -> Dict[str, CharacterVoiceProfile]:
+        """Return resolved character voice profiles (built-in + `StudioPack` overrides)."""
+        return dict(self._voice_profiles)
 
     def _get_env(self, key: str) -> Optional[str]:
         val = self._env.get(key)
@@ -531,8 +607,12 @@ class AudioGenerationRouter:
         return _is_configured_secret(self._get_env(key))
 
     def _configured_secret_values(self) -> List[str]:
+        keys = list(_SECRET_ENV_KEYS)
+        for prof in self._voice_profiles.values():
+            if prof.fish_env_var and prof.fish_env_var not in keys:
+                keys.append(prof.fish_env_var)
         values: List[str] = []
-        for k in _SECRET_ENV_KEYS:
+        for k in keys:
             v = self._get_env(k)
             if v and _is_configured_secret(v):
                 values.append(v)
@@ -690,7 +770,7 @@ class AudioGenerationRouter:
         """Returns sanitized character voice profiles without leaking Fish-Audio reference IDs or API keys."""
         profiles: List[Dict[str, Any]] = []
         global_fish_ok = self._has_secret("FISH_AUDIO_REFERENCE_ID")
-        for prof in CHARACTER_VOICE_PROFILES.values():
+        for prof in self._voice_profiles.values():
             mm_override = self._get_env(prof.minimax_env_var)
             fish_char_ok = self._has_secret(prof.fish_env_var)
             profiles.append(
@@ -883,7 +963,9 @@ class AudioGenerationRouter:
         return BilibiliBgmHunter(session=self.session)
 
     def _resolve_speech_params(self, request: SpeechRequest, provider: str) -> Dict[str, Any]:
-        profile = resolve_character_profile(request.character) if request.character else None
+        profile = (
+            resolve_character_profile(request.character, profiles=self._voice_profiles) if request.character else None
+        )
         emo_spec = resolve_emotion_spec(
             request.emotion,
             default=profile.default_emotion if profile is not None else "neutral",
@@ -1250,7 +1332,7 @@ class AudioGenerationRouter:
         if not request.text or not request.text.strip():
             raise ValueError("SpeechRequest.text must not be empty")
         if request.character is not None:
-            resolve_character_profile(request.character)
+            resolve_character_profile(request.character, profiles=self._voice_profiles)
         if request.speed is not None and float(request.speed) <= 0:
             raise ValueError("SpeechRequest.speed must be > 0")
 
@@ -1319,7 +1401,7 @@ class AudioGenerationRouter:
         any_fallback = False
 
         for idx, line in enumerate(lines, start=1):
-            profile = resolve_character_profile(line.character)
+            profile = resolve_character_profile(line.character, profiles=self._voice_profiles)
             raw_line_id = (line.line_id or "").strip()
             safe_line_id = re.sub(r"[^A-Za-z0-9_-]+", "_", raw_line_id).strip("_") if raw_line_id else ""
             effective_id = safe_line_id or f"{idx:02d}_{profile.character_id}"

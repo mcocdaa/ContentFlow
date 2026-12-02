@@ -13,9 +13,10 @@ from PIL import Image
 
 import cli
 from config.settings import CONTENTFLOW_ROOT, DEFAULT_FONTS
-from core.asset_library import DEFAULT_ATTRIBUTION_RULES, AssetItem, AssetLibrary
+from core.asset_library import DEFAULT_ATTRIBUTION_RULES, AssetItem, AssetLibrary, load_attribution_rules
 from core.cover_designer import CoverDesigner
 from core.quality_gate import VideoQualityGate
+from core.studio_pack import StudioPack
 
 
 def _ensure_test_video(
@@ -85,8 +86,14 @@ def test_asset_library_registry_and_generate_project_credits() -> None:
     assert "Manjuu" in noshiro.author or "Manjuu" in noshiro.credit_line
     assert "小咩先生" in noshiro.author
     assert "小咩先生" in noshiro.credit_line
-    assert "小咩先生" in DEFAULT_ATTRIBUTION_RULES["noshiro"]["author"]
-    assert "小咩先生" in DEFAULT_ATTRIBUTION_RULES["noshiro"]["credit_line"]
+    assert DEFAULT_ATTRIBUTION_RULES == {}
+    pack_rules = load_attribution_rules(
+        CONTENTFLOW_ROOT,
+        studio_pack=StudioPack(
+            attribution_rules={"custom_demo": {"author": "DemoCreator", "credit_line": "- 示例参考：@DemoCreator"}}
+        ),
+    )
+    assert pack_rules["custom_demo"]["author"] == "DemoCreator"
 
     motion = lib.assets["ureshiiiiii_phone_number_motion"]
     assert "ureshiiiiii" in motion.author

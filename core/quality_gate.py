@@ -272,7 +272,7 @@ class VideoQualityGate:
 
     @staticmethod
     def _resolve_required_min_duration_sec(proj_dir: Path) -> float:
-        """Enforces >= 60s minimum duration for Episode 018+ or projects declaring target_duration_sec >= 60."""
+        """Enforces >= 60s minimum duration for standard full-length episodes or projects declaring >= 60s."""
         brief_path = proj_dir / "brief.json"
         if brief_path.exists():
             try:
@@ -935,40 +935,70 @@ class VideoQualityGate:
             dim.score += 1.0
             dim.issues.append("缺少明确的 B站分区 TID 与标签配置")
 
-        # 3. Credits (借物表) & Model/Motion/BGM/Reference Attribution (6 pts)
-        uses_noshiro_ref = (proj_dir / "assets" / "noshiro_reference.jpg").exists() or (
-            "noshiro" in proj_dir.name.lower()
-        )
+        # 3. Credits (借物表) & Reference Asset Attribution (6 pts)
         has_reference_creator_attr = True
-        if uses_noshiro_ref and "小咩先生" not in combined_text:
-            has_reference_creator_attr = False
-            blockers.append(
-                "Missing reference attribution for @小咩先生 (noshiro_reference.jpg used without crediting reference creator in bilibili.md)"
-            )
-            dim.issues.append("未说明所使用的参考图来源（缺少对参考素材作者 @小咩先生 的致谢说明）")
+        asset_files: set[str] = set()
+        assets_dir = proj_dir / "assets"
+        if assets_dir.is_dir():
+            asset_files = {p.name.lower() for p in assets_dir.iterdir() if p.is_file()}
+
+        required_refs: List[Tuple[str, str]] = []
+        if brief_text:
+            try:
+                brief_obj = json.loads(brief_text)
+                for ref_item in brief_obj.get("reference_attributions") or []:
+                    if isinstance(ref_item, dict) and ref_item.get("creator"):
+                        required_refs.append(
+                            (str(ref_item["creator"]).strip(), str(ref_item.get("file") or "brief_ref"))
+                        )
+            except Exception:
+                pass
+
+        registry_path = self.root_dir / "library" / "registry.json"
+        if registry_path.is_file() and asset_files:
+            try:
+                reg_assets = json.loads(registry_path.read_text(encoding="utf-8")).get("assets") or []
+                for reg_item in reg_assets:
+                    if not isinstance(reg_item, dict) or not reg_item.get("attribution_required", True):
+                        continue
+                    fname = Path(str(reg_item.get("file_path") or "")).name
+                    if not fname or fname.lower() not in asset_files:
+                        continue
+                    meta_text = f"{reg_item.get('author', '')} {reg_item.get('credit_line', '')}"
+                    handles = re.findall(r"@[\w\u4e00-\u9fff.-]+", meta_text)
+                    creator_token = handles[0] if handles else str(reg_item.get("author") or "").strip()
+                    if creator_token and creator_token != "ContentFlow Studio":
+                        required_refs.append((creator_token, fname))
+            except Exception:
+                pass
+
+        for creator_token, src_file in required_refs:
+            bare_name = creator_token.lstrip("@")
+            if bare_name and bare_name not in combined_text:
+                has_reference_creator_attr = False
+                blockers.append(
+                    f"Missing reference attribution for {creator_token} ({src_file} used without crediting reference creator in bilibili.md)"
+                )
+                dim.issues.append(f"未说明所使用的参考图来源（缺少对参考素材作者 {creator_token} 的致谢说明）")
 
         has_credits_header = any(k in combined_text for k in ("借物表", "Credits", "原作者", "版权"))
-        has_author_attr = any(
-            k in combined_text
-            for k in (
-                "上善无形",
-                "ZipZipPipe",
-                "ureshiiiiii",
-                "小咩先生",
-                "ATDAN",
-                "Manjuu",
-                "SQUARE ENIX",
-                "Square Enix",
-                "吉田明彦",
-                "CAFFEIN",
-                "Crypton",
-                "原创",
-                "CC0",
-                "MIT",
-                "Noto Sans",
-                "Free BGM",
-                "无版权BGM",
-            )
+        generic_author_tokens = [
+            "原创",
+            "CC0",
+            "MIT",
+            "Noto Sans",
+            "Free BGM",
+            "无版权BGM",
+            "无版权音乐",
+            "CC BY",
+            "创作交流",
+        ]
+        for creator_token, _ in required_refs:
+            bare_name = creator_token.lstrip("@")
+            if bare_name:
+                generic_author_tokens.append(bare_name)
+        has_author_attr = any(k in combined_text for k in generic_author_tokens) or bool(
+            re.search(r"@[\w\u4e00-\u9fff.-]+", combined_text)
         )
         if has_credits_header and has_author_attr and has_reference_creator_attr:
             dim.score += 6.0

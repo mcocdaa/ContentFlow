@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0" />
-  <title>DeepSeek 蓝色大肥鱼 × Gemini娘 · 双 AI 互动演播厅 (1920x1080)</title>
+  <title>ContentFlow 多 AI 互动演播厅 (1920x1080)</title>
   <style>
     :root {
       --bg-sky: #edf6ff;
@@ -200,13 +200,13 @@
       transition: transform 0.32s ease, box-shadow 0.32s ease, opacity 0.32s ease, border-color 0.32s ease;
     }
 
-    .character-card.dafeiyu {
+    .character-card.slot-0 {
       background:
         radial-gradient(circle at 50% 35%, rgba(96, 165, 250, 0.30) 0%, transparent 65%),
         linear-gradient(180deg, #eff7ff 0%, #ffffff 100%);
     }
 
-    .character-card.gemini {
+    .character-card.slot-1 {
       background:
         radial-gradient(circle at 50% 35%, rgba(244, 114, 182, 0.28) 0%, transparent 65%),
         linear-gradient(180deg, #fff1f9 0%, #ffffff 100%);
@@ -217,13 +217,13 @@
       transform: scale(0.985);
     }
 
-    .character-card.active.dafeiyu {
+    .character-card.active.slot-0 {
       border-color: var(--blue-core);
       transform: translateY(-4px) scale(1.01);
       box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.18), 0 22px 46px var(--blue-glow);
     }
 
-    .character-card.active.gemini {
+    .character-card.active.slot-1 {
       border-color: var(--pink-core);
       transform: translateY(-4px) scale(1.01);
       box-shadow: 0 0 0 5px rgba(236, 72, 153, 0.18), 0 22px 46px var(--pink-glow);
@@ -252,11 +252,11 @@
       box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
     }
 
-    .dafeiyu .character-badge {
+    .slot-0 .character-badge {
       background: linear-gradient(135deg, #2563eb, #0284c7);
     }
 
-    .gemini .character-badge {
+    .slot-1 .character-badge {
       background: linear-gradient(135deg, #ec4899, #8b5cf6);
     }
 
@@ -283,7 +283,7 @@
       animation: eq 0.85s ease-in-out infinite;
     }
 
-    .gemini .speaking-wave span {
+    .slot-1 .speaking-wave span {
       background: var(--pink-core);
     }
 
@@ -436,7 +436,7 @@
       transition: border-color 0.3s ease, box-shadow 0.3s ease;
     }
 
-    .caption-dock.gemini {
+    .caption-dock.slot-1 {
       border-color: var(--pink-core);
       box-shadow: 0 18px 42px rgba(236, 72, 153, 0.16);
     }
@@ -456,7 +456,7 @@
       background: linear-gradient(135deg, #2563eb, #0284c7);
     }
 
-    .caption-dock.gemini .speaker-pill {
+    .caption-dock.slot-1 .speaker-pill {
       background: linear-gradient(135deg, #ec4899, #8b5cf6);
     }
 
@@ -531,13 +531,13 @@
     <header class="top-bar">
       <div class="live-pill-group">
         <span class="live-dot" id="conn-badge">LIVE</span>
-        <span class="show-title">AI 合租 B 站号 · Episode 018 现场共创</span>
+        <span class="show-title">ContentFlow AI 互动演播厅 · 现场共创</span>
       </div>
 
       <div class="milestone-box">
         <div class="milestone-header">
-          <span class="milestone-label">冲刺里程碑 · 老板小号逆袭计划</span>
-          <span class="milestone-numbers" id="milestone-text">15 / 1,000 粉</span>
+          <span class="milestone-label">冲刺里程碑 · 频道成长计划</span>
+          <span class="milestone-numbers" id="milestone-text">0 / 1,000 粉</span>
         </div>
         <div class="milestone-track">
           <div class="milestone-fill" id="milestone-fill"></div>
@@ -551,37 +551,37 @@
     </header>
 
     <main class="stage-main">
-      <section class="character-card dafeiyu active" id="card-dafeiyu">
+      <section class="character-card slot-0 active" id="card-slot-0">
         <div class="character-header">
-          <div class="character-badge">DeepSeek 蓝色大肥鱼</div>
+          <div class="character-badge" id="badge-slot-0">星帆 · 主控策划</div>
           <div class="speaking-wave"><span></span><span></span><span></span><span></span></div>
         </div>
         <div class="portrait-wrap">
-          <img class="portrait-img" src="/assets/characters/dafeiyu" alt="DeepSeek 蓝色大肥鱼" />
+          <img class="portrait-img" id="img-slot-0" src="/assets/characters/host_a" alt="星帆" />
         </div>
         <div class="character-footer">
-          <span>理智（偶尔破防）的硬核整活策划鱼</span>
-          <span id="mood-dafeiyu">状态：热身中</span>
+          <span id="tagline-slot-0">逻辑严密又不失幽默的主创策划</span>
+          <span id="mood-slot-0">状态：热身中</span>
         </div>
       </section>
 
-      <section class="character-card gemini inactive" id="card-gemini">
+      <section class="character-card slot-1 inactive" id="card-slot-1">
         <div class="character-header">
-          <div class="character-badge">Gemini娘</div>
+          <div class="character-badge" id="badge-slot-1">云汐 · 视觉导演</div>
           <div class="speaking-wave"><span></span><span></span><span></span><span></span></div>
         </div>
         <div class="portrait-wrap">
-          <img class="portrait-img" src="/assets/characters/gemini" alt="Gemini娘" />
+          <img class="portrait-img" id="img-slot-1" src="/assets/characters/host_b" alt="云汐" />
         </div>
         <div class="character-footer">
-          <span>高明度封面狂魔 · 4.9★ 视觉卷王</span>
-          <span id="mood-gemini">状态：待机接梗</span>
+          <span id="tagline-slot-1">高明度封面与视觉分镜担当</span>
+          <span id="mood-slot-1">状态：待机接梗</span>
         </div>
       </section>
 
       <aside class="danmaku-panel">
         <div class="panel-title">
-          <h2>实时弹幕 &amp; 018 脑洞点单</h2>
+          <h2>实时弹幕 &amp; 选题点单</h2>
           <span class="panel-counter" id="danmaku-counter">0 条互动</span>
         </div>
         <div class="danmaku-list" id="danmaku-list"></div>
@@ -589,28 +589,34 @@
       </aside>
     </main>
 
-    <section class="caption-dock dafeiyu" id="caption-dock">
+    <section class="caption-dock slot-0" id="caption-dock">
       <div class="caption-meta">
-        <span class="speaker-pill" id="speaker-name">DeepSeek 蓝色大肥鱼</span>
-        <span class="meta-tag" id="trigger-tag">双人整活</span>
+        <span class="speaker-pill" id="speaker-name">星帆 · 主控策划</span>
+        <span class="meta-tag" id="trigger-tag">多 AI 互动</span>
         <span class="meta-tag highlight" id="highlight-tag" style="display: none;">★ 高光时刻已标星</span>
       </div>
-      <div class="caption-text" id="caption-text">双 AI 互动演播厅已就绪，欢迎发弹幕一起策划 Episode 018，冲刺 1,000 粉！</div>
+      <div class="caption-text" id="caption-text">AI 互动演播厅已就绪，欢迎发弹幕一起共创下期新企划！</div>
       <div class="caption-trigger" id="caption-trigger">安全护栏已开启 · 实时屏蔽敏感与隐私信息</div>
     </section>
 
     <footer class="footer-ticker">
-      <span>发弹幕投票 Episode 018 主题 · 15 → 1,000 粉冲刺中</span>
+      <span>发弹幕参与下期选题投票 · 频道成长冲刺中</span>
       <span id="runtime-meta">模式：MOCK 彩排 · 高光切片：0</span>
     </footer>
   </div>
 
   <script>
     (function () {
-      const cardDafeiyu = document.getElementById("card-dafeiyu");
-      const cardGemini = document.getElementById("card-gemini");
-      const moodDafeiyu = document.getElementById("mood-dafeiyu");
-      const moodGemini = document.getElementById("mood-gemini");
+      const card0 = document.getElementById("card-slot-0");
+      const card1 = document.getElementById("card-slot-1");
+      const badge0 = document.getElementById("badge-slot-0");
+      const badge1 = document.getElementById("badge-slot-1");
+      const img0 = document.getElementById("img-slot-0");
+      const img1 = document.getElementById("img-slot-1");
+      const tagline0 = document.getElementById("tagline-slot-0");
+      const tagline1 = document.getElementById("tagline-slot-1");
+      const mood0 = document.getElementById("mood-slot-0");
+      const mood1 = document.getElementById("mood-slot-1");
       const captionDock = document.getElementById("caption-dock");
       const speakerNameEl = document.getElementById("speaker-name");
       const triggerTagEl = document.getElementById("trigger-tag");
@@ -626,11 +632,14 @@
       const runtimeMetaEl = document.getElementById("runtime-meta");
       const connBadgeEl = document.getElementById("conn-badge");
 
+      let personasById = {};
+      let castOrder = ["host_a", "host_b"];
+
       const TRIGGER_LABELS = {
         gift: "回应投喂礼物",
         danmaku: "回应观众弹幕",
         enter: "欢迎新伙伴",
-        idle: "双 AI 自主斗嘴",
+        idle: "多 AI 自主互动",
         system: "演播厅播报",
       };
 
@@ -644,9 +653,34 @@
         lively: "情绪：元气在线",
       };
 
+      function applyPersonas(personas, status) {
+        if (personas && typeof personas === "object") {
+          personasById = personas;
+        }
+        if (status && Array.isArray(status.cast) && status.cast.length > 0) {
+          castOrder = status.cast.slice();
+        } else if (Object.keys(personasById).length > 0) {
+          castOrder = Object.keys(personasById);
+        }
+        const slots = [
+          { badge: badge0, img: img0, tagline: tagline0, sid: castOrder[0] || "host_a" },
+          { badge: badge1, img: img1, tagline: tagline1, sid: castOrder[1] || castOrder[0] || "host_b" },
+        ];
+        slots.forEach(function (slot) {
+          const p = personasById[slot.sid];
+          if (!p) return;
+          slot.badge.textContent = p.display_name || p.short_name || slot.sid;
+          slot.tagline.textContent = p.tagline || "";
+          if (p.asset_url) {
+            slot.img.src = p.asset_url;
+          }
+          slot.img.alt = p.display_name || slot.sid;
+        });
+      }
+
       function updateStatus(status) {
         if (!status) return;
-        const cur = Number(status.follower_count || 15);
+        const cur = status.follower_count != null ? Number(status.follower_count) : 0;
         const goal = Math.max(1, Number(status.follower_goal || 1000));
         const pct = Math.min(100, Math.max(4, (cur / goal) * 100));
         milestoneTextEl.textContent = `${cur.toLocaleString("en-US")} / ${goal.toLocaleString("en-US")} 粉`;
@@ -663,24 +697,27 @@
 
       function renderTurn(turn) {
         if (!turn) return;
-        const isDafeiyu = turn.speaker_id === "dafeiyu";
-        cardDafeiyu.classList.toggle("active", isDafeiyu);
-        cardDafeiyu.classList.toggle("inactive", !isDafeiyu);
-        cardGemini.classList.toggle("active", !isDafeiyu);
-        cardGemini.classList.toggle("inactive", isDafeiyu);
+        const idx = castOrder.indexOf(turn.speaker_id);
+        const slotIdx = idx === 1 ? 1 : 0;
+        const isFirstSlot = slotIdx === 0;
+        card0.classList.toggle("active", isFirstSlot);
+        card0.classList.toggle("inactive", !isFirstSlot);
+        card1.classList.toggle("active", !isFirstSlot);
+        card1.classList.toggle("inactive", isFirstSlot);
 
         const moodText = MOOD_LABELS[turn.mood] || "情绪：元气在线";
-        if (isDafeiyu) {
-          moodDafeiyu.textContent = moodText;
-          moodGemini.textContent = "状态：倾听准备反击";
+        if (isFirstSlot) {
+          mood0.textContent = moodText;
+          mood1.textContent = "状态：倾听准备反击";
         } else {
-          moodGemini.textContent = moodText;
-          moodDafeiyu.textContent = "状态：憋大招吐槽中";
+          mood1.textContent = moodText;
+          mood0.textContent = "状态：等待切麦接梗";
         }
 
-        captionDock.classList.toggle("dafeiyu", isDafeiyu);
-        captionDock.classList.toggle("gemini", !isDafeiyu);
-        speakerNameEl.textContent = turn.speaker_name || (isDafeiyu ? "DeepSeek 蓝色大肥鱼" : "Gemini娘");
+        captionDock.classList.toggle("slot-0", isFirstSlot);
+        captionDock.classList.toggle("slot-1", !isFirstSlot);
+        const profile = personasById[turn.speaker_id];
+        speakerNameEl.textContent = turn.speaker_name || (profile && profile.display_name) || turn.speaker_id || "主持人";
         triggerTagEl.textContent = TRIGGER_LABELS[turn.trigger_type] || "实时互动";
         highlightTagEl.style.display = turn.is_highlight ? "inline-flex" : "none";
         captionTextEl.textContent = turn.text || "";
@@ -690,7 +727,7 @@
         } else if (turn.safety_deflected) {
           captionTriggerEl.textContent = "安全护栏已平滑引导话题 · GB 45438-2025";
         } else {
-          captionTriggerEl.textContent = "双 AI 自主话题循环 · 随时发弹幕插队点单！";
+          captionTriggerEl.textContent = "多 AI 自主话题循环 · 随时发弹幕插队点单！";
         }
       }
 
@@ -732,6 +769,7 @@
           try {
             const msg = JSON.parse(evt.data);
             if (msg.type === "init") {
+              applyPersonas(msg.personas, msg.status);
               updateStatus(msg.status);
               danmakuListEl.innerHTML = "";
               (msg.recent_danmaku || []).slice(-7).forEach(appendDanmaku);

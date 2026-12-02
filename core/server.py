@@ -531,7 +531,7 @@ STUDIO_HTML = """<!DOCTYPE html>
           <div class="layer-cards-grid">
             <div id="layer-card-z0" class="layer-card" onclick="activateLayerStep('z0')">
               <div class="layer-thumb-wrap">
-                <img id="layer-img-z0" src="/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_0_z0_background.jpg" data-i18n-alt="alt_layer_z0" alt="Z=0 Stage Background" />
+                <img id="layer-img-z0" src="/media/library/scenes/cyber_classroom_clean_bg.jpg" data-i18n-alt="alt_layer_z0" alt="Z=0 Stage Background" />
               </div>
               <div>
                 <div class="layer-title" data-i18n="card_z0_title">Z=0 Stage BG</div>
@@ -541,7 +541,7 @@ STUDIO_HTML = """<!DOCTYPE html>
 
             <div id="layer-card-z1" class="layer-card" onclick="activateLayerStep('z1')">
               <div class="layer-thumb-wrap">
-                <img id="layer-img-z1" src="/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_1_z1_全息大屏底板.png" data-i18n-alt="alt_layer_z1" alt="Z=1 Glowing Holographic Whiteboard" />
+                <img id="layer-img-z1" src="/media/library/props/holographic_whiteboard_chassis.png" data-i18n-alt="alt_layer_z1" alt="Z=1 Glowing Holographic Whiteboard" />
               </div>
               <div>
                 <div class="layer-title" data-i18n="card_z1_title">Z=1 Holo Board</div>
@@ -551,7 +551,7 @@ STUDIO_HTML = """<!DOCTYPE html>
 
             <div id="layer-card-z2" class="layer-card" onclick="activateLayerStep('z2')">
               <div class="layer-thumb-wrap">
-                <img id="layer-img-z2" src="/media/projects/002_yowane_cicd/assets/yowane_pose2_transparent.png" data-i18n-alt="alt_layer_z2" alt="Z=2 Rembg Figurine Cutout" />
+                <img id="layer-img-z2" src="/media/library/props/holographic_whiteboard_chassis.png" data-i18n-alt="alt_layer_z2" alt="Z=2 Rembg Figurine Cutout" />
               </div>
               <div>
                 <div class="layer-title" data-i18n="card_z2_title">Z=2 Cutout</div>
@@ -561,7 +561,7 @@ STUDIO_HTML = """<!DOCTYPE html>
 
             <div id="layer-card-final" class="layer-card active" onclick="activateLayerStep('final')">
               <div class="layer-thumb-wrap">
-                <img id="layer-img-final" src="/media/projects/002_yowane_cicd/assets/yowane_v3_scene2.jpg" data-i18n-alt="alt_layer_final" alt="Final 1080P Composited Frame" />
+                <img id="layer-img-final" src="/media/library/scenes/cyber_classroom_clean_bg.jpg" data-i18n-alt="alt_layer_final" alt="Final 1080P Composited Frame" />
               </div>
               <div>
                 <div class="layer-title" data-i18n="card_final_title">Final Composite</div>
@@ -577,11 +577,11 @@ STUDIO_HTML = """<!DOCTYPE html>
 
         <div class="spotlight-box">
           <div class="spotlight-stage">
-            <img id="compositor-spotlight-img" src="/media/projects/002_yowane_cicd/assets/yowane_v3_scene2.jpg" data-i18n-alt="alt_spotlight_preview" alt="Active Layer Preview" />
+            <img id="compositor-spotlight-img" src="/media/library/scenes/cyber_classroom_clean_bg.jpg" data-i18n-alt="alt_spotlight_preview" alt="Active Layer Preview" />
           </div>
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
             <div style="min-width: 0;">
-              <div id="compositor-spotlight-title" style="font-size: 12px; font-weight: 700; color: #f8fafc;">Final 1080P • 002 · Yowane Haku CI/CD</div>
+              <div id="compositor-spotlight-title" style="font-size: 12px; font-weight: 700; color: #f8fafc;">Final 1080P</div>
               <div id="compositor-spotlight-desc" class="muted" style="font-size: 11px;">Merged Z=0 stage + Z=1 board + Z=2 cutout</div>
             </div>
             <span class="badge cyan" data-i18n="badge_zero_occlusion">Zero Occlusion</span>
@@ -625,7 +625,7 @@ STUDIO_HTML = """<!DOCTYPE html>
     let STUDIO_HEALTH_ERROR = false;
     let STUDIO_STATUS_DATA = null;
     let LAST_REUSE_STATE = null;
-    let ACTIVE_PROJECT_ID = '002_yowane_cicd';
+    let ACTIVE_PROJECT_ID = '';
     let ACTIVE_LAYER_STEP = 'final';
     let CURRENT_LANG = localStorage.getItem('contentflow_lang') || 'en';
 
@@ -803,50 +803,8 @@ STUDIO_HTML = """<!DOCTYPE html>
       }
     };
 
-    const PROJECT_LABELS = {
-      en: {
-        '001_universal_dev_engine': '001 · Universal Dev Engine',
-        '002_yowane_cicd': '002 · Yowane Haku CI/CD',
-        '003_ai_managing_ai': '003 · AI Managing AI',
-        '004_ai_api_tutorial_2b': '004 · 2B AI API Tutorial',
-        '005_transformer_noshiro_tutorial': '005 · Noshiro Transformer',
-        '006_deepseek_whale_phone_number': '006 · DeepSeek Whale Auth',
-        '007_deepseek_dafeiyu_phone_number': '007 · DeepSeek Dafeiyu Stage',
-        '008_ai_agent_day2_takeover_diary': '008 · AI Agent Daily Studio',
-        'agenteverywhereflow_rem': '007 · AgentEverywhere Rem'
-      },
-      zh: {
-        '001_universal_dev_engine': '001 · 通用开发引擎科普',
-        '002_yowane_cicd': '002 · 弱音白 CI/CD 教程',
-        '003_ai_managing_ai': '003 · AI 协同自治架构',
-        '004_ai_api_tutorial_2b': '004 · 2B 大模型 API 教程',
-        '005_transformer_noshiro_tutorial': '005 · 能代 Transformer 详解',
-        '006_deepseek_whale_phone_number': '006 · DeepSeek 原理科普',
-        '007_deepseek_dafeiyu_phone_number': '007 · 蓝色大肥鱼深海舞台',
-        '008_ai_agent_day2_takeover_diary': '008 · AI 赛博UP主养成日记',
-        'agenteverywhereflow_rem': '007 · 全域智能体工作流'
-      }
-    };
-
-    const CHAR_LABELS = {
-      en: {
-        yowane_haku: 'Yowane Haku',
-        yorha_2b: 'YoRHa 2B',
-        tda_luka_dress: 'Megurine Luka 3D',
-        tda_miku_lace: 'Hatsune Miku 3D',
-        noshiro: 'Noshiro',
-        deepseek_dafeiyu: 'DeepSeek Whale-Chan'
-      },
-      zh: {
-        yowane_haku: '弱音白',
-        yorha_2b: '寄叶 2B',
-        tda_luka_dress: '巡音流歌 3D',
-        tda_miku_lace: '初音未来 3D',
-        noshiro: '能代',
-        deepseek_dafeiyu: '蓝色大肥鱼'
-      }
-    };
-
+    const PROJECT_LABELS = { en: {}, zh: {} };
+    const CHAR_LABELS = { en: {}, zh: {} };
     const CHAR_NAME_ZH = CHAR_LABELS.zh;
 
     const POSE_NAME_ZH = {
@@ -890,6 +848,8 @@ STUDIO_HTML = """<!DOCTYPE html>
       if (!projectId) return '';
       const map = PROJECT_LABELS[CURRENT_LANG] || PROJECT_LABELS.en;
       if (map[projectId]) return map[projectId];
+      const match = (STUDIO_PROJECTS || []).find(p => p.project_id === projectId);
+      if (match && match.project_name) return match.project_name;
       return projectId;
     }
 
@@ -1256,8 +1216,8 @@ STUDIO_HTML = """<!DOCTYPE html>
         `<option value="${c.char_id}">${displayCharName(c)}</option>`
       ).join('');
 
-      if (STUDIO_CHARACTERS['yowane_haku']) {
-        charSelect.value = 'yowane_haku';
+      if (charList.length > 0 && !charSelect.value) {
+        charSelect.value = charList[0].char_id;
       }
       syncCharacterPoseOptions();
       renderCharacterCards();
@@ -1415,10 +1375,10 @@ STUDIO_HTML = """<!DOCTYPE html>
     function updateCompositorGallery() {
       const proj = STUDIO_PROJECTS.find(p => p.project_id === ACTIVE_PROJECT_ID) || STUDIO_PROJECTS[0];
       const layers = (proj && proj.layers) || {
-        z0_background: '/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_0_z0_background.jpg',
-        z1_whiteboard: '/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_1_z1_全息大屏底板.png',
-        z2_cutout: '/media/projects/002_yowane_cicd/assets/yowane_pose2_transparent.png',
-        final_composited: '/media/projects/002_yowane_cicd/assets/yowane_v3_scene2.jpg'
+        z0_background: '/media/library/scenes/cyber_classroom_clean_bg.jpg',
+        z1_whiteboard: '/media/library/props/holographic_whiteboard_chassis.png',
+        z2_cutout: '/media/library/props/holographic_whiteboard_chassis.png',
+        final_composited: '/media/library/scenes/cyber_classroom_clean_bg.jpg'
       };
       document.getElementById('layer-img-z0').src = layers.z0_background;
       document.getElementById('layer-img-z1').src = layers.z1_whiteboard;
@@ -1522,91 +1482,106 @@ def inspect_project_counts(proj_dir: Path) -> Dict[str, int]:
     }
 
 
+def _to_project_media_url(proj_dir: Path, path_val: str) -> str:
+    raw = str(path_val or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith("/media/"):
+        return raw
+    clean = raw.lstrip("/")
+    if clean.startswith(("projects/", "library/")):
+        return f"/media/{clean}"
+    return f"/media/projects/{proj_dir.name}/{clean}"
+
+
 def resolve_project_layers(proj_dir: Path) -> Dict[str, str]:
-    """Resolves 3-layer holographic compositing preview URLs for a project."""
+    """Auto-resolves Z0/Z1/Z2/final preview layer URLs from project files and `brief.json`."""
     z0_bg = "/media/library/scenes/cyber_classroom_clean_bg.jpg"
     z1_board = "/media/library/props/holographic_whiteboard_chassis.png"
-    z2_cutout = "/media/projects/002_yowane_cicd/assets/yowane_pose2_transparent.png"
-    final_comp = "/media/projects/002_yowane_cicd/assets/yowane_v3_scene2.jpg"
+    z2_cutout = "/media/library/props/holographic_whiteboard_chassis.png"
+    final_comp = z0_bg
 
-    pname = proj_dir.name.lower()
-    if "002" in pname or "yowane" in pname:
-        z0_bg = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_0_z0_background.jpg"
-        z1_board = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_1_z1_全息大屏底板.png"
-        z2_cutout = "/media/projects/002_yowane_cicd/assets/yowane_pose2_transparent.png"
-        final_comp = "/media/projects/002_yowane_cicd/assets/yowane_v3_scene2.jpg"
-    elif "005" in pname or "noshiro" in pname:
-        z0_bg = "/media/projects/005_transformer_noshiro_tutorial/assets/scene_cover.jpg"
-        z1_board = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_9_z9_流程图标组.png"
-        z2_cutout = "/media/projects/005_transformer_noshiro_tutorial/assets/noshiro_transparent.png"
-        final_comp = "/media/projects/005_transformer_noshiro_tutorial/images/scene_2.jpg"
-    elif "004" in pname or "2b" in pname:
-        z0_bg = "/media/library/props/conveyor_robot_arm_inspection.jpg"
-        z1_board = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_4_z4_顶部功能文字组.png"
-        z2_cutout = "/media/library/characters/yorha_2b/teaching/2b_teaching_base_url.jpg"
-        final_comp = "/media/projects/004_ai_api_tutorial_2b/assets/scene6_success_thumbsup.jpg"
-    elif "001" in pname or "universal" in pname:
-        z0_bg = "/media/library/scenes/cyber_classroom_clean_bg.jpg"
-        z1_board = "/media/projects/001_universal_dev_engine/output/video/slides/slide_02.png"
-        z2_cutout = "/media/projects/001_universal_dev_engine/output/video/slides/slide_01.png"
-        final_comp = "/media/projects/001_universal_dev_engine/output/video/DevPulse_cover.jpg"
-    elif "003" in pname or "managing" in pname:
-        z0_bg = "/media/library/props/conveyor_robot_arm_inspection.jpg"
-        z1_board = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_3_z3_亮屏笔记本电脑.png"
-        z2_cutout = "/media/library/characters/yorha_2b/triage/2b_error_triage.jpg"
-        final_comp = "/media/projects/003_ai_managing_ai/assets/cover.jpg"
-    elif "007" in pname and ("dafeiyu" in pname or "deepseek" in pname):
-        z0_bg = "/media/projects/007_deepseek_dafeiyu_phone_number/assets/character_anchor_alt.jpg"
-        z1_board = "/media/projects/007_deepseek_dafeiyu_phone_number/assets/dafeiyu_character_sheet.png"
-        z2_cutout = "/media/projects/007_deepseek_dafeiyu_phone_number/assets/dafeiyu_front_canonical_2x.png"
-        final_comp = "/media/projects/007_deepseek_dafeiyu_phone_number/assets/character_anchor.jpg"
-    elif "008" in pname or "takeover" in pname:
-        z0_bg = "/media/projects/008_ai_agent_day2_takeover_diary/assets/dafeiyu_stage_coral_9x16.jpg"
-        z1_board = "/media/projects/007_deepseek_dafeiyu_phone_number/assets/dafeiyu_character_sheet.png"
-        z2_cutout = "/media/projects/008_ai_agent_day2_takeover_diary/assets/2b_thumbs_up_success.jpg"
-        final_comp = "/media/projects/008_ai_agent_day2_takeover_diary/assets/dafeiyu_master_stage_9x16.jpg"
-    elif "006" in pname or "deepseek" in pname:
-        z0_bg = "/media/projects/006_deepseek_whale_phone_number/assets/cyber_stage_bg.jpg"
-        z1_board = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_10_z10_红色进度条组.png"
-        z2_cutout = (
-            "/media/projects/006_deepseek_whale_phone_number/assets/keyframes/pose1_call_me_sway_right_transparent.png"
-        )
-        final_comp = (
-            "/media/projects/006_deepseek_whale_phone_number/assets/composite_keyframes/composite_keyframe_01.jpg"
-        )
-    elif "rem" in pname or "agenteverywhere" in pname:
-        z0_bg = "/media/library/scenes/cyber_classroom_clean_bg.jpg"
-        z1_board = "/media/library/props/holographic_whiteboard_chassis.png"
-        z2_cutout = "/media/projects/agenteverywhereflow_rem/assets/rem_crop.png"
-        final_comp = "/media/projects/agenteverywhereflow_rem/assets/rem_base_cover.jpg"
-    else:
-        assets_dir = proj_dir / "assets"
-        if assets_dir.is_dir():
-            for f in sorted(assets_dir.iterdir()):
-                if f.is_file() and f.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
-                    fname = f.name.lower()
-                    if "2b" in fname:
-                        z0_bg = "/media/library/props/conveyor_robot_arm_inspection.jpg"
-                        z1_board = (
-                            "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_4_z4_顶部功能文字组.png"
-                        )
-                        z2_cutout = "/media/library/characters/yorha_2b/teaching/2b_teaching_base_url.jpg"
-                        final_comp = "/media/projects/004_ai_api_tutorial_2b/assets/scene6_success_thumbsup.jpg"
-                        break
-                    if "noshiro" in fname:
-                        z0_bg = "/media/projects/006_deepseek_whale_phone_number/assets/cyber_stage_bg.jpg"
-                        z1_board = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_9_z9_流程图标组.png"
-                        z2_cutout = "/media/projects/005_transformer_noshiro_tutorial/assets/noshiro_transparent.png"
-                        final_comp = "/media/projects/005_transformer_noshiro_tutorial/images/scene_2.jpg"
-                        break
-                    if "yowane" in fname:
-                        z0_bg = "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_0_z0_background.jpg"
-                        z1_board = (
-                            "/media/projects/002_yowane_cicd/assets/decomposed_layers/layer_1_z1_全息大屏底板.png"
-                        )
-                        z2_cutout = "/media/projects/002_yowane_cicd/assets/yowane_pose2_transparent.png"
-                        final_comp = "/media/projects/002_yowane_cicd/assets/yowane_v3_scene2.jpg"
-                        break
+    brief_file = proj_dir / "brief.json"
+    if brief_file.is_file():
+        try:
+            brief = json.loads(brief_file.read_text(encoding="utf-8"))
+            layers_cfg = brief.get("preview_layers") if isinstance(brief, dict) else None
+            if isinstance(layers_cfg, dict):
+                if layers_cfg.get("z0_background"):
+                    z0_bg = _to_project_media_url(proj_dir, str(layers_cfg["z0_background"]))
+                if layers_cfg.get("z1_whiteboard"):
+                    z1_board = _to_project_media_url(proj_dir, str(layers_cfg["z1_whiteboard"]))
+                if layers_cfg.get("z2_cutout"):
+                    z2_cutout = _to_project_media_url(proj_dir, str(layers_cfg["z2_cutout"]))
+                if layers_cfg.get("final_composited"):
+                    final_comp = _to_project_media_url(proj_dir, str(layers_cfg["final_composited"]))
+                return {
+                    "z0_background": z0_bg,
+                    "z1_whiteboard": z1_board,
+                    "z2_cutout": z2_cutout,
+                    "final_composited": final_comp,
+                }
+        except Exception:
+            pass
+
+    image_exts = {".png", ".jpg", ".jpeg", ".webp"}
+    assets_dir = proj_dir / "assets"
+    decomposed_dir = assets_dir / "decomposed_layers"
+    if decomposed_dir.is_dir():
+        for f in sorted(decomposed_dir.iterdir()):
+            if not f.is_file() or f.suffix.lower() not in image_exts:
+                continue
+            fname = f.name.lower()
+            url = f"/media/projects/{proj_dir.name}/assets/decomposed_layers/{f.name}"
+            if "background" in fname or "_bg" in fname or "z0" in fname:
+                z0_bg = url
+            elif z1_board.startswith("/media/library/"):
+                z1_board = url
+
+    cutouts_dir = proj_dir / "output" / "cutouts"
+    if cutouts_dir.is_dir():
+        for f in sorted(cutouts_dir.iterdir()):
+            if f.is_file() and f.suffix.lower() in image_exts:
+                z2_cutout = f"/media/projects/{proj_dir.name}/output/cutouts/{f.name}"
+                break
+
+    output_dir = proj_dir / "output"
+    if z1_board.startswith("/media/library/") and output_dir.is_dir():
+        for f in sorted(output_dir.iterdir()):
+            if (
+                f.is_file()
+                and f.suffix.lower() in image_exts
+                and ("whiteboard" in f.name.lower() or "board" in f.name.lower())
+            ):
+                z1_board = f"/media/projects/{proj_dir.name}/output/{f.name}"
+                break
+
+    if assets_dir.is_dir():
+        for f in sorted(assets_dir.iterdir()):
+            if not f.is_file() or f.suffix.lower() not in image_exts:
+                continue
+            fname = f.name.lower()
+            url = f"/media/projects/{proj_dir.name}/assets/{f.name}"
+            if ("transparent" in fname or "cutout" in fname or "crop" in fname) and z2_cutout.startswith(
+                "/media/library/"
+            ):
+                z2_cutout = url
+            elif ("background" in fname or "_bg" in fname) and z0_bg.startswith("/media/library/"):
+                z0_bg = url
+            elif final_comp.startswith("/media/library/") and (
+                "cover" in fname or "scene" in fname or "anchor" in fname
+            ):
+                final_comp = url
+
+    delivery_dir = proj_dir / "delivery"
+    if final_comp.startswith("/media/library/") and delivery_dir.is_dir():
+        for f in sorted(delivery_dir.glob("*_cover.jpg")):
+            if not f.stem.endswith("_4x3"):
+                final_comp = f"/media/projects/{proj_dir.name}/delivery/{f.name}"
+                break
+
+    if final_comp.startswith("/media/library/"):
+        final_comp = z0_bg
 
     return {
         "z0_background": z0_bg,

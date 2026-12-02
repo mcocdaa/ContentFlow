@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """100% Headless Zero-Mic Autonomous Bilibili Livestream CLI Launcher.
 
-Streams a 1920x1080 @ 30 FPS Pillow+NumPy Dual/Trio-AI stage (`DeepSeek 蓝色大肥鱼 × 弱音ハク × Gemini娘`)
-paired with 100% synthetic 48 kHz stereo `s16le` audio (`edge-tts` + ducked lo-fi ambient BGM)
-directly into a single dual-pipe `ffmpeg` encoder — with ZERO microphone or hardware audio input
-and ZERO PII / RTMP stream key exposure.
+Streams a 1920x1080 @ 30 FPS Pillow+NumPy Multi-AI stage paired with 100% synthetic
+48 kHz stereo `s16le` audio (`edge-tts` + ducked lo-fi ambient BGM) directly into a single
+dual-pipe `ffmpeg` encoder — with ZERO microphone or hardware audio input and ZERO PII /
+RTMP stream key exposure.
 
 Examples:
     # 15-second headless zero-mic trio dry stream preview to local MP4
@@ -17,7 +17,7 @@ Examples:
     ./.venv/bin/python scripts/launch_headless_live.py \
         --mode go-live --cast trio --duration-sec 3600 --area-id 1062 \
         --poll-topic "下期主控弹幕公投" \
-        --poll-options "大肥鱼,Gemini娘,弱音大姐头" \
+        --poll-options "方案A,方案B,方案C" \
         --record-dir output/live_sessions/trio_show
 """
 
@@ -31,7 +31,7 @@ import re
 import signal
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -53,6 +53,7 @@ from core.live_studio.director import (
     OfflineBanterResponder,
     OpenAICompatibleResponder,
     SpeakerId,
+    load_live_personas,
 )
 from core.live_studio.headless_streamer import (
     DEFAULT_FPS,
@@ -68,10 +69,11 @@ from core.live_studio.world_engine import (
     LiveAgentWorld,
     WorldStageRenderer,
 )
+from core.studio_pack import StudioPack, load_studio_pack
 
 logger = logging.getLogger("contentflow.headless_live")
 
-DEFAULT_SHOW_TITLE = "【铁三角AI合租直播】大肥鱼×Gemini娘×弱音现场弹幕公投！15粉冲1000粉"
+DEFAULT_SHOW_TITLE = "【多 AI 互动演播厅】实时弹幕公投 · 频道共创直播"
 _POLL_SPLIT_RE = re.compile(r"[,，|/]+")
 
 
@@ -123,8 +125,18 @@ def parse_poll_options(raw: str) -> Tuple[str, ...]:
     return cleaned
 
 
-def resolve_cast(cast_mode: str) -> Tuple[SpeakerId, ...]:
-    """Map `--cast` CLI value (`dual` / `trio`) to canonical speaker tuple."""
+def resolve_cast(cast_mode: str, *, studio_pack: Optional[StudioPack] = None) -> Tuple[SpeakerId, ...]:
+    """Map `--cast` CLI value (`dual` / `trio`) to canonical or `StudioPack` speaker tuple."""
+    if studio_pack is not None:
+        raw_default = studio_pack.live_cast.get("default_cast")
+        raw_personas = studio_pack.live_cast.get("personas")
+        pool: Tuple[SpeakerId, ...] = ()
+        if isinstance(raw_default, (list, tuple)) and raw_default:
+            pool = tuple(str(s).strip() for s in raw_default if str(s).strip())
+        elif isinstance(raw_personas, Mapping) and raw_personas:
+            pool = tuple(str(k).strip() for k in raw_personas.keys() if str(k).strip())
+        if len(pool) >= 2:
+            return pool[:2] if cast_mode == "dual" else pool[:3]
     return DUAL_CAST if cast_mode == "dual" else TRIO_CAST
 
 
@@ -142,7 +154,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--cast",
         choices=("dual", "trio"),
         default="trio",
-        help="Broadcast lineup: `trio` (大肥鱼+Gemini娘+弱音ハク, default) or `dual` (大肥鱼+Gemini娘).",
+        help="Broadcast lineup: `trio` (3 hosts, default) or `dual` (2 hosts).",
+    )
+    parser.add_argument(
+        "--studio-pack",
+        type=str,
+        default=None,
+        help="Optional external StudioPack JSON path for private cast/personas/assets.",
     )
     parser.add_argument(
         "--stage-mode",
@@ -338,10 +356,22 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     if args.max_rtmp_reconnects < 0:
         parser.error("--max-rtmp-reconnects must be >= 0.")
     try:
-        args.parsed_poll_options = parse_poll_options(args.poll_options)
+        pack = load_studio_pack(getattr(args, "studio_pack", None))
+    except Exception:
+        pack = StudioPack()
+    raw_pack_opts = pack.live_cast.get("poll_options")
+    default_poll_str = ",".join(
+        [str(x) for x in raw_pack_opts]
+        if args.poll_options == ",".join(DEFAULT_POLL_OPTIONS)
+        and isinstance(raw_pack_opts, (list, tuple))
+        and 2 <= len(raw_pack_opts) <= 3
+        else [args.poll_options]
+    )
+    try:
+        args.parsed_poll_options = parse_poll_options(default_poll_str)
     except ValueError as exc:
         parser.error(str(exc))
-    args.resolved_cast = resolve_cast(args.cast)
+    args.resolved_cast = resolve_cast(args.cast, studio_pack=pack)
     return args
 
 
@@ -361,7 +391,11 @@ async def run_headless_live(
 
     _load_env_file(CONTENTFLOW_ROOT / ".env")
 
-    cast_tuple: Tuple[SpeakerId, ...] = getattr(args, "resolved_cast", resolve_cast(getattr(args, "cast", "trio")))
+    pack = load_studio_pack(getattr(args, "studio_pack", None))
+    personas = load_live_personas(pack)
+    cast_tuple: Tuple[SpeakerId, ...] = getattr(
+        args, "resolved_cast", resolve_cast(getattr(args, "cast", "trio"), studio_pack=pack)
+    )
     poll_options: Tuple[str, ...] = getattr(
         args,
         "parsed_poll_options",
@@ -379,6 +413,8 @@ async def run_headless_live(
             follower_count=args.follower_count,
             follower_goal=args.follower_goal,
             cast=cast_tuple,
+            personas=personas,
+            studio_pack=pack,
         )
         renderer = WorldStageRenderer(
             fps=args.fps,
@@ -387,6 +423,8 @@ async def run_headless_live(
             follower_goal=args.follower_goal,
             show_title=args.title,
             cast=cast_tuple,
+            personas=personas,
+            studio_pack=pack,
         )
     else:
         renderer = HeadlessStageRenderer(
@@ -395,6 +433,8 @@ async def run_headless_live(
             follower_goal=args.follower_goal,
             show_title=args.title,
             cast=cast_tuple,
+            personas=personas,
+            studio_pack=pack,
         )
 
     world_context_provider = world.export_state_dict if world is not None else None
@@ -407,14 +447,15 @@ async def run_headless_live(
         responder = OpenAICompatibleResponder(
             max_calls=max_llm_calls,
             idle_call_interval_sec=idle_interval,
+            fallback=OfflineBanterResponder(world_context_provider=world_context_provider, cast=cast_tuple),
             world_context_provider=world_context_provider,
         )
     else:
-        responder = OfflineBanterResponder(world_context_provider=world_context_provider)
+        responder = OfflineBanterResponder(world_context_provider=world_context_provider, cast=cast_tuple)
 
     record_dir = Path(args.record_dir) if args.record_dir else None
     hl_jsonl = (record_dir / "live_highlights.jsonl") if record_dir is not None else None
-    tracker = HighlightTracker(jsonl_path=hl_jsonl)
+    tracker = HighlightTracker(jsonl_path=hl_jsonl, personas=personas)
     director = DualAILiveDirector(
         responder=responder,
         highlight_tracker=tracker,
@@ -424,6 +465,8 @@ async def run_headless_live(
         poll_topic=poll_topic,
         poll_options=poll_options,
         world_context_provider=world_context_provider,
+        personas=personas,
+        studio_pack=pack,
     )
 
     if bool(getattr(args, "no_edge_tts", False)):
@@ -445,6 +488,9 @@ async def run_headless_live(
         tts_backend=effective_tts_backend,
         tts_cache_dir=tts_cache_dir,
         max_deepseek_tts_calls=max_tts_calls,
+        personas=personas,
+        cast=cast_tuple,
+        studio_pack=pack,
     )
 
     brain_interval = float(getattr(args, "autonomous_interval_sec", 75.0))
@@ -452,7 +498,13 @@ async def run_headless_live(
     max_brain_calls = int(getattr(args, "max_deepseek_brain_calls", 24))
     world_brain: Optional[AutonomousWorldBrain] = None
     if world is not None and enable_brain and brain_interval > 0.0 and max_brain_calls > 0:
-        world_brain = AutonomousWorldBrain(interval_sec=brain_interval, max_calls=max_brain_calls)
+        world_brain = AutonomousWorldBrain(
+            interval_sec=brain_interval,
+            max_calls=max_brain_calls,
+            personas=personas,
+            cast=cast_tuple,
+            studio_pack=pack,
+        )
 
     cb = status_callback if status_callback is not None else emit_status_line
     max_rtmp_reconnects = int(getattr(args, "max_rtmp_reconnects", 2))

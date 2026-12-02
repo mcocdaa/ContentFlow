@@ -63,11 +63,10 @@ from core.live_studio import (
     synthesize_offline_fallback_pcm,
 )
 from core.live_studio.headless_streamer import (
-    CHARACTER_CUTOUT_RELS,
     VOICE_MAP,
     VOICE_STYLE_MAP,
-    _discover_git_main_repo_root,
 )
+from core.studio_pack import StudioPack
 from scripts import launch_headless_live
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -398,41 +397,41 @@ def test_headless_stage_renderer_valid_1080p_rgb_and_fallbacks(tmp_path: Path) -
     # 1) Empty repo_root tests gradient + vector fallback without crashing
     fallback_renderer = HeadlessStageRenderer(repo_root=tmp_path, follower_count=15, follower_goal=1000)
     assert fallback_renderer.loaded_assets["background"] == "gradient_fallback"
-    assert fallback_renderer.loaded_assets["dafeiyu"] == "vector_fallback"
-    assert fallback_renderer.loaded_assets["gemini"] == "vector_fallback"
+    assert fallback_renderer.loaded_assets["host_a"] == "vector_fallback"
+    assert fallback_renderer.loaded_assets["host_b"] == "vector_fallback"
 
-    turn_fish = PersonaTurn(
+    turn_a = PersonaTurn(
         turn_id=1,
-        speaker_id="dafeiyu",
-        speaker_name="DeepSeek 蓝色大肥鱼",
-        text="各位观众救命！老板15粉小号靠我们冲到1000粉啦！",
+        speaker_id="host_a",
+        speaker_name="星帆 · 主控策划",
+        text="各位观众好！咱们频道正一步一个脚印冲刺 1000 粉啦！",
         mood="shocked",
         is_highlight=True,
         highlight_category="roast_battle",
     )
-    turn_gem = PersonaTurn(
+    turn_b = PersonaTurn(
         turn_id=2,
-        speaker_id="gemini",
-        speaker_name="Gemini娘",
-        text="高明度4.9星封面登场，Episode 018 弹幕公投马上开始！",
+        speaker_id="host_b",
+        speaker_name="云汐 · 视觉导演",
+        text="高明度 4.9 星封面已就位，下期选题弹幕公投马上开始！",
         mood="smug",
     )
     sample_dm = [
-        {"event_type": "danmaku", "user_alias": "策划粉", "text": "支持018期双AI互怼！"},
+        {"event_type": "danmaku", "user_alias": "策划粉", "text": "支持下期继续拍多机位喜剧！"},
         {"event_type": "gift", "user_alias": "投喂官", "text": "投喂了 小心心 x3"},
     ]
 
     frame1 = fallback_renderer.render_frame(
         frame_index=0,
-        active_speaker="dafeiyu",
-        current_turn=turn_fish,
+        active_speaker="host_a",
+        current_turn=turn_a,
         recent_danmaku=sample_dm,
         audio_level=0.75,
     )
     frame2 = fallback_renderer.render_frame(
         frame_index=15,
-        active_speaker="gemini",
-        current_turn=turn_gem,
+        active_speaker="host_b",
+        current_turn=turn_b,
         recent_danmaku=sample_dm,
         audio_level=0.45,
     )
@@ -443,16 +442,31 @@ def test_headless_stage_renderer_valid_1080p_rgb_and_fallbacks(tmp_path: Path) -
     assert float(frame1.mean()) > 90.0  # Bright daylight stage, not black
     assert not np.array_equal(frame1, frame2)  # Active speaker highlight + subtitle + animation changed
 
-    # 2) Default repo assets resolve real background & canonical/cutout portraits
-    repo_renderer = HeadlessStageRenderer(follower_count=15, follower_goal=1000)
+    # 2) StudioPack configures studio background & cutout/canonical portraits cleanly
+    assets_dir = tmp_path / "pack_assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (640, 360), (220, 238, 255)).save(assets_dir / "bg.jpg", format="JPEG")
+    Image.new("RGBA", (240, 320), (37, 99, 235, 255)).save(assets_dir / "a_cutout.png", format="PNG")
+    Image.new("RGB", (240, 320), (236, 72, 153)).save(assets_dir / "b_canonical.jpg", format="JPEG")
+    pack = StudioPack(
+        live_cast={
+            "studio_bg_rel": "pack_assets/bg.jpg",
+            "default_cast": ["host_a", "host_b"],
+            "personas": {
+                "host_a": {"short_name": "星帆", "cutout_rel": "pack_assets/a_cutout.png"},
+                "host_b": {"short_name": "云汐", "portrait_rel": "pack_assets/b_canonical.jpg"},
+            },
+        }
+    )
+    repo_renderer = HeadlessStageRenderer(repo_root=tmp_path, follower_count=15, follower_goal=1000, studio_pack=pack)
     assert repo_renderer.loaded_assets["background"] != "gradient_fallback"
-    assert repo_renderer.loaded_assets["dafeiyu"].startswith(("cutout:", "canonical:"))
-    assert repo_renderer.loaded_assets["gemini"].startswith(("cutout:", "canonical:"))
+    assert repo_renderer.loaded_assets["host_a"].startswith("cutout:")
+    assert repo_renderer.loaded_assets["host_b"].startswith("canonical:")
     assert repo_renderer.font_path is not None and repo_renderer.font_path.is_file()
     frame_real = repo_renderer.render_frame(
         frame_index=5,
-        active_speaker="dafeiyu",
-        current_turn=turn_fish,
+        active_speaker="host_a",
+        current_turn=turn_a,
         recent_danmaku=sample_dm,
         audio_level=0.6,
     )
@@ -476,8 +490,8 @@ def test_synthetic_audio_mixer_exact_6400_bytes_fallback_and_ducking(tmp_path: P
     assert idle_gain > 0.65
 
     # Offline fallback synthesis produces distinct non-silent stereo arrays for each persona
-    fish_pcm = synthesize_offline_fallback_pcm("冲刺一千粉，大肥鱼全速开播！", "dafeiyu")
-    gem_pcm = synthesize_offline_fallback_pcm("高明度封面登场，Gemini娘接招啦！", "gemini")
+    fish_pcm = synthesize_offline_fallback_pcm("冲刺一千粉，主创全速开播！", "host_a")
+    gem_pcm = synthesize_offline_fallback_pcm("高明度封面登场，视觉导演接招啦！", "host_b")
     assert fish_pcm.ndim == 2 and fish_pcm.shape[1] == 2
     assert gem_pcm.ndim == 2 and gem_pcm.shape[1] == 2
     assert float(np.sqrt(np.mean(fish_pcm * fish_pcm))) > 0.05
@@ -485,7 +499,7 @@ def test_synthetic_audio_mixer_exact_6400_bytes_fallback_and_ducking(tmp_path: P
     assert not np.allclose(fish_pcm[:4800], gem_pcm[:4800])
 
     # Simulated edge-tts network error cleanly falls back to pure-NumPy synth
-    turn = PersonaTurn(turn_id=1, speaker_id="gemini", speaker_name="Gemini娘", text="测试离线旋律回退")
+    turn = PersonaTurn(turn_id=1, speaker_id="host_b", speaker_name="云汐 · 视觉导演", text="测试离线旋律回退")
     failing_mixer = SyntheticAudioMixer(use_edge_tts=True)
     with patch("edge_tts.Communicate", side_effect=RuntimeError("offline_no_network")):
         fallback_pcm = asyncio.run(failing_mixer.synthesize_turn_pcm(turn))
@@ -747,91 +761,92 @@ def test_launch_headless_live_cli_parsing_and_redacted_status(capsys: pytest.Cap
 
 
 def test_voice_map_subset_of_verified_edge_tts_and_yowane_offline_distinct() -> None:
-    assert set(VOICE_MAP.keys()) == {"dafeiyu", "gemini", "yowane"}
-    assert set(VOICE_STYLE_MAP.keys()) == {"dafeiyu", "gemini", "yowane"}
+    assert set(VOICE_MAP.keys()) == {"host_a", "host_b", "host_c"}
+    assert set(VOICE_STYLE_MAP.keys()) == {"host_a", "host_b", "host_c"}
     assert set(VOICE_MAP.values()).issubset(VERIFIED_FREE_EDGE_TTS_VOICES)
-    assert VOICE_MAP["dafeiyu"] == "zh-CN-XiaoxiaoNeural"
-    assert VOICE_MAP["gemini"] == "zh-CN-XiaoyiNeural"
-    assert VOICE_MAP["yowane"] == "zh-TW-HsiaoYuNeural"
-    assert VOICE_STYLE_MAP["yowane"] == ("+0%", "-4Hz")
+    assert VOICE_MAP["host_a"] == "zh-CN-XiaoxiaoNeural"
+    assert VOICE_MAP["host_b"] == "zh-CN-XiaoyiNeural"
+    assert VOICE_MAP["host_c"] == "zh-TW-HsiaoYuNeural"
+    assert VOICE_STYLE_MAP["host_c"] == ("+0%", "-4Hz")
 
-    sample_text = "弱音大姐头冷面查账，请观众扣一扣二扣三投票决定下期主控！"
-    fish_pcm = synthesize_offline_fallback_pcm(sample_text, "dafeiyu")
-    gem_pcm = synthesize_offline_fallback_pcm(sample_text, "gemini")
-    yow_pcm = synthesize_offline_fallback_pcm(sample_text, "yowane")
+    sample_text = "审核监制冷静查账，请观众扣一扣二扣三投票决定下期主控！"
+    a_pcm = synthesize_offline_fallback_pcm(sample_text, "host_a")
+    b_pcm = synthesize_offline_fallback_pcm(sample_text, "host_b")
+    c_pcm = synthesize_offline_fallback_pcm(sample_text, "host_c")
 
-    assert yow_pcm.ndim == 2 and yow_pcm.shape[1] == 2
-    assert float(np.sqrt(np.mean(yow_pcm * yow_pcm))) > 0.05
-    # Distinct lower-mid harmonic profile from both dafeiyu and gemini
-    min_len = min(len(fish_pcm), len(gem_pcm), len(yow_pcm), 9600)
-    assert not np.allclose(yow_pcm[:min_len], fish_pcm[:min_len])
-    assert not np.allclose(yow_pcm[:min_len], gem_pcm[:min_len])
-    # Centered stereo panning for Yowane vs asymmetric left/right for dafeiyu/gemini
-    assert np.allclose(yow_pcm[:min_len, 0], yow_pcm[:min_len, 1], atol=1e-5)
+    assert c_pcm.ndim == 2 and c_pcm.shape[1] == 2
+    assert float(np.sqrt(np.mean(c_pcm * c_pcm))) > 0.05
+    # Distinct lower-mid harmonic profile from both host_a and host_b
+    min_len = min(len(a_pcm), len(b_pcm), len(c_pcm), 9600)
+    assert not np.allclose(c_pcm[:min_len], a_pcm[:min_len])
+    assert not np.allclose(c_pcm[:min_len], b_pcm[:min_len])
+    # Centered stereo panning for host_c vs asymmetric left/right for host_a/host_b
+    assert np.allclose(c_pcm[:min_len, 0], c_pcm[:min_len, 1], atol=1e-5)
 
 
 def test_trio_headless_stage_renderer_1080p_poll_widget_and_celebration(tmp_path: Path) -> None:
-    renderer = HeadlessStageRenderer(cast=TRIO_CAST, follower_count=18, follower_goal=1000)
-    assert renderer.cast == TRIO_CAST
-    assert renderer.loaded_assets["background"] != "gradient_fallback"
-    assert renderer.loaded_assets["dafeiyu"].startswith(("cutout:", "canonical:"))
-    assert renderer.loaded_assets["gemini"].startswith(("cutout:", "canonical:"))
-    assert renderer.loaded_assets["yowane"].startswith(("cutout:", "canonical:"))
-    yowane_cutout_rel = CHARACTER_CUTOUT_RELS["yowane"]
-    main_root = _discover_git_main_repo_root(REPO_ROOT)
-    has_local_cutout = (REPO_ROOT / yowane_cutout_rel).is_file() or (
-        main_root is not None and (main_root / yowane_cutout_rel).is_file()
+    cutout_c_rel = "cutouts/host_c_cutout.png"
+    (tmp_path / "cutouts").mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (120, 180), (200, 210, 240, 255)).save(tmp_path / cutout_c_rel, format="PNG")
+    Image.new("RGBA", (120, 180), (60, 130, 240, 255)).save(tmp_path / "cutouts" / "host_a.png", format="PNG")
+    Image.new("RGB", (120, 180), (240, 90, 170)).save(tmp_path / "cutouts" / "host_b.jpg", format="JPEG")
+    pack = StudioPack(
+        live_cast={
+            "default_cast": ["host_a", "host_b", "host_c"],
+            "personas": {
+                "host_a": {"short_name": "星帆", "cutout_rel": "cutouts/host_a.png"},
+                "host_b": {"short_name": "云汐", "portrait_rel": "cutouts/host_b.jpg"},
+                "host_c": {"short_name": "墨衡", "cutout_rel": cutout_c_rel},
+            },
+        }
     )
-    if has_local_cutout:
-        assert "yowane_rooftop_hero_cutout.png" in renderer.loaded_assets["yowane"]
-    else:
-        assert "master_reference.jpg" in renderer.loaded_assets["yowane"]
 
-    # Deterministic cutout discovery verification even on fresh CI checkouts without local untracked cutouts
-    fake_yowane_cutout = tmp_path / yowane_cutout_rel
-    fake_yowane_cutout.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGBA", (120, 180), (200, 210, 240, 255)).save(fake_yowane_cutout, format="PNG")
-    cutout_renderer = HeadlessStageRenderer(cast=TRIO_CAST, repo_root=tmp_path)
-    assert cutout_renderer.loaded_assets["yowane"].startswith("cutout:")
-    assert "yowane_rooftop_hero_cutout.png" in cutout_renderer.loaded_assets["yowane"]
+    renderer = HeadlessStageRenderer(
+        cast=TRIO_CAST, repo_root=tmp_path, follower_count=18, follower_goal=1000, studio_pack=pack
+    )
+    assert renderer.cast == TRIO_CAST
+    assert renderer.loaded_assets["host_a"].startswith("cutout:")
+    assert renderer.loaded_assets["host_b"].startswith("canonical:")
+    assert renderer.loaded_assets["host_c"].startswith("cutout:")
+    assert "host_c_cutout.png" in renderer.loaded_assets["host_c"]
 
-    poll = LivePollState(topic="下期主控弹幕公投", options=("大肥鱼", "Gemini娘", "弱音大姐头"))
+    poll = LivePollState(topic="下期主控弹幕公投", options=("星帆", "云汐", "墨衡"))
     poll.record_vote("观众1", "扣1", now=10.0)
     poll.record_vote("观众2", "扣2", now=11.0)
     poll.record_vote("观众3", "扣3", now=12.0)
     poll.record_vote("观众4", "扣3", now=13.0)
     snap = poll.snapshot(now=13.0)
 
-    turn_yowane = PersonaTurn(
+    turn_c = PersonaTurn(
         turn_id=3,
-        speaker_id="yowane",
-        speaker_name="弱音ハク",
-        text="推了推眼镜：目前弱音大姐头票数领先，四毛钱经费归我统筹。",
+        speaker_id="host_c",
+        speaker_name="墨衡 · 审核监制",
+        text="推了推眼镜：目前墨衡票数领先，预算与质量门禁继续由我统筹。",
         mood="focused",
         is_highlight=True,
         highlight_category="script_pitch",
     )
     sample_dm = [
-        {"event_type": "danmaku", "user_alias": "观众3", "text": "扣3 弱音大姐头冲鸭！"},
+        {"event_type": "danmaku", "user_alias": "观众3", "text": "扣3 墨衡冲鸭！"},
         {"event_type": "gift", "user_alias": "投喂官", "text": "投喂了 小心心 x3"},
     ]
 
     frame_base = renderer.render_frame(
         frame_index=10,
-        active_speaker="yowane",
-        current_turn=turn_yowane,
+        active_speaker="host_c",
+        current_turn=turn_c,
         recent_danmaku=sample_dm,
         audio_level=0.72,
         poll_snapshot=snap,
     )
     frame_celeb = renderer.render_frame(
         frame_index=10,
-        active_speaker="yowane",
-        current_turn=turn_yowane,
+        active_speaker="host_c",
+        current_turn=turn_c,
         recent_danmaku=sample_dm,
         audio_level=0.72,
         poll_snapshot=snap,
-        celebration_text="涨粉喜报！新添 +3 位小伙伴，冲千粉进度 18 / 1,000 粉！",
+        celebration_text="涨粉喜报！新添 +3 位小伙伴，成长进度 18 / 1,000 粉！",
     )
     assert frame_base.shape == (1080, 1920, 3)
     assert frame_base.dtype == np.uint8
@@ -839,9 +854,9 @@ def test_trio_headless_stage_renderer_1080p_poll_widget_and_celebration(tmp_path
     assert not np.array_equal(frame_base, frame_celeb)
 
     # Dual cast layout remains supported
-    dual_renderer = HeadlessStageRenderer(cast=DUAL_CAST)
+    dual_renderer = HeadlessStageRenderer(cast=DUAL_CAST, repo_root=tmp_path)
     assert dual_renderer.cast == DUAL_CAST
-    dual_frame = dual_renderer.render_frame(frame_index=0, active_speaker="dafeiyu")
+    dual_frame = dual_renderer.render_frame(frame_index=0, active_speaker="host_a")
     assert dual_frame.shape == (1080, 1920, 3)
 
 
@@ -849,7 +864,7 @@ def test_launch_headless_live_cli_cast_and_poll_args() -> None:
     default_args = launch_headless_live.parse_args([])
     assert default_args.cast == "trio"
     assert default_args.resolved_cast == TRIO_CAST
-    assert default_args.parsed_poll_options == ("大肥鱼", "Gemini娘", "弱音大姐头")
+    assert default_args.parsed_poll_options == ("星帆", "云汐", "墨衡")
     assert "@" not in default_args.title
 
     custom_args = launch_headless_live.parse_args(
@@ -1251,7 +1266,7 @@ def test_k15_edge_tts_circuit_breaker_opens_and_recovers() -> None:
         edge_cooldown_sec=0.15,
         edge_max_attempts=1,
     )
-    turn = PersonaTurn(turn_id=1, speaker_id="dafeiyu", speaker_name="DeepSeek 蓝色大肥鱼", text="测试断路器回退")
+    turn = PersonaTurn(turn_id=1, speaker_id="host_a", speaker_name="星帆 · 主控策划", text="测试断路器回退")
     communicate_calls = 0
 
     def _failing_communicate(*_args: Any, **_kwargs: Any) -> Any:
