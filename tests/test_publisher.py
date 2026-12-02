@@ -22,6 +22,7 @@ from core.auth_vault import (
     poll_bilibili_qr,
     render_qr_png,
     render_qr_terminal_halfblock,
+    verify_bilibili_session,
 )
 from core.publisher import (
     BILIBILI_ACTIVITY_MISSIONS,
@@ -1433,3 +1434,152 @@ def test_verify_archive_submission_retries_on_transient_rate_limit_and_batch_pac
     assert [r["aid"] for r in batch_res] == [1001, 1002]
     assert [r["bvid"] for r in batch_res] == ["BV1Batch0001", "BV1Batch0002"]
     assert sleeps == [0.5]
+
+
+def test_verify_bilibili_session_retries_transient_errors_and_surfaces_network_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vault = AuthVault(vault_dir=tmp_path / "vault")
+    vault.save_bilibili_session(
+        cookies={"SESSDATA": "s_ok", "bili_jct": "j_ok", "DedeUserID": "10000001"},
+        refresh_token="rt_ok",
+        profile={"uname": "demo_user", "level": 5},
+    )
+
+    sleeps: List[float] = []
+    mock_session = MagicMock()
+
+    # Case A: transient timeout -> HTTP 503 -> 200 logged_in=True
+    mock_session.get.side_effect = [
+        requests.Timeout("read timed out"),
+        _DummyResponse({}, status_code=503),
+        _DummyResponse(
+            {
+                "code": 0,
+                "data": {
+                    "isLogin": True,
+                    "uname": "demo_user",
+                    "mid": 10000001,
+                    "level_info": {"current_level": 5},
+                },
+            }
+        ),
+    ]
+    res_retry_ok = verify_bilibili_session(
+        vault=vault,
+        session=mock_session,
+        max_attempts=3,
+        retry_backoff_sec=0.5,
+        sleep_fn=sleeps.append,
+    )
+    assert res_retry_ok["logged_in"] is True
+    assert res_retry_ok["verified_online"] is True
+    assert res_retry_ok["attempts"] == 3
+    assert res_retry_ok["api_code"] == 0
+    assert sleeps == [0.5, 1.0]
+
+    # Case B: deterministic -101 must NOT retry
+    sleeps.clear()
+    mock_session.get.side_effect = [
+        _DummyResponse({"code": -101, "message": "账号未登录", "data": {"isLogin": False}}),
+    ]
+    res_expired = verify_bilibili_session(
+        vault=vault,
+        session=mock_session,
+        max_attempts=3,
+        retry_backoff_sec=0.5,
+        sleep_fn=sleeps.append,
+    )
+    assert res_expired["logged_in"] is False
+    assert res_expired["verified_online"] is True
+    assert res_expired["attempts"] == 1
+    assert res_expired["api_code"] == -101
+    assert sleeps == []
+
+    # Case C: exhausted ConnectionError surfaces verify_error cleanly via get_platform_status
+    import core.auth_vault as auth_mod
+
+    monkeypatch.setattr(auth_mod.time, "sleep", lambda _s: None)
+    mock_session.get.side_effect = requests.ConnectionError("dns stall")
+    status = vault.get_platform_status("bilibili", verify_online=True, session=mock_session)
+    assert status["logged_in"] is False
+    assert status["verified_online"] is False
+    assert "dns stall" in str(status.get("verify_error") or "")
+
+
+def test_fetch_creator_archives_paginates_all_pages_and_deduplicates(tmp_path: Path) -> None:
+    from core.analytics import BilibiliAnalytics
+
+    vault = AuthVault(vault_dir=tmp_path / "vault")
+    vault.save_bilibili_session(
+        cookies={"SESSDATA": "s_ok", "bili_jct": "j_ok", "DedeUserID": "10000001"},
+        refresh_token="rt_ok",
+        profile={"uname": "demo_user", "level": 5},
+    )
+
+    def _arc_item(bvid: str, aid: int, view: int) -> Dict[str, Any]:
+        return {
+            "bvid": bvid,
+            "Archive": {
+                "aid": aid,
+                "bvid": bvid,
+                "title": f"Title {bvid}",
+                "typeid": 1005,
+                "state": -40,
+                "state_desc": "通过审核，等待发布",
+                "ptime": 0,
+                "dtime": 1796812200,
+            },
+            "stat": {"view": view, "like": 1, "coin": 0, "favorite": 0, "danmaku": 0, "reply": 0, "share": 0},
+        }
+
+    mock_session = MagicMock()
+    mock_session.get.side_effect = [
+        _DummyResponse(
+            {
+                "code": 0,
+                "data": {
+                    "class": {"pubed": 1, "is_pubing": 2, "not_pubed": 0},
+                    "page": {"pn": 1, "ps": 2, "count": 3},
+                    "arc_audits": [_arc_item("BV_A", 101, 10), _arc_item("BV_B", 102, 20)],
+                },
+            }
+        ),
+        _DummyResponse(
+            {
+                "code": 0,
+                "data": {
+                    "class": {"pubed": 1, "is_pubing": 2, "not_pubed": 0},
+                    "page": {"pn": 2, "ps": 2, "count": 3},
+                    "arc_audits": [_arc_item("BV_B", 102, 20), _arc_item("BV_C", 103, 30)],
+                },
+            }
+        ),
+    ]
+
+    analytics = BilibiliAnalytics(vault=vault, session=mock_session, analytics_dir=tmp_path / "analytics")
+    res = analytics.fetch_creator_archives(ps=2, sleep_fn=lambda _s: None)
+    assert [a["bvid"] for a in res["archives"]] == ["BV_A", "BV_B", "BV_C"]
+    assert res["totals"]["view"] == 60
+    assert res["counts"]["total"] == 3
+    assert mock_session.get.call_count == 2
+    assert mock_session.get.call_args_list[0].kwargs["params"]["pn"] == "1"
+    assert mock_session.get.call_args_list[1].kwargs["params"]["pn"] == "2"
+
+    # fetch_all_pages=False stops strictly after page 1
+    mock_session.get.reset_mock()
+    mock_session.get.side_effect = [
+        _DummyResponse(
+            {
+                "code": 0,
+                "data": {
+                    "class": {"pubed": 1, "is_pubing": 2, "not_pubed": 0},
+                    "page": {"pn": 1, "ps": 2, "count": 3},
+                    "arc_audits": [_arc_item("BV_A", 101, 10), _arc_item("BV_B", 102, 20)],
+                },
+            }
+        ),
+    ]
+    res_single = analytics.fetch_creator_archives(ps=2, fetch_all_pages=False, sleep_fn=lambda _s: None)
+    assert [a["bvid"] for a in res_single["archives"]] == ["BV_A", "BV_B"]
+    assert mock_session.get.call_count == 1

@@ -5,15 +5,16 @@ Provides autonomous data feedback loops for the ContentFlow Studio:
 2. Creator Center archive status & per-video engagement metrics (`/x/web/archives`)
 3. Real-time Bilibili Popular & Partition Ranking radar (`popular`, `douga`, `tech`, `dance`)
 4. Autonomous Track & Topic Strategist recommendations (including AI-self-operating meta-narratives,
-   DeepSeek Whale-Chan anime dance tracks, and 3D figure hard-tech tutorials).
+   character animation tracks, and 3D figure hard-tech tutorials).
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 import requests
 
@@ -97,7 +98,7 @@ class BilibiliAnalytics:
             except Exception:
                 pass
 
-        return {
+        result: Dict[str, Any] = {
             "uid": uid or status_info.get("mid"),
             "uname": status_info.get("uname"),
             "level": status_info.get("level"),
@@ -106,28 +107,33 @@ class BilibiliAnalytics:
             "following": following,
             "dynamic_count": dynamic_count,
         }
+        if "verified_online" in status_info:
+            result["verified_online"] = bool(status_info["verified_online"])
+        if status_info.get("verify_error"):
+            result["verify_error"] = str(status_info["verify_error"])
+        return result
 
     def fetch_creator_archives(
         self,
         status: str = "is_pubing,pubed,not_pubed",
         pn: int = 1,
         ps: int = 30,
+        *,
+        fetch_all_pages: bool = True,
+        max_pages: int = 20,
+        max_retries: int = 2,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> Dict[str, Any]:
-        """Fetches submitted video archives and their real-time stats from Bilibili Creator Center."""
-        resp = self.session.get(
-            BILIBILI_MEMBER_ARCHIVES_URL,
-            params={"status": status, "pn": str(pn), "ps": str(ps)},
-            cookies=self.cookies,
-            headers=self._headers(),
-            timeout=15,
-        )
-        resp.raise_for_status()
-        payload = resp.json()
-        data = payload.get("data") or {}
-        arc_classes = data.get("class") or {"pubed": 0, "is_pubing": 0, "not_pubed": 0}
-        raw_arcs = data.get("arc_audits") or []
+        """Fetches submitted video archives across pages and computes their real-time stats."""
+        page_size = max(1, int(ps))
+        start_pn = max(1, int(pn))
+        page_limit = 1 if not fetch_all_pages else max(1, int(max_pages))
+        retry_limit = max(1, int(max_retries))
+        transient_statuses = (429, 500, 502, 503, 504)
 
+        arc_classes: Dict[str, Any] = {"pubed": 0, "is_pubing": 0, "not_pubed": 0}
         archives: List[Dict[str, Any]] = []
+        seen_keys: Set[str] = set()
         totals = {
             "view": 0,
             "like": 0,
@@ -138,71 +144,126 @@ class BilibiliAnalytics:
             "share": 0,
         }
 
-        for item in raw_arcs:
-            arc = item.get("Archive") or {}
-            stat = item.get("stat") or {}
-            bvid = item.get("bvid") or arc.get("bvid") or ""
-            aid = arc.get("aid")
+        for page_offset in range(page_limit):
+            cur_pn = start_pn + page_offset
+            payload: Dict[str, Any] = {}
+            for attempt in range(1, retry_limit + 1):
+                try:
+                    resp = self.session.get(
+                        BILIBILI_MEMBER_ARCHIVES_URL,
+                        params={"status": status, "pn": str(cur_pn), "ps": str(page_size)},
+                        cookies=self.cookies,
+                        headers=self._headers(),
+                        timeout=15,
+                    )
+                    status_code = getattr(resp, "status_code", None)
+                    if isinstance(status_code, int) and status_code in transient_statuses:
+                        raise requests.HTTPError(
+                            f"HTTP {status_code} from Creator Center archives",
+                            response=resp,
+                        )
+                    resp.raise_for_status()
+                    payload = resp.json()
+                    if payload.get("code") == -509 and attempt < retry_limit:
+                        sleep_fn(0.5 * attempt)
+                        continue
+                    break
+                except (requests.RequestException, ValueError) as exc:
+                    non_retryable_http = (
+                        isinstance(exc, requests.HTTPError)
+                        and getattr(exc.response, "status_code", None) not in transient_statuses
+                    )
+                    if non_retryable_http or attempt >= retry_limit:
+                        raise
+                    sleep_fn(0.5 * attempt)
 
-            v_cnt = int(stat.get("view") or 0)
-            l_cnt = int(stat.get("like") or 0)
-            c_cnt = int(stat.get("coin") or 0)
-            f_cnt = int(stat.get("favorite") or 0)
-            d_cnt = int(stat.get("danmaku") or 0)
-            r_cnt = int(stat.get("reply") or 0)
-            s_cnt = int(stat.get("share") or 0)
+            data = payload.get("data") or {}
+            if page_offset == 0:
+                arc_classes = data.get("class") or {"pubed": 0, "is_pubing": 0, "not_pubed": 0}
+            raw_arcs = data.get("arc_audits") or []
+            page_info = data.get("page") or {}
+            total_count = int(page_info.get("count") or 0)
 
-            totals["view"] += v_cnt
-            totals["like"] += l_cnt
-            totals["coin"] += c_cnt
-            totals["favorite"] += f_cnt
-            totals["danmaku"] += d_cnt
-            totals["reply"] += r_cnt
-            totals["share"] += s_cnt
+            new_on_page = 0
+            for item in raw_arcs:
+                arc = item.get("Archive") or {}
+                stat = item.get("stat") or {}
+                bvid = item.get("bvid") or arc.get("bvid") or ""
+                aid = arc.get("aid")
 
-            weighted_score = l_cnt + c_cnt * 3 + f_cnt * 3 + r_cnt * 2 + d_cnt * 2 + s_cnt * 4
-            engagement_rate = round(weighted_score / max(v_cnt, 1), 4)
+                dedupe_key = str(bvid or (f"aid:{aid}" if aid is not None else ""))
+                if dedupe_key:
+                    if dedupe_key in seen_keys:
+                        continue
+                    seen_keys.add(dedupe_key)
+                new_on_page += 1
 
-            ptime = int(arc.get("ptime") or 0)
-            dtime = int(arc.get("dtime") or 0)
-            diagnose = self.fetch_archive_diagnose(bvid) if (bvid and int(arc.get("state") or 0) >= 0) else {}
-            recent_comments = self.fetch_archive_comments(int(aid)) if (aid and r_cnt > 0) else []
+                v_cnt = int(stat.get("view") or 0)
+                l_cnt = int(stat.get("like") or 0)
+                c_cnt = int(stat.get("coin") or 0)
+                f_cnt = int(stat.get("favorite") or 0)
+                d_cnt = int(stat.get("danmaku") or 0)
+                r_cnt = int(stat.get("reply") or 0)
+                s_cnt = int(stat.get("share") or 0)
 
-            archives.append(
-                {
-                    "bvid": bvid,
-                    "aid": aid,
-                    "title": arc.get("title", ""),
-                    "tid": arc.get("typeid"),
-                    "state": arc.get("state"),
-                    "state_desc": arc.get("state_desc", ""),
-                    "reject_reason": arc.get("reject_reason", ""),
-                    "ptime": ptime,
-                    "ptime_iso": (
-                        dt.datetime.fromtimestamp(ptime, tz=dt.timezone.utc).astimezone().isoformat()
-                        if ptime > 0
-                        else None
-                    ),
-                    "dtime": dtime if dtime > 0 else None,
-                    "dtime_iso": (
-                        dt.datetime.fromtimestamp(dtime, tz=dt.timezone.utc).astimezone().isoformat()
-                        if dtime > 0
-                        else None
-                    ),
-                    "stat": {
-                        "view": v_cnt,
-                        "like": l_cnt,
-                        "coin": c_cnt,
-                        "favorite": f_cnt,
-                        "danmaku": d_cnt,
-                        "reply": r_cnt,
-                        "share": s_cnt,
-                    },
-                    "weighted_engagement_rate": engagement_rate,
-                    "diagnose": diagnose,
-                    "recent_comments": recent_comments,
-                }
-            )
+                totals["view"] += v_cnt
+                totals["like"] += l_cnt
+                totals["coin"] += c_cnt
+                totals["favorite"] += f_cnt
+                totals["danmaku"] += d_cnt
+                totals["reply"] += r_cnt
+                totals["share"] += s_cnt
+
+                weighted_score = l_cnt + c_cnt * 3 + f_cnt * 3 + r_cnt * 2 + d_cnt * 2 + s_cnt * 4
+                engagement_rate = round(weighted_score / max(v_cnt, 1), 4)
+
+                ptime = int(arc.get("ptime") or 0)
+                dtime = int(arc.get("dtime") or 0)
+                diagnose = self.fetch_archive_diagnose(bvid) if (bvid and int(arc.get("state") or 0) >= 0) else {}
+                recent_comments = self.fetch_archive_comments(int(aid)) if (aid and r_cnt > 0) else []
+
+                archives.append(
+                    {
+                        "bvid": bvid,
+                        "aid": aid,
+                        "title": arc.get("title", ""),
+                        "tid": arc.get("typeid"),
+                        "state": arc.get("state"),
+                        "state_desc": arc.get("state_desc", ""),
+                        "reject_reason": arc.get("reject_reason", ""),
+                        "ptime": ptime,
+                        "ptime_iso": (
+                            dt.datetime.fromtimestamp(ptime, tz=dt.timezone.utc).astimezone().isoformat()
+                            if ptime > 0
+                            else None
+                        ),
+                        "dtime": dtime if dtime > 0 else None,
+                        "dtime_iso": (
+                            dt.datetime.fromtimestamp(dtime, tz=dt.timezone.utc).astimezone().isoformat()
+                            if dtime > 0
+                            else None
+                        ),
+                        "stat": {
+                            "view": v_cnt,
+                            "like": l_cnt,
+                            "coin": c_cnt,
+                            "favorite": f_cnt,
+                            "danmaku": d_cnt,
+                            "reply": r_cnt,
+                            "share": s_cnt,
+                        },
+                        "weighted_engagement_rate": engagement_rate,
+                        "diagnose": diagnose,
+                        "recent_comments": recent_comments,
+                    }
+                )
+
+            if not fetch_all_pages or not raw_arcs or len(raw_arcs) < page_size:
+                break
+            if total_count > 0 and len(seen_keys) >= total_count:
+                break
+            if page_offset > 0 and new_on_page == 0:
+                break
 
         return {
             "counts": {

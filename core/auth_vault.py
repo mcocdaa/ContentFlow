@@ -517,7 +517,13 @@ class AuthVault:
         _enforce_0600(target)
         return target
 
-    def get_platform_status(self, platform: str, verify_online: bool = False) -> Dict[str, Any]:
+    def get_platform_status(
+        self,
+        platform: str,
+        verify_online: bool = False,
+        *,
+        session: Optional[requests.Session] = None,
+    ) -> Dict[str, Any]:
         """Returns login status, nickname/UID, and session file paths for a single platform."""
         p_dir = self.get_platform_dir(platform, create=False)
         cookies_file = p_dir / "cookies.json"
@@ -563,14 +569,23 @@ class AuthVault:
             except Exception:
                 logged_in = False
 
+        verified_online: Optional[bool] = None
+        verify_error: Optional[str] = None
+        api_code: Optional[int] = None
         if platform == "bilibili" and logged_in and verify_online:
-            nav_info = verify_bilibili_session(vault=self)
+            nav_info = verify_bilibili_session(vault=self, session=session)
             logged_in = bool(nav_info.get("logged_in", False))
             uname = nav_info.get("uname") or uname
             mid = str(nav_info.get("mid") or mid or "") or None
             level = nav_info.get("level") if nav_info.get("level") is not None else level
+            verified_online = bool(nav_info.get("verified_online", False))
+            raw_err = nav_info.get("error")
+            if raw_err:
+                verify_error = str(raw_err)
+            if nav_info.get("api_code") is not None:
+                api_code = int(nav_info["api_code"])
 
-        return {
+        result: Dict[str, Any] = {
             "platform": platform,
             "logged_in": logged_in,
             "uname": uname,
@@ -580,6 +595,13 @@ class AuthVault:
             "storage_state_file": str(storage_file),
             "has_files": has_cookies,
         }
+        if verified_online is not None:
+            result["verified_online"] = verified_online
+        if verify_error:
+            result["verify_error"] = verify_error
+        if api_code is not None:
+            result["api_code"] = api_code
+        return result
 
     def get_all_statuses(self, verify_online: bool = False) -> Dict[str, Dict[str, Any]]:
         """Returns vault status across all supported platforms."""
@@ -745,9 +767,17 @@ def poll_bilibili_qr(
         sleep_fn(interval)
 
 
+_TRANSIENT_HTTP_STATUSES = (429, 500, 502, 503, 504)
+
+
 def verify_bilibili_session(
     vault: Optional[AuthVault] = None,
     session: Optional[requests.Session] = None,
+    *,
+    max_attempts: int = 3,
+    retry_backoff_sec: float = 0.6,
+    timeout: float = 15.0,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Dict[str, Any]:
     """Verifies Bilibili login state via https://api.bilibili.com/x/web-interface/nav using saved cookies."""
     auth_vault = vault or AuthVault()
@@ -755,6 +785,9 @@ def verify_bilibili_session(
     if not cookies:
         return {
             "logged_in": False,
+            "verified_online": False,
+            "api_code": None,
+            "attempts": 0,
             "uname": None,
             "mid": None,
             "level": None,
@@ -767,31 +800,88 @@ def verify_bilibili_session(
         "Referer": "https://www.bilibili.com/",
         "Accept": "application/json, text/plain, */*",
     }
-    try:
-        resp = http.get(BILIBILI_NAV_URL, cookies=cookies, headers=headers, timeout=15)
-        resp.raise_for_status()
-        payload = resp.json()
-    except Exception as exc:
+    total_attempts = max(1, int(max_attempts))
+    last_error: Optional[str] = None
+    last_code: Optional[int] = None
+    attempts_done = 0
+
+    for attempt in range(1, total_attempts + 1):
+        attempts_done = attempt
+        try:
+            resp = http.get(BILIBILI_NAV_URL, cookies=cookies, headers=headers, timeout=timeout)
+            status_code = getattr(resp, "status_code", None)
+            if isinstance(status_code, int) and status_code in _TRANSIENT_HTTP_STATUSES:
+                raise requests.HTTPError(
+                    f"HTTP {status_code} from Bilibili nav",
+                    response=resp,
+                )
+            resp.raise_for_status()
+            payload = resp.json()
+        except Exception as exc:
+            last_error = str(exc)
+            if isinstance(exc, requests.HTTPError):
+                err_code = getattr(exc.response, "status_code", None)
+                is_transient = isinstance(err_code, int) and err_code in _TRANSIENT_HTTP_STATUSES
+            else:
+                is_transient = isinstance(exc, (requests.RequestException, ValueError))
+            if (not is_transient) or attempt >= total_attempts:
+                return {
+                    "logged_in": False,
+                    "verified_online": False,
+                    "api_code": last_code,
+                    "attempts": attempts_done,
+                    "uname": None,
+                    "mid": cookies.get("DedeUserID"),
+                    "level": None,
+                    "error": last_error,
+                }
+            sleep_fn(retry_backoff_sec * attempt)
+            continue
+
+        raw_code = payload.get("code")
+        last_code = int(raw_code) if raw_code is not None else None
+        if last_code == -509:
+            last_error = str(payload.get("message") or "Bilibili nav rate limit (-509)")
+            if attempt >= total_attempts:
+                return {
+                    "logged_in": False,
+                    "verified_online": False,
+                    "api_code": last_code,
+                    "attempts": attempts_done,
+                    "uname": None,
+                    "mid": cookies.get("DedeUserID"),
+                    "level": None,
+                    "error": last_error,
+                }
+            sleep_fn(retry_backoff_sec * attempt)
+            continue
+
+        data = payload.get("data") or {}
+        is_login = bool(last_code == 0 and data.get("isLogin", False))
+        uname = data.get("uname")
+        mid = data.get("mid") or cookies.get("DedeUserID")
+        level_info = data.get("level_info") or {}
+        level = level_info.get("current_level") if isinstance(level_info, dict) else data.get("level")
+
         return {
-            "logged_in": False,
-            "uname": None,
-            "mid": cookies.get("DedeUserID"),
-            "level": None,
-            "error": str(exc),
+            "logged_in": is_login,
+            "verified_online": True,
+            "api_code": last_code,
+            "attempts": attempts_done,
+            "uname": uname,
+            "mid": mid,
+            "level": level,
+            "vip_type": data.get("vipType"),
+            "money": data.get("money"),
         }
 
-    data = payload.get("data") or {}
-    is_login = bool(payload.get("code") == 0 and data.get("isLogin", False))
-    uname = data.get("uname")
-    mid = data.get("mid") or cookies.get("DedeUserID")
-    level_info = data.get("level_info") or {}
-    level = level_info.get("current_level") if isinstance(level_info, dict) else data.get("level")
-
     return {
-        "logged_in": is_login,
-        "uname": uname,
-        "mid": mid,
-        "level": level,
-        "vip_type": data.get("vipType"),
-        "money": data.get("money"),
+        "logged_in": False,
+        "verified_online": False,
+        "api_code": last_code,
+        "attempts": attempts_done,
+        "uname": None,
+        "mid": cookies.get("DedeUserID"),
+        "level": None,
+        "error": last_error or "Unknown nav verification error",
     }

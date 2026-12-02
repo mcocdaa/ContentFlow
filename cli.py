@@ -499,11 +499,18 @@ def cmd_auth_status(args):
 
     print("\n=== ContentFlow Social Matrix Auth Vault Status ===")
     for platform, info in statuses.items():
-        state_str = "LOGGED IN" if info["logged_in"] else "NOT LOGGED IN"
+        if info["logged_in"]:
+            state_str = "LOGGED IN"
+        elif info.get("verify_error"):
+            state_str = "VERIFY ERROR"
+        else:
+            state_str = "NOT LOGGED IN"
         ident = f"uname={info.get('uname') or '-'}, uid={info.get('mid') or '-'}"
         if info.get("level") is not None:
             ident += f", Lv.{info['level']}"
         print(f"• [{platform:<12}] {state_str:<15} | {ident}")
+        if info.get("verify_error"):
+            print(f"  Verify Error: {info['verify_error']}")
         print(f"  Session File: {info['session_file']}")
     print()
     return 0
