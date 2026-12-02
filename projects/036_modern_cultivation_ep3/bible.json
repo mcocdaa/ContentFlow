@@ -1,0 +1,64 @@
+{
+  "series_id": "modern_cultivation_discipline",
+  "episode_id": "ep036",
+  "title": "零元修仙第3集！氪金长老带队踢馆？我用食堂隐身省钱诀，反手把他破防了！",
+  "production_mode": "hybrid",
+  "visual_style_prompt": "Vibrant high-brightness modern Japanese shonen comedy anime film aesthetic, crisp sunlit campus courtyard and airy bright canteen lighting, radiant sky-cyan truth scan rings and ascending golden-core breakthrough aura sparks, clean sharp linework, high saturation contrast, zero dark murky corners, zero gore, zero text, zero watermark",
+  "negative_prompt": "blood, gore, nsfw, pitch dark murk, duplicate protagonist, twin clone, deformed hands, extra fingers, text artifacts, signs, subtitles, watermark, low resolution",
+  "aspect_ratio": "16:9",
+  "pacing": {
+    "min_shot_sec": 4.8,
+    "target_shot_sec": 7.8,
+    "max_shot_sec": 12.0,
+    "subtitle_style": "clean_cinema_bottom"
+  },
+  "characters": [
+    {
+      "char_id": "lin_yuan",
+      "name": "林渊 (零元自律修仙男主)",
+      "appearance_lock": "22yo relatable East Asian college guy / young worker in crisp modern anime style, neat short dark black hair with slight wind-swept bangs, clean bright white crewneck t-shirt over charcoal athletic joggers, calm sharp confident golden-amber eyes flashing cyan-gold when channeling Qi",
+      "ref_images": [
+        "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png"
+      ],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-YunxiNeural"
+    },
+    {
+      "char_id": "system_ai",
+      "name": "自律系统播报",
+      "appearance_lock": "60FPS HTML5 Canvas futuristic light-mode cyan-grid cultivation audit & stealth radar interface",
+      "ref_images": [],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-XiaoyiNeural"
+    },
+    {
+      "char_id": "pay_to_win_elder",
+      "name": "氪金宗门长老",
+      "appearance_lock": "Pompous comedic middle-aged bearded cultivation sect elder in flashy ornate dark-gold and crimson robe hawking an overpriced sparkling elixir bottle",
+      "ref_images": [],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-YunjianNeural"
+    }
+  ],
+  "locations": [
+    {
+      "loc_id": "loc_sunlit_courtyard",
+      "name": "晴朗校园广场踢馆对峙场",
+      "lighting_lock": "bright clear morning sunlight across an open stone campus plaza with cheerful blue sky and crisp daylight shadows",
+      "ref_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png"
+    },
+    {
+      "loc_id": "loc_sunlit_canteen",
+      "name": "阳光高校食堂免费饮水台",
+      "lighting_lock": "clean sunlit modern cafeteria counter with sparkling stainless pure water dispenser and wholesome tray",
+      "ref_image": null
+    },
+    {
+      "loc_id": "loc_html_system_hud",
+      "name": "60FPS HTML Canvas 自律审计面板",
+      "lighting_lock": "clean 1920x1080 60fps deterministic HTML5 Canvas light-mode cyan-grid HUD keeping bottom y=900..1080 open for subtitles",
+      "ref_image": null
+    }
+  ],
+  "credits_template": "【借物表 (Credits)】\n原创｜《零元极简自律修仙》第3集全剧本、分镜、主角设定与 60FPS HTML5 Canvas 自律审计面板由 ContentFlow 原创制作。\n生成与合成｜可灵 kling-image-v3_0_omni (2K) 角色锚点 + 智谱 CogVideoX-Flash 免费视频引擎 + Playwright 60FPS HTML5 Canvas + Microsoft Edge TTS + Noto Sans CJK SC（SIL OFL 1.1）。\n【AIGC 标识】依据 GB 45438-2025 声明，本片含人工智能生成的动画画面与合成配音，剧情纯属虚构。"
+}

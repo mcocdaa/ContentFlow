@@ -1,0 +1,33 @@
+{
+  "project_id": "035_modern_cultivation_ep2",
+  "series_id": "modern_cultivation_discipline",
+  "name": "零元修仙第2集！早八迟到怎么办？我用凉白开御剑，把氪金宗门全看傻了！",
+  "tagline": "07:58 早八眼看要迟到？零元系统火速解锁【早起瞬移术 + 凉白开御剑】，燃料只要一杯白开水，当场反超 88 万 RGB 氪金飞剑！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "target_schedule_at": "2026-12-11T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 70.55,
+  "description": "刚靠喝白开水零元筑基的林渊，第二天居然睡到了 07:58！早八打卡眼看就要迟到，好在自律系统火速解锁免费神通【早起瞬移术 + 凉白开御剑】——燃料成本 ¥0，只需一杯凉白开！半路杀出氪金师兄炫耀 ¥888,888 RGB 氪金飞剑，结果对方熬夜打游戏到凌晨三点电量只剩 2% 当场冒烟抛锚，林渊 07:59:59 优雅压线打卡！而门外，氪金宗门长老正提着天价神丹赶来踢馆……",
+  "creative_spec": {
+    "archetype": "hybrid_modern_cultivation_discipline_ep2_morning_sword_race",
+    "setting": "07:58 晨光都市街道御剑通勤高空、晴朗教学楼打卡工位与 60FPS 早八自律御剑竞速 HUD 面板混插片场",
+    "episode_hook": "早八迟到危机×零元凉白开御剑反超88万RGB氪金飞剑，压线07:59:59打卡触发氪金长老踢馆悬念",
+    "meme_source": "《零元极简自律修仙》第2集：承接第1集评论区神通共创，把「早八极限卡点通勤」与「氪金熬夜低电量抛锚」喜剧反差融入现代修仙（零现金多引擎混合制片，100%原创无血腥）",
+    "series_id": "modern_cultivation_discipline"
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep035_零元修仙第2集_final.mp4",
+    "cover": "delivery/Ep035_零元修仙第2集_cover.jpg",
+    "cover_16x9": "delivery/Ep035_零元修仙第2集_cover.jpg",
+    "cover_4x3": "delivery/Ep035_零元修仙第2集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep035_零元修仙第2集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_cultivation_comedy"
+  }
+}

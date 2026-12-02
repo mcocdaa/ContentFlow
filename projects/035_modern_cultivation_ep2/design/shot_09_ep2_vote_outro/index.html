@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep035 Shot 09 — 第3集反杀战术投票互动卡（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="第三集反杀长老战术投票卡"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 10.5;
+
+      const OPTIONS = [
+        { num: '扣 1', title: '食堂隐身诀', desc: '丝滑避开天价刺客套餐\n每天稳稳多攒自律灵力！', tag: '省钱护体', hot: [1.6, 4.1] },
+        { num: '扣 2', title: '配料表打假瞳', desc: '一眼看穿高价神丹本质\n公开成本当场破防长老！', tag: '真视破防', hot: [4.1, 6.6] },
+        { num: '扣 3', title: '早睡反伤甲', desc: '十一点准时关灯护体罩\n专克熬夜氪金花哨连招！', tag: '作息反杀', hot: [6.6, 9.0] }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+      function drawWarningTri(x, y, s) {
+        ctx.save();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(x, y - s);
+        ctx.lineTo(x + s * 1.08, y + s * 0.85);
+        ctx.lineTo(x - s * 1.08, y + s * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 3, y - s * 0.35, 6, s * 0.65);
+        ctx.beginPath();
+        ctx.arc(x, y + s * 0.56, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main panel strictly above y=876 (y=900..1080 open for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('零元修仙 · 第 2 集完！第 3 集高能踢馆预告', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const warnPulse = 0.5 + 0.5 * Math.sin(sec * 8.0);
+        ctx.fillStyle = warnPulse > 0.45 ? '#dc2626' : '#b91c1c';
+        rrect(cx + cw - 308, cy + 23, 264, 50, 12);
+        ctx.fill();
+        txt('BOSS 踢馆警报', cx + cw - 176, cy + 56, 23, 900, '#ffffff', 'center');
+
+        // Cliffhanger Alert Banner (y=164..232)
+        const alertY = cy + 116;
+        const alertGrad = ctx.createLinearGradient(cx + 44, alertY, cx + cw - 44, alertY);
+        alertGrad.addColorStop(0, '#991b1b');
+        alertGrad.addColorStop(1, '#b45309');
+        ctx.fillStyle = alertGrad;
+        rrect(cx + 44, alertY, cw - 88, 68, 14);
+        ctx.fill();
+        drawWarningTri(cx + 104, alertY + 34, 18);
+        txt('下集紧急危机：氪金宗门长老带高价神丹杀到门口踢馆！', cx + cw / 2 + 12, alertY + 45, 31, 900, '#fef08a', 'center');
+
+        // Question Prompt
+        txt('第 3 集用哪招反杀长老？评论区扣数字投票！', cx + cw / 2, cy + 240, 36, 900, '#0f172a', 'center');
+
+        // 3 Option Cards (y=314..706)
+        const cardY = cy + 266, cardH = 398, gap = 30;
+        const cardW = (cw - 88 - gap * 2) / 3;
+
+        OPTIONS.forEach((opt, idx) => {
+          const appear = ease((sec - idx * 0.35) / 0.45);
+          if (appear <= 0.01) return;
+          const ox = cx + 44 + idx * (cardW + gap);
+          const isHot = (sec >= opt.hot[0] && sec <= opt.hot[1]) || sec >= 9.0;
+          const pulse = isHot ? (0.5 + 0.5 * Math.sin(sec * 7.5)) : 0;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate(0, (1 - appear) * 26);
+
+          ctx.fillStyle = isHot ? '#ecfdf5' : '#f8fafc';
+          rrect(ox, cardY, cardW, cardH, 22);
+          ctx.fill();
+          ctx.strokeStyle = isHot ? `rgba(5, 150, 105, ${(0.6 + 0.4 * pulse).toFixed(3)})` : '#cbd5e1';
+          ctx.lineWidth = isHot ? 4 : 2;
+          rrect(ox, cardY, cardW, cardH, 22);
+          ctx.stroke();
+
+          ctx.fillStyle = isHot ? '#059669' : '#0f172a';
+          rrect(ox + cardW / 2 - 84, cardY + 28, 168, 76, 16);
+          ctx.fill();
+          txt(opt.num, ox + cardW / 2, cardY + 81, 44, 900, '#fbbf24', 'center');
+
+          txt(opt.title, ox + cardW / 2, cardY + 166, 36, 900, '#0f172a', 'center');
+
+          ctx.fillStyle = '#fef3c7';
+          rrect(ox + cardW / 2 - 88, cardY + 190, 176, 42, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          rrect(ox + cardW / 2 - 88, cardY + 190, 176, 42, 12);
+          ctx.stroke();
+          txt(opt.tag, ox + cardW / 2, cardY + 220, 22, 900, '#b45309', 'center');
+
+          const lines = opt.desc.split('\n');
+          txt(lines[0], ox + cardW / 2, cardY + 292, 24, 700, '#334155', 'center');
+          txt(lines[1], ox + cardW / 2, cardY + 334, 24, 700, '#334155', 'center');
+
+          ctx.restore();
+        });
+
+        // Bottom CTA strictly above y=872 (y=740..832)
+        const ctaY = cy + 692;
+        const ctaGrad = ctx.createLinearGradient(cx + 44, ctaY, cx + cw - 44, ctaY);
+        ctaGrad.addColorStop(0, '#0f766e');
+        ctaGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = ctaGrad;
+        rrect(cx + 44, ctaY, cw - 88, 92, 18);
+        ctx.fill();
+        txt('最高票反杀招式下集直接安排！点个关注 + 三连，看我当场破防氪金长老！', cx + cw / 2, ctaY + 58, 31, 900, '#fef08a', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

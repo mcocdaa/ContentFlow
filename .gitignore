@@ -65,6 +65,9 @@ projects/*/assets/yike_*.json
 projects/*/assets/zhipu_*.json
 projects/*/assets/raw_clips_probe.json
 projects/*/assets/timeline_60fps.json
+projects/*/assets/audio_audit.json
+projects/*/assets/kling_jobs.json
+projects/*/design/_preview/
 !projects/025_whale_png_motion_lab/assets/cover-base.jpg
 !projects/025_whale_png_motion_lab/assets/whale-pet-icon.png
 !projects/025_whale_png_motion_lab/assets/whale-pet-front.png

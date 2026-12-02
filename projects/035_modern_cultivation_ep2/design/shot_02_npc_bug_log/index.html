@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep035 Shot 02 — 早八紧急御剑解锁系统 HUD（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="早八紧急御剑系统解锁面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.5;
+
+      const MODULES = [
+        { code: 'SKILL 01', name: '早起瞬移术（床铺到阳台 0.3 秒弹射）', reward: '+300% 起步速度', start: 2.0, hot: [2.2, 5.4] },
+        { code: 'SKILL 02', name: '凉白开御剑（纯水凝霜零油耗飞刃）', reward: '燃料：白开水 1 杯', start: 4.5, hot: [5.5, 8.5] },
+        { code: 'BOOST 03', name: '规律作息灵力推进器（无视早高峰堵车）', reward: '推进稳定 99.9%', start: 7.0, hot: [8.5, 11.5] }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+      function drawDroplet(x, y, r, color) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r * 1.35);
+        ctx.bezierCurveTo(x + r * 1.15, y - r * 0.1, x + r * 1.05, y + r * 1.05, x, y + r * 1.05);
+        ctx.bezierCurveTo(x - r * 1.05, y + r * 1.05, x - r * 1.15, y - r * 0.1, x, y - r * 1.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(x - r * 0.28, y + r * 0.15, r * 0.18, r * 0.34, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      function drawBolt(x, y, s, color) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + s * 0.15, y - s);
+        ctx.lineTo(x - s * 0.55, y + s * 0.1);
+        ctx.lineTo(x - s * 0.02, y + s * 0.1);
+        ctx.lineTo(x - s * 0.22, y + s);
+        ctx.lineTo(x + s * 0.58, y - s * 0.14);
+        ctx.lineTo(x + s * 0.05, y - s * 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // High-brightness clean cyan-grid cultivation background
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Top HUD Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('零元极简自律修仙系统 · V2.0 早八紧急调度', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const unlocked = sec >= 2.2;
+        const alarmPulse = 0.5 + 0.5 * Math.sin(sec * 9.0);
+        ctx.fillStyle = unlocked ? '#059669' : (alarmPulse > 0.5 ? '#dc2626' : '#b91c1c');
+        rrect(cx + cw - 360, cy + 23, 316, 50, 12);
+        ctx.fill();
+        txt(unlocked ? '免费神通已全额激活' : '警报：07:58 早八告急！', cx + cw - 202, cy + 56, 22, 800, '#ffffff', 'center');
+
+        // Top split row: Clock Crisis vs Zero-Cost Fuel (y=156..312)
+        const boxY = cy + 108, boxH = 156, halfW = (cw - 116) / 2;
+
+        // Left: 07:58 urgent countdown
+        const leftPulse = sec < 3.0 ? (0.5 + 0.5 * Math.sin(sec * 10.0)) : 0;
+        ctx.fillStyle = '#fff5f5';
+        rrect(cx + 44, boxY, halfW, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = sec < 3.0 ? `rgba(220, 38, 38, ${(0.55 + 0.45 * leftPulse).toFixed(3)})` : '#fca5a5';
+        ctx.lineWidth = sec < 3.0 ? 3.5 : 2;
+        rrect(cx + 44, boxY, halfW, boxH, 18);
+        ctx.stroke();
+
+        const secsTick = Math.min(59, Math.floor(2 + sec));
+        const clockStr = `07:58:${String(secsTick).padStart(2, '0')}`;
+        const remSec = Math.max(0, 120 - secsTick);
+        const remStr = `01:${String(remSec - 60).padStart(2, '0')}`;
+        txt('距离 08:00 早八考勤截止时间', cx + 76, boxY + 38, 22, 800, '#991b1b');
+        txt(clockStr, cx + 76, boxY + 102, 58, 900, '#dc2626');
+        ctx.fillStyle = '#fee2e2';
+        rrect(cx + 398, boxY + 52, 260, 52, 12);
+        ctx.fill();
+        txt(`倒计时 ${remStr}`, cx + 528, boxY + 87, 27, 900, '#b91c1c', 'center');
+        txt('常规通勤预测：早高峰堵车，预计迟到 18 分钟！', cx + 76, boxY + 138, 21, 700, '#b91c1c');
+
+        // Right: Zero-cost fuel calculation
+        const rightFocus = sec >= 5.5;
+        ctx.fillStyle = rightFocus ? '#ecfdf5' : '#f8fafc';
+        rrect(cx + 44 + halfW + 28, boxY, halfW, boxH, 18);
+        ctx.fill();
+        ctx.strokeStyle = rightFocus ? '#059669' : '#bae6fd';
+        ctx.lineWidth = rightFocus ? 3.5 : 2;
+        rrect(cx + 44 + halfW + 28, boxY, halfW, boxH, 18);
+        ctx.stroke();
+
+        const rx = cx + 44 + halfW + 28;
+        txt('御剑推进燃料核算（零元极简档）', rx + 32, boxY + 38, 22, 800, '#0f766e');
+        txt('¥ 0.00', rx + 32, boxY + 102, 58, 900, '#059669');
+        drawDroplet(rx + 326, boxY + 82, 19, '#0284c7');
+        txt('凉白开 × 1 杯（350ml）', rx + 360, boxY + 92, 27, 900, '#0369a1');
+        txt('跳过氪金灵石充值，纯水灵气直冲 100% 满格！', rx + 32, boxY + 138, 21, 700, '#047857');
+
+        // Unlock banner (y=326..384)
+        const bannerIn = ease((sec - 1.5) / 0.45);
+        if (bannerIn > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = bannerIn;
+          const by = boxY + boxH + 14;
+          const bgBanner = ctx.createLinearGradient(cx + 44, by, cx + cw - 44, by);
+          bgBanner.addColorStop(0, '#0f766e');
+          bgBanner.addColorStop(1, '#0284c7');
+          ctx.fillStyle = bgBanner;
+          rrect(cx + 44, by, cw - 88, 58, 14);
+          ctx.fill();
+          drawBolt(cx + 128, by + 29, 16, '#fef08a');
+          txt('已免费解锁组合神通：【早起瞬移术】 + 【凉白开御剑】 极速起飞！', cx + cw / 2 + 12, by + 39, 27, 900, '#fef08a', 'center');
+          ctx.restore();
+        }
+
+        // 3 Unlock Module Rows (y=398..710, strictly above propulsion bar)
+        const listY = cy + 350, rowH = 94, gap = 14;
+        MODULES.forEach((mod, idx) => {
+          const appear = ease((sec - mod.start) / 0.38);
+          if (appear <= 0.001) return;
+          const ry = listY + idx * (rowH + gap);
+          const isHot = sec >= mod.hot[0] && sec <= mod.hot[1];
+          const pulse = isHot ? (0.5 + 0.5 * Math.sin(sec * 8.0)) : 0;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate((1 - appear) * 32, 0);
+
+          ctx.fillStyle = isHot ? '#ecfdf5' : '#f8fafc';
+          rrect(cx + 44, ry, cw - 88, rowH, 16);
+          ctx.fill();
+          ctx.strokeStyle = isHot ? `rgba(5, 150, 105, ${(0.6 + 0.4 * pulse).toFixed(3)})` : '#dbe5f1';
+          ctx.lineWidth = isHot ? 3.5 : 1.5;
+          rrect(cx + 44, ry, cw - 88, rowH, 16);
+          ctx.stroke();
+
+          ctx.fillStyle = isHot ? '#059669' : '#0f172a';
+          rrect(cx + 68, ry + 18, 164, 58, 12);
+          ctx.fill();
+          txt(mod.code, cx + 150, ry + 56, 23, 900, '#ffffff', 'center');
+
+          txt(mod.name, cx + 256, ry + 58, 30, 800, '#0f172a', 'left');
+
+          ctx.fillStyle = '#fef3c7';
+          rrect(cx + cw - 394, ry + 19, 326, 56, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          rrect(cx + cw - 394, ry + 19, 326, 56, 12);
+          ctx.stroke();
+          txt(mod.reward, cx + cw - 231, ry + 56, 24, 900, '#b45309', 'center');
+
+          ctx.restore();
+        });
+
+        // Bottom live Qi Propulsion Bar (y=758..820, 48px clean air below Row 2 & 52px above card bottom y=872)
+        const barY = cy + 734;
+        const chargeProg = ease((sec - 5.6) / 4.2);
+        const pct = Math.round(18 + chargeProg * 82);
+        txt(`凉白开灵气推进出力：${pct}%`, cx + 44, barY - 12, 23, 900, '#0369a1');
+        txt(pct >= 99 ? '状态：MAX 极速升空！' : '状态：充能加速中…', cx + cw - 44, barY - 12, 23, 900, pct >= 99 ? '#059669' : '#0284c7', 'right');
+        ctx.fillStyle = '#e0f2fe';
+        rrect(cx + 44, barY, cw - 88, 36, 18);
+        ctx.fill();
+        const fillGrad = ctx.createLinearGradient(cx + 44, barY, cx + cw - 44, barY);
+        fillGrad.addColorStop(0, '#0284c7');
+        fillGrad.addColorStop(0.65, '#059669');
+        fillGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = fillGrad;
+        rrect(cx + 44, barY, Math.max(36, (cw - 88) * (pct / 100)), 36, 18);
+        ctx.fill();
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

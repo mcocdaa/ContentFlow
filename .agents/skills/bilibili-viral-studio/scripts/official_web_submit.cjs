@@ -1143,14 +1143,46 @@ async function runSubmission(opts, meta) {
     console.log('1_VIDEO_UPLOADED_100');
 
     // 2. Upload BOTH 4:3 and 16:9 covers via exact ratio containers + active fallback + confirm modal
-    await page.getByText('添加封面').or(page.getByText('更改封面')).first().click();
+    await page.getByText('添加封面').or(page.getByText('更改封面')).first().click({ force: true });
     await page.getByText('封面制作', { exact: true }).first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(800);
 
+    let inp43Count = await page.locator('.ratio_4_3 input[type="file"]').count();
+    if (inp43Count === 0) {
+      const uploadCoverTab = page.getByText('上传封面', { exact: true }).first();
+      if (await uploadCoverTab.isVisible().catch(() => false)) {
+        await uploadCoverTab.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(600);
+      }
+      inp43Count = await page.locator('.ratio_4_3 input[type="file"]').count();
+    }
+    if (inp43Count === 0) {
+      await maybeScreenshot(page, opts.artifactsDir, 'cover_modal_before_retry.png');
+      await page.getByText('添加封面').or(page.getByText('更改封面')).first().click({ force: true }).catch(() => {});
+      await page.waitForTimeout(800);
+      const uploadCoverTab = page.getByText('上传封面', { exact: true }).first();
+      if (await uploadCoverTab.isVisible().catch(() => false)) {
+        await uploadCoverTab.click({ force: true }).catch(() => {});
+        await page.waitForTimeout(600);
+      }
+    }
+
     const inp43 = page.locator('.ratio_4_3 input[type="file"]').first();
-    await inp43.waitFor({ state: 'attached', timeout: 15000 });
-    await inp43.setInputFiles(meta.cover_4x3_path);
-    console.log('COVER_43_UPLOADED');
+    const hasRatio43 = await inp43
+      .waitFor({ state: 'attached', timeout: 15000 })
+      .then(() => true)
+      .catch(() => false);
+    if (hasRatio43) {
+      await inp43.setInputFiles(meta.cover_4x3_path);
+      console.log('COVER_43_UPLOADED');
+    } else {
+      await page.getByText('首页推荐封面（4:3）', { exact: true }).first().click({ force: true });
+      await page.waitForTimeout(400);
+      const activeInp43 = page.locator('.cover-upload input[type="file"]').first();
+      await activeInp43.waitFor({ state: 'attached', timeout: 15000 });
+      await activeInp43.setInputFiles(meta.cover_4x3_path);
+      console.log('COVER_43_UPLOADED_VIA_ACTIVE');
+    }
     await page.waitForTimeout(3500);
 
     const r169Left = await page.locator('.ratio_16_9 input[type="file"]').count();
@@ -1500,6 +1532,9 @@ async function runSubmission(opts, meta) {
     const receiptPath = path.join(meta.project, 'output', 'creator-reconciliation', 'official-form.json');
     writeReceiptAtomic(receiptPath, receipt);
     console.log('OFFICIAL_FORM_SAVED:', receiptPath, 'bvid=' + receipt.bvid, 'aid=' + receipt.aid);
+  } catch (err) {
+    await maybeScreenshot(page, opts.artifactsDir, 'fatal_error.png', { fullPage: true });
+    throw err;
   } finally {
     await browser.close().catch(() => {});
   }

@@ -1,0 +1,33 @@
+{
+  "project_id": "036_modern_cultivation_ep3",
+  "series_id": "modern_cultivation_discipline",
+  "name": "零元修仙第3集！氪金长老带队踢馆？我用食堂隐身省钱诀，反手把他破防了！",
+  "tagline": "氪金宗门长老带 ¥199,999 天价大还丹强势踢馆？我先开【食堂隐身省钱诀】再启【配料表真视眼】，一秒扒出 3 块 5 糖水成本！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "target_schedule_at": "2026-12-12T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 70.55,
+  "description": "眼看林渊靠凉白开御剑走红，氪金宗门长老亲自提着 ¥199,999【氪金大还丹】杀到广场踢馆推销！林渊丝毫不慌，先开启【食堂隐身省钱诀】丝滑绕过所有高价刺客套餐，今日再省 ¥46 让总储蓄冲到 ¥1,380，顺势激活【配料表真视眼】现场公开审计——天价神丹配料表第一位竟是白砂糖加食用香精，实际成本仅 ¥3.50！长老心态当场 -9999 破防逃跑，而林渊体内突然响起【零元金丹雷劫预警】……",
+  "creative_spec": {
+    "archetype": "hybrid_modern_cultivation_discipline_ep3_canteen_elixir_expose",
+    "setting": "晴朗校园广场踢馆对峙、阳光高校食堂免费饮水台与 60FPS 食堂隐身雷达/配料表打假审计庭面板混插片场",
+    "episode_hook": "氪金长老带19.99万神丹踢馆×食堂隐身省钱诀叠配料表真视眼公开扒出3.5元糖水成本破防长老",
+    "meme_source": "《零元极简自律修仙》第3集：结合校园食堂避坑省钱共鸣与「配料表硬核打假」喜剧爽点，引出第4集季终零元金丹雷劫大悬念（零现金多引擎混合制片，100%原创无血腥）",
+    "series_id": "modern_cultivation_discipline"
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep036_零元修仙第3集_final.mp4",
+    "cover": "delivery/Ep036_零元修仙第3集_cover.jpg",
+    "cover_16x9": "delivery/Ep036_零元修仙第3集_cover.jpg",
+    "cover_4x3": "delivery/Ep036_零元修仙第3集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep036_零元修仙第3集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_cultivation_comedy"
+  }
+}

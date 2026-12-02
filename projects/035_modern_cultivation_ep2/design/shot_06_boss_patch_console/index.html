@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep035 Shot 06 — 07:59:59 压线打卡结算台（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="07:59:59 压线打卡结算面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.5;
+
+      const LOGS = [
+        { time: '07:59:59', text: '氪金师兄推门进场：原地瞳孔地震，下巴差点掉地上！', start: 3.4 },
+        { time: '08:00:01', text: '围观同门热议：一杯凉白开居然真甩飞 88 万 RGB 飞剑？', start: 5.8 },
+        { time: '08:00:03', text: '宗门暗哨上报：氪金长老震怒，正提着高价神丹赶来！', start: 8.1 }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+      function drawCheckBadge(x, y, r, prog) {
+        ctx.save();
+        ctx.fillStyle = '#059669';
+        ctx.beginPath();
+        ctx.arc(x, y, r * prog, 0, Math.PI * 2);
+        ctx.fill();
+        if (prog > 0.35) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x - r * 0.42, y + r * 0.02);
+          ctx.lineTo(x - r * 0.10, y + r * 0.34);
+          ctx.lineTo(x + r * 0.44, y - r * 0.30);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main panel strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('早八考勤打卡终极结算 · 自律修为暴涨控制台', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const stamped = sec >= 1.2;
+        ctx.fillStyle = stamped ? '#059669' : '#0284c7';
+        rrect(cx + cw - 332, cy + 23, 288, 50, 12);
+        ctx.fill();
+        txt(stamped ? '07:59:59 压线打卡成功' : '考勤光幕核验中…', cx + cw - 188, cy + 56, 22, 800, '#ffffff', 'center');
+
+        // Top Row: Giant Punch-in Clock + EXP Surge (y=170..374)
+        const topY = cy + 122, topH = 204, leftW = 790, rightW = cw - 88 - leftW - 28;
+
+        // Left: Giant 07:59:59 green checkmark card
+        const pulse = stamped ? (0.5 + 0.5 * Math.sin(sec * 7.5)) : 0;
+        ctx.fillStyle = '#ecfdf5';
+        rrect(cx + 44, topY, leftW, topH, 20);
+        ctx.fill();
+        ctx.strokeStyle = stamped ? `rgba(5, 150, 105, ${(0.6 + 0.4 * pulse).toFixed(3)})` : '#a7f3d0';
+        ctx.lineWidth = stamped ? 4 : 2;
+        rrect(cx + 44, topY, leftW, topH, 20);
+        ctx.stroke();
+
+        const clockDisp = sec < 0.6 ? '07:59:57' : (sec < 1.2 ? '07:59:58' : '07:59:59');
+        txt('早八考勤系统官方核验时间', cx + 80, topY + 46, 23, 800, '#047857');
+        txt(clockDisp, cx + 80, topY + 134, 82, 900, '#059669');
+        txt('提前 1 秒优雅绝杀！连续准点打卡 +1 天', cx + 80, topY + 178, 24, 800, '#0f766e');
+
+        const chkProg = ease((sec - 1.1) / 0.45);
+        if (chkProg > 0.01) {
+          drawCheckBadge(cx + 44 + leftW - 108, topY + 102, 56, chkProg);
+        }
+
+        // Right: Discipline EXP Surge Card
+        const rx = cx + 44 + leftW + 28;
+        ctx.fillStyle = '#fffbeb';
+        rrect(rx, topY, rightW, topH, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#fcd34d';
+        ctx.lineWidth = 2.5;
+        rrect(rx, topY, rightW, topH, 20);
+        ctx.stroke();
+
+        const expProg = ease((sec - 1.5) / 3.8);
+        const expGain = Math.round(1500 * expProg);
+        const barPct = Math.round(42 + 52 * expProg);
+        txt('自律修为 EXP 暴涨结算', rx + 32, topY + 46, 23, 800, '#b45309');
+        txt(`+ ${expGain.toLocaleString('en-US')} EXP`, rx + 32, topY + 114, 54, 900, '#d97706');
+        txt(`筑基境进度：${barPct}%（迈向筑基后期！）`, rx + 32, topY + 148, 21, 800, '#92400e');
+
+        ctx.fillStyle = '#fef3c7';
+        rrect(rx + 32, topY + 162, rightW - 64, 24, 12);
+        ctx.fill();
+        const eGrad = ctx.createLinearGradient(rx + 32, topY + 162, rx + rightW - 32, topY + 162);
+        eGrad.addColorStop(0, '#f59e0b');
+        eGrad.addColorStop(1, '#059669');
+        ctx.fillStyle = eGrad;
+        rrect(rx + 32, topY + 162, Math.max(24, (rightW - 64) * (barPct / 100)), 24, 12);
+        ctx.fill();
+
+        // Bottom Row: Rival Jaw-Drop Log + Audit Summary (y=398..846)
+        const botY = topY + topH + 26, botH = 444;
+        const logW = 970, sumW = cw - 88 - logW - 28;
+
+        // Left: Reaction Log Box
+        ctx.fillStyle = '#f8fafc';
+        rrect(cx + 44, botY, logW, botH, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        rrect(cx + 44, botY, logW, botH, 20);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        rrect(cx + 72, botY + 24, 286, 44, 10);
+        ctx.fill();
+        txt('氪金宗门破防实况日志', cx + 215, botY + 54, 23, 900, '#fbbf24', 'center');
+
+        LOGS.forEach((item, idx) => {
+          const ap = ease((sec - item.start) / 0.4);
+          if (ap <= 0.01) return;
+          const ly = botY + 90 + idx * 110;
+          const isLatest = (idx === 0 && sec < 5.8) || (idx === 1 && sec >= 5.8 && sec < 8.1) || (idx === 2 && sec >= 8.1);
+
+          ctx.save();
+          ctx.globalAlpha = ap;
+          ctx.translate((1 - ap) * 28, 0);
+
+          ctx.fillStyle = isLatest ? '#fff7ed' : '#ffffff';
+          rrect(cx + 72, ly, logW - 56, 92, 14);
+          ctx.fill();
+          ctx.strokeStyle = isLatest ? '#f59e0b' : '#e2e8f0';
+          ctx.lineWidth = isLatest ? 3 : 1.5;
+          rrect(cx + 72, ly, logW - 56, 92, 14);
+          ctx.stroke();
+
+          ctx.fillStyle = idx === 2 ? '#dc2626' : '#0284c7';
+          rrect(cx + 92, ly + 22, 142, 48, 10);
+          ctx.fill();
+          txt(item.time, cx + 163, ly + 54, 22, 900, '#ffffff', 'center');
+          txt(item.text, cx + 254, ly + 56, 25, 800, '#0f172a', 'left');
+
+          ctx.restore();
+        });
+
+        // Right: Verdict Audit Summary
+        const sx = cx + 44 + logW + 28;
+        ctx.fillStyle = '#f0f9ff';
+        rrect(sx, botY, sumW, botH, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 2;
+        rrect(sx, botY, sumW, botH, 20);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0284c7';
+        rrect(sx + 28, botY + 24, 240, 44, 10);
+        ctx.fill();
+        txt('本期御剑战报审计', sx + 148, botY + 54, 23, 900, '#ffffff', 'center');
+
+        const kpis = [
+          ['通勤燃料花费', '¥ 0.00', '#059669'],
+          ['对比省下飞剑钱', '¥ 888,888', '#d97706'],
+          ['终极修仙结论', '规律早起 = 真外挂', '#0369a1']
+        ];
+        kpis.forEach((k, idx) => {
+          const ky = botY + 90 + idx * 110;
+          ctx.fillStyle = '#ffffff';
+          rrect(sx + 28, ky, sumW - 56, 92, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 1.5;
+          rrect(sx + 28, ky, sumW - 56, 92, 14);
+          ctx.stroke();
+          txt(k[0], sx + 52, ky + 34, 20, 700, '#64748b');
+          txt(k[1], sx + 52, ky + 75, idx === 2 ? 29 : 36, 900, k[2]);
+        });
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

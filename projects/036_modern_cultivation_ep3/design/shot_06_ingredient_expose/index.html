@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep036 Shot 06 — 配料表真视眼公开打假与长老破防面板（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="配料表打假与长老心态破防面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.5;
+
+      const INGREDIENTS = [
+        { rank: '配料第 1 位', name: '普通白砂糖（占比 78%）', cost: '¥ 0.80', pct: 0.78, color: '#dc2626', start: 0.5 },
+        { rank: '配料第 2 位', name: '食用香精 + 焦糖色素（18%）', cost: '¥ 0.40', pct: 0.36, color: '#d97706', start: 1.6 },
+        { rank: '配料第 3 位', name: '塑料炫彩外壳 + 纽扣灯珠', cost: '¥ 2.30', pct: 0.48, color: '#475569', start: 2.7 },
+        { rank: '宣称灵草', name: '万年仙草有效成分含量', cost: '0.00%', pct: 0.04, color: '#991b1b', start: 3.8 }
+      ];
+
+      const HITS = [
+        { dmg: '-3333', note: '商业机密配料表当众曝光！', start: 5.8 },
+        { dmg: '-3333', note: '全宗门弟子看清成本笑出声！', start: 7.3 },
+        { dmg: '-3333', note: '颜面归零，长老准备光速跑路！', start: 8.8 }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('配料表真视眼 · 天价神丹公开打假审计庭', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const elderBroken = sec >= 5.7;
+        ctx.fillStyle = elderBroken ? '#dc2626' : '#059669';
+        rrect(cx + cw - 348, cy + 23, 304, 50, 12);
+        ctx.fill();
+        txt(elderBroken ? '暴击破防：长老 HP -9999！' : '铁证如山：实际成本 ¥3.50', cx + cw - 196, cy + 56, 22, 900, '#ffffff', 'center');
+
+        // Split Panels (y=168..842)
+        const py = cy + 120, ph = 674;
+        const leftW = 860, rightW = cw - 88 - leftW - 30;
+        const leftX = cx + 44, rightX = leftX + leftW + 30;
+
+        // Left Panel: Ingredient Forensic Dissection
+        ctx.fillStyle = '#f8fafc';
+        rrect(leftX, py, leftW, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 2.5;
+        rrect(leftX, py, leftW, ph, 22);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0284c7';
+        rrect(leftX + 30, py + 26, 460, 46, 12);
+        ctx.fill();
+        txt('¥199,999 氪金大还丹 · 真实成分表', leftX + 260, py + 57, 24, 900, '#ffffff', 'center');
+
+        INGREDIENTS.forEach((ing, idx) => {
+          const ap = ease((sec - ing.start) / 0.45);
+          if (ap <= 0.01) return;
+          const ry = py + 94 + idx * 108;
+
+          ctx.save();
+          ctx.globalAlpha = ap;
+          ctx.translate((1 - ap) * 24, 0);
+
+          ctx.fillStyle = '#ffffff';
+          rrect(leftX + 30, ry, leftW - 60, 92, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#dbe5f1';
+          ctx.lineWidth = 1.5;
+          rrect(leftX + 30, ry, leftW - 60, 92, 14);
+          ctx.stroke();
+
+          ctx.fillStyle = ing.color;
+          rrect(leftX + 48, ry + 16, 152, 36, 8);
+          ctx.fill();
+          txt(ing.rank, leftX + 124, ry + 41, 19, 900, '#ffffff', 'center');
+
+          txt(ing.name, leftX + 216, ry + 42, 24, 800, '#0f172a');
+          txt(ing.cost, leftX + leftW - 56, ry + 44, 28, 900, ing.color, 'right');
+
+          // Proportion bar
+          ctx.fillStyle = '#e2e8f0';
+          rrect(leftX + 48, ry + 64, leftW - 104, 14, 7);
+          ctx.fill();
+          ctx.fillStyle = ing.color;
+          rrect(leftX + 48, ry + 64, Math.max(18, (leftW - 104) * ing.pct * ap), 14, 7);
+          ctx.fill();
+
+          ctx.restore();
+        });
+
+        // Bottom Forensic Verdict Strip inside Left Panel
+        const vY = py + 538;
+        const vGrad = ctx.createLinearGradient(leftX + 30, vY, leftX + leftW - 30, vY);
+        vGrad.addColorStop(0, '#0f172a');
+        vGrad.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = vGrad;
+        rrect(leftX + 30, vY, leftW - 60, 110, 16);
+        ctx.fill();
+        txt('标价 ¥199,999  VS  物料真实总成本', leftX + 54, vY + 44, 24, 800, '#cbd5e1');
+        txt('¥ 3.50', leftX + leftW - 56, vY + 72, 52, 900, '#fbbf24', 'right');
+        txt('鉴定结论：纯属糖水，溢价 57,142 倍！', leftX + 54, vY + 88, 25, 900, '#fef08a');
+
+        // Right Panel: Comedic Elder HP Breakdown
+        const shakeX = (sec >= 5.7 && sec <= 7.8) ? Math.sin(sec * 42) * 5 : 0;
+        ctx.save();
+        ctx.translate(shakeX, 0);
+
+        const rPulse = elderBroken ? (0.5 + 0.5 * Math.sin(sec * 9.0)) : 0;
+        ctx.fillStyle = elderBroken ? '#fff1f2' : '#f8fafc';
+        rrect(rightX, py, rightW, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = elderBroken ? `rgba(220, 38, 38, ${(0.6 + 0.4 * rPulse).toFixed(3)})` : '#cbd5e1';
+        ctx.lineWidth = elderBroken ? 4 : 2;
+        rrect(rightX, py, rightW, ph, 22);
+        ctx.stroke();
+
+        ctx.fillStyle = '#dc2626';
+        rrect(rightX + 28, py + 26, 334, 46, 12);
+        ctx.fill();
+        txt('氪金宗门长老 · 心态血条', rightX + 195, py + 57, 24, 900, '#ffffff', 'center');
+
+        const hpDrop = ease((sec - 5.5) / 2.2);
+        const curHp = Math.max(0, Math.round(9999 * (1 - hpDrop)));
+        txt(`HP: ${curHp} / 9999`, rightX + 28, py + 122, 34, 900, curHp === 0 ? '#dc2626' : '#0f172a');
+        if (elderBroken) {
+          txt('-9999 暴击！', rightX + rightW - 28, py + 122, 34, 900, '#dc2626', 'right');
+        }
+
+        // HP bar
+        ctx.fillStyle = '#fee2e2';
+        rrect(rightX + 28, py + 140, rightW - 56, 34, 17);
+        ctx.fill();
+        if (curHp > 0) {
+          ctx.fillStyle = curHp < 3000 ? '#dc2626' : '#f59e0b';
+          rrect(rightX + 28, py + 140, Math.max(28, (rightW - 56) * (curHp / 9999)), 34, 17);
+          ctx.fill();
+        }
+
+        // 3 Comedic Damage Hit Cards
+        HITS.forEach((h, idx) => {
+          const ap = ease((sec - h.start) / 0.35);
+          if (ap <= 0.01) return;
+          const hy = py + 206 + idx * 108;
+          ctx.save();
+          ctx.globalAlpha = ap;
+          ctx.translate(0, (1 - ap) * 20);
+          ctx.fillStyle = '#ffffff';
+          rrect(rightX + 28, hy, rightW - 56, 90, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#fca5a5';
+          ctx.lineWidth = 2;
+          rrect(rightX + 28, hy, rightW - 56, 90, 14);
+          ctx.stroke();
+
+          ctx.fillStyle = '#dc2626';
+          rrect(rightX + 44, hy + 21, 118, 48, 10);
+          ctx.fill();
+          txt(h.dmg, rightX + 103, hy + 53, 24, 900, '#fef08a', 'center');
+          txt(h.note, rightX + 180, hy + 54, 24, 800, '#0f172a');
+          ctx.restore();
+        });
+
+        // Bottom KO Banner
+        ctx.fillStyle = elderBroken ? '#059669' : '#e2e8f0';
+        rrect(rightX + 28, py + 558, rightW - 56, 90, 16);
+        ctx.fill();
+        txt(
+          elderBroken ? '完胜！长老捂脸跑路，白开水不战而胜！' : '配料表审计铁证核验中…',
+          rightX + rightW / 2,
+          py + 613,
+          26,
+          900,
+          elderBroken ? '#fef08a' : '#64748b',
+          'center'
+        );
+
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

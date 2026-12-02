@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep036 Shot 09 — 第4集季终零元金丹雷劫投票卡（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="第四集季终金丹雷劫投票卡"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 10.5;
+
+      const OPTIONS = [
+        { num: '扣 1', title: '自律避雷针', desc: '用铁血作息表引导雷电\n顺便把宿舍充电宝全充满！', tag: '物理导流', hot: [1.6, 4.1] },
+        { num: '扣 2', title: '暴雨喝热水', desc: '天打雷劈我自淡定喝水\n靠满级纯净度无伤扛天劫！', tag: '佛系硬抗', hot: [4.1, 6.6] },
+        { num: '扣 3', title: '全民省钱大阵', desc: '召唤全评论区道友一起省钱\n众筹零元灵气硬刚金丹劫！', tag: '弹幕合体', hot: [6.6, 9.0] }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+      function drawBolt(x, y, s, color) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + s * 0.16, y - s);
+        ctx.lineTo(x - s * 0.56, y + s * 0.1);
+        ctx.lineTo(x - s * 0.02, y + s * 0.1);
+        ctx.lineTo(x - s * 0.24, y + s);
+        ctx.lineTo(x + s * 0.60, y - s * 0.14);
+        ctx.lineTo(x + s * 0.05, y - s * 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main panel strictly above y=876 (y=900..1080 open for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('零元修仙 · 第 3 集完！第 4 集季终大结局预告', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const flash = 0.5 + 0.5 * Math.sin(sec * 9.0);
+        ctx.fillStyle = flash > 0.45 ? '#d97706' : '#b45309';
+        rrect(cx + cw - 324, cy + 23, 280, 50, 12);
+        ctx.fill();
+        txt('季终金丹雷劫预警', cx + cw - 184, cy + 56, 23, 900, '#ffffff', 'center');
+
+        // Season Finale Lightning Alert Strip (y=164..232)
+        const alertY = cy + 116;
+        const alertGrad = ctx.createLinearGradient(cx + 44, alertY, cx + cw - 44, alertY);
+        alertGrad.addColorStop(0, '#1e3a8a');
+        alertGrad.addColorStop(0.5, '#0f766e');
+        alertGrad.addColorStop(1, '#b45309');
+        ctx.fillStyle = alertGrad;
+        rrect(cx + 44, alertY, cw - 88, 68, 14);
+        ctx.fill();
+        drawBolt(cx + 106, alertY + 34, 21, '#fef08a');
+        drawBolt(cx + cw - 106, alertY + 34, 21, '#fef08a');
+        txt('高能警告：零元金丹雷劫已锁定！大结局渡劫倒计时启动！', cx + cw / 2, alertY + 45, 31, 900, '#fef08a', 'center');
+
+        // Question Prompt
+        txt('第 4 集季终大结局怎么硬扛雷劫？评论区扣数字投票！', cx + cw / 2, cy + 240, 36, 900, '#0f172a', 'center');
+
+        // 3 Option Cards (y=314..706)
+        const cardY = cy + 266, cardH = 398, gap = 30;
+        const cardW = (cw - 88 - gap * 2) / 3;
+
+        OPTIONS.forEach((opt, idx) => {
+          const appear = ease((sec - idx * 0.35) / 0.45);
+          if (appear <= 0.01) return;
+          const ox = cx + 44 + idx * (cardW + gap);
+          const isHot = (sec >= opt.hot[0] && sec <= opt.hot[1]) || sec >= 9.0;
+          const pulse = isHot ? (0.5 + 0.5 * Math.sin(sec * 7.5)) : 0;
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate(0, (1 - appear) * 26);
+
+          ctx.fillStyle = isHot ? '#ecfdf5' : '#f8fafc';
+          rrect(ox, cardY, cardW, cardH, 22);
+          ctx.fill();
+          ctx.strokeStyle = isHot ? `rgba(5, 150, 105, ${(0.6 + 0.4 * pulse).toFixed(3)})` : '#cbd5e1';
+          ctx.lineWidth = isHot ? 4 : 2;
+          rrect(ox, cardY, cardW, cardH, 22);
+          ctx.stroke();
+
+          ctx.fillStyle = isHot ? '#059669' : '#0f172a';
+          rrect(ox + cardW / 2 - 84, cardY + 28, 168, 76, 16);
+          ctx.fill();
+          txt(opt.num, ox + cardW / 2, cardY + 81, 44, 900, '#fbbf24', 'center');
+
+          txt(opt.title, ox + cardW / 2, cardY + 166, 36, 900, '#0f172a', 'center');
+
+          ctx.fillStyle = '#fef3c7';
+          rrect(ox + cardW / 2 - 88, cardY + 190, 176, 42, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2;
+          rrect(ox + cardW / 2 - 88, cardY + 190, 176, 42, 12);
+          ctx.stroke();
+          txt(opt.tag, ox + cardW / 2, cardY + 220, 22, 900, '#b45309', 'center');
+
+          const lines = opt.desc.split('\n');
+          txt(lines[0], ox + cardW / 2, cardY + 292, 24, 700, '#334155', 'center');
+          txt(lines[1], ox + cardW / 2, cardY + 334, 24, 700, '#334155', 'center');
+
+          ctx.restore();
+        });
+
+        // Bottom CTA strictly above y=872 (y=740..832)
+        const ctaY = cy + 692;
+        const ctaGrad = ctx.createLinearGradient(cx + 44, ctaY, cx + cw - 44, ctaY);
+        ctaGrad.addColorStop(0, '#0f766e');
+        ctaGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = ctaGrad;
+        rrect(cx + 44, ctaY, cw - 88, 92, 18);
+        ctx.fill();
+        txt('最高票渡劫方案大结局立刻安排！点个关注 + 三连，见证零元金丹诞生！', cx + cw / 2, ctaY + 58, 31, 900, '#fef08a', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

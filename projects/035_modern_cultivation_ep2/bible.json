@@ -1,0 +1,70 @@
+{
+  "series_id": "modern_cultivation_discipline",
+  "episode_id": "ep035",
+  "title": "零元修仙第2集！早八迟到怎么办？我用凉白开御剑，把氪金宗门全看傻了！",
+  "production_mode": "hybrid",
+  "visual_style_prompt": "Vibrant high-brightness modern Japanese shonen anime film aesthetic, crisp sunny morning city daylight, translucent sky-cyan pure water mist sword trails and luminous golden Qi particle sparks, clean sharp linework, high saturation contrast, zero dark murky corners, zero gore, zero text, zero watermark",
+  "negative_prompt": "blood, gore, nsfw, pitch dark murk, duplicate person, twin clone, deformed hands, extra fingers, text artifacts, signs, subtitles, watermark, low resolution",
+  "aspect_ratio": "16:9",
+  "pacing": {
+    "min_shot_sec": 4.8,
+    "target_shot_sec": 7.8,
+    "max_shot_sec": 12.0,
+    "subtitle_style": "clean_cinema_bottom"
+  },
+  "characters": [
+    {
+      "char_id": "lin_yuan",
+      "name": "林渊 (零元自律修仙男主)",
+      "appearance_lock": "22yo relatable East Asian college guy / young worker in crisp modern anime style, neat short dark black hair with slight wind-swept bangs, clean bright white crewneck t-shirt over charcoal athletic joggers, calm sharp confident golden-amber eyes flashing cyan-gold when channeling Qi",
+      "ref_images": [
+        "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png"
+      ],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-YunxiNeural"
+    },
+    {
+      "char_id": "system_ai",
+      "name": "自律系统播报",
+      "appearance_lock": "60FPS HTML5 Canvas futuristic light-mode cyan-grid cultivation system interface",
+      "ref_images": [],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-XiaoyiNeural"
+    },
+    {
+      "char_id": "pay_to_win_rival",
+      "name": "氪金师兄 (RGB飞剑同门)",
+      "appearance_lock": "Boastful pay-to-win cultivator classmate riding an overly flashy RGB neon flying sword that overheats from 3AM gaming",
+      "ref_images": [],
+      "voice_provider": "edge_tts",
+      "voice_id": "zh-CN-YunjianNeural"
+    }
+  ],
+  "locations": [
+    {
+      "loc_id": "loc_morning_dorm_rush",
+      "name": "07:58 晨光公寓窗边起飞点",
+      "lighting_lock": "bright warm morning sunlight flooding a tidy modern bedroom window with splashing clear water droplets turning into sky-cyan and gold Qi ribbons",
+      "ref_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png"
+    },
+    {
+      "loc_id": "loc_sunlit_city_sky",
+      "name": "晴空早高峰都市御剑空域",
+      "lighting_lock": "bright azure morning sky with sunlit boulevard rushing below and translucent sky-cyan water-mist sword trails",
+      "ref_image": null
+    },
+    {
+      "loc_id": "loc_sunlit_desk_arrival",
+      "name": "08:00 阳光教室/工位书桌",
+      "lighting_lock": "clean sunlit campus desk with sparkling water glass and dramatic sunlit glass hallway doorway behind",
+      "ref_image": null
+    },
+    {
+      "loc_id": "loc_html_system_hud",
+      "name": "60FPS HTML Canvas 自律修仙面板",
+      "lighting_lock": "clean 1920x1080 60fps deterministic HTML5 Canvas light-mode cyan-grid HUD keeping bottom y=900..1080 open for subtitles",
+      "ref_image": null
+    }
+  ],
+  "credits_template": "【借物表 (Credits)】\n原创｜《零元极简自律修仙》第2集全剧本、分镜、主角设定与 60FPS HTML5 Canvas 自律系统界面由 ContentFlow 原创制作。\n生成与合成｜可灵 kling-image-v3_0_omni (2K) 角色锚点 + 智谱 CogVideoX-Flash 免费视频引擎 + Playwright 60FPS HTML5 Canvas + Microsoft Edge TTS + Noto Sans CJK SC（SIL OFL 1.1）。\n【AIGC 标识】依据 GB 45438-2025 声明，本片含人工智能生成的动画画面与合成配音，剧情纯属虚构。"
+}

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep035 Shot 04 — 高空御剑竞速对决面板（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="高空御剑竞速对决面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.5;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+      function drawSwordIcon(x, y, len, color, glow) {
+        ctx.save();
+        if (glow) {
+          ctx.shadowColor = glow;
+          ctx.shadowBlur = 14;
+        }
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + len * 0.5, y);
+        ctx.lineTo(x + len * 0.25, y - 9);
+        ctx.lineTo(x - len * 0.32, y - 7);
+        ctx.lineTo(x - len * 0.32, y - 16);
+        ctx.lineTo(x - len * 0.42, y - 16);
+        ctx.lineTo(x - len * 0.42, y - 5);
+        ctx.lineTo(x - len * 0.56, y - 5);
+        ctx.lineTo(x - len * 0.56, y + 5);
+        ctx.lineTo(x - len * 0.42, y + 5);
+        ctx.lineTo(x - len * 0.42, y + 16);
+        ctx.lineTo(x - len * 0.32, y + 16);
+        ctx.lineTo(x - len * 0.32, y + 7);
+        ctx.lineTo(x + len * 0.25, y + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('早高峰空域极速对决 · 氪金飞剑 VS 凉白开凝霜剑', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const batteryAlert = sec >= 5.6;
+        const alertBlink = 0.5 + 0.5 * Math.sin(sec * 10.0);
+        ctx.fillStyle = batteryAlert ? (alertBlink > 0.4 ? '#dc2626' : '#991b1b') : '#d97706';
+        rrect(cx + cw - 360, cy + 23, 316, 50, 12);
+        ctx.fill();
+        txt(batteryAlert ? '低电警告：氪金飞剑仅剩 2%！' : '空域测速雷达实时追踪中', cx + cw - 202, cy + 56, 22, 800, '#ffffff', 'center');
+
+        // Live 2-lane Airspace Race Track (y=164..314)
+        const trackX = cx + 44, trackY = cy + 116, trackW = cw - 88, trackH = 148;
+        ctx.fillStyle = '#f0f9ff';
+        rrect(trackX, trackY, trackW, trackH, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2;
+        rrect(trackX, trackY, trackW, trackH, 18);
+        ctx.stroke();
+
+        // Lane divider & finish flag line
+        ctx.setLineDash([12, 10]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(trackX + 20, trackY + trackH / 2);
+        ctx.lineTo(trackX + trackW - 20, trackY + trackH / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const finishX = trackX + trackW - 140;
+        ctx.fillStyle = '#059669';
+        ctx.fillRect(finishX, trackY + 12, 6, trackH - 24);
+        txt('08:00 打卡终点', finishX + 14, trackY + 80, 19, 900, '#047857');
+
+        // Compute race positions
+        const laneStart = trackX + 250;
+        const laneSpan = finishX - laneStart - 48;
+        const rgbProg = sec < 5.6
+          ? 0.14 + 0.50 * ease(sec / 5.4)
+          : Math.max(0.32, 0.64 - 0.16 * ease((sec - 5.6) / 4.2));
+        const waterProg = 0.08 + 0.88 * ease(sec / 10.6);
+
+        const rgbX = laneStart + laneSpan * rgbProg;
+        const waterX = laneStart + laneSpan * waterProg;
+
+        // Lane 1: RGB sword
+        txt('¥888,888 RGB飞剑', trackX + 24, trackY + 46, 22, 900, '#dc2626');
+        const rgbY = trackY + 38 + (batteryAlert ? Math.sin(sec * 26) * 4 : 0);
+        // Trail
+        const rgbTrail = ctx.createLinearGradient(laneStart - 20, rgbY, rgbX, rgbY);
+        rgbTrail.addColorStop(0, 'rgba(239,68,68,0)');
+        rgbTrail.addColorStop(1, batteryAlert ? 'rgba(100,116,139,0.45)' : 'rgba(245,158,11,0.55)');
+        ctx.strokeStyle = rgbTrail;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(laneStart - 20, rgbY);
+        ctx.lineTo(rgbX - 24, rgbY);
+        ctx.stroke();
+        drawSwordIcon(rgbX, rgbY, 74, batteryAlert ? '#ef4444' : '#f59e0b', batteryAlert ? '#dc2626' : '#f59e0b');
+        if (batteryAlert) {
+          txt('冒烟降速 18 km/h', rgbX + 46, rgbY + 7, 19, 900, '#b91c1c');
+        }
+
+        // Lane 2: Boiled Water sword
+        txt('¥0 凉白开凝霜剑', trackX + 24, trackY + 119, 22, 900, '#0284c7');
+        const waterY = trackY + 111;
+        const wTrail = ctx.createLinearGradient(laneStart - 20, waterY, waterX, waterY);
+        wTrail.addColorStop(0, 'rgba(2,132,199,0)');
+        wTrail.addColorStop(0.7, 'rgba(14,165,233,0.45)');
+        wTrail.addColorStop(1, 'rgba(251,191,36,0.85)');
+        ctx.strokeStyle = wTrail;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(laneStart - 20, waterY);
+        ctx.lineTo(waterX - 24, waterY);
+        ctx.stroke();
+        drawSwordIcon(waterX, waterY, 78, '#0284c7', '#38bdf8');
+        const speedLabel = sec >= 6.4 ? '188 km/h 遥遥领先' : '156 km/h 稳步提速';
+        if (waterX + 235 < finishX) {
+          txt(speedLabel, waterX + 50, waterY + 7, 19, 900, '#047857', 'left');
+        } else {
+          ctx.fillStyle = 'rgba(236, 253, 245, 0.94)';
+          rrect(waterX - 246, waterY - 17, 192, 34, 8);
+          ctx.fill();
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 1.5;
+          rrect(waterX - 246, waterY - 17, 192, 34, 8);
+          ctx.stroke();
+          txt(speedLabel, waterX - 150, waterY + 7, 19, 900, '#047857', 'center');
+        }
+
+        // VS Split Panels (y=334..846)
+        const py = cy + 286, ph = 510, pw = (cw - 140) / 2;
+        const leftX = cx + 44;
+        const rightX = cx + 44 + pw + 52;
+
+        // Left Card: RGB Pay-to-Win Sword
+        const leftPulse = batteryAlert ? (0.5 + 0.5 * Math.sin(sec * 9.0)) : 0;
+        ctx.fillStyle = batteryAlert ? '#fff1f2' : '#fff8f8';
+        rrect(leftX, py, pw, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = batteryAlert ? `rgba(220, 38, 38, ${(0.55 + 0.45 * leftPulse).toFixed(3)})` : '#fecaca';
+        ctx.lineWidth = batteryAlert ? 4 : 2;
+        rrect(leftX, py, pw, ph, 22);
+        ctx.stroke();
+
+        ctx.fillStyle = '#dc2626';
+        rrect(leftX + 30, py + 24, 336, 46, 12);
+        ctx.fill();
+        txt('¥888,888 RGB 氪金飞剑', leftX + 198, py + 55, 25, 900, '#ffffff', 'center');
+        txt('氪金师兄 · 昨晚熬夜排位到 03:00', leftX + 30, py + 104, 22, 800, '#991b1b');
+
+        const tempVal = Math.round(62 + 37 * ease((sec - 2.0) / 5.5));
+        const battVal = Math.max(2, Math.round(28 - 26 * ease((sec - 3.5) / 3.8)));
+        const lRows = [
+          ['核心温度', `${tempVal}°C（RGB 灯带严重过热）`],
+          ['昨夜作息', '03:00 熬夜打游戏，精神涣散'],
+          ['剩余电量', `${battVal}%（低电红灯疯狂闪烁）`]
+        ];
+        lRows.forEach((row, idx) => {
+          const ry = py + 126 + idx * 78;
+          ctx.fillStyle = '#ffffff';
+          rrect(leftX + 30, ry, pw - 60, 64, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#fecdd3';
+          ctx.lineWidth = 1.5;
+          rrect(leftX + 30, ry, pw - 60, 64, 12);
+          ctx.stroke();
+          txt(row[0], leftX + 52, ry + 41, 22, 900, '#dc2626');
+          txt(row[1], leftX + 186, ry + 41, 23, 700, '#334155');
+        });
+
+        // Battery Gauge
+        txt(`电池健康度：${battVal}%`, leftX + 30, py + 394, 24, 900, '#b91c1c');
+        ctx.fillStyle = '#fee2e2';
+        rrect(leftX + 30, py + 410, pw - 60, 30, 15);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        rrect(leftX + 30, py + 410, Math.max(30, (pw - 60) * (battVal / 100)), 30, 15);
+        ctx.fill();
+
+        ctx.fillStyle = '#fee2e2';
+        rrect(leftX + 30, py + 452, pw - 60, 44, 10);
+        ctx.fill();
+        txt('故障结论：电量归零冒黑烟，直接空中抛锚！', leftX + pw / 2, py + 482, 22, 900, '#991b1b', 'center');
+
+        // VS Badge
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(cx + cw / 2, py + ph / 2, 40, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        txt('VS', cx + cw / 2, py + ph / 2 + 11, 30, 900, '#fbbf24', 'center');
+
+        // Right Card: Boiled Water Frost Sword
+        const rightFocus = sec >= 5.8;
+        const rPulse = rightFocus ? (0.5 + 0.5 * Math.sin((sec - 5.8) * 8.0)) : 0;
+        ctx.fillStyle = rightFocus ? '#ecfdf5' : '#f8fafc';
+        rrect(rightX, py, pw, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = rightFocus ? `rgba(5, 150, 105, ${(0.65 + 0.35 * rPulse).toFixed(3)})` : '#cbd5e1';
+        ctx.lineWidth = rightFocus ? 4.5 : 2;
+        rrect(rightX, py, pw, ph, 22);
+        ctx.stroke();
+
+        ctx.fillStyle = rightFocus ? '#059669' : '#0284c7';
+        rrect(rightX + 30, py + 24, 336, 46, 12);
+        ctx.fill();
+        txt('¥0 凉白开凝霜剑', rightX + 198, py + 55, 25, 900, '#ffffff', 'center');
+        txt('林渊 · 23:30 规律早睡 + 白开水 1 杯', rightX + 30, py + 104, 22, 800, '#047857');
+
+        const steadyVal = (84.0 + 15.9 * ease((sec - 3.5) / 5.0)).toFixed(1);
+        const rRows = [
+          ['散热方案', '25°C 恒温冰爽纯水自然水冷'],
+          ['燃料成本', '¥ 0.00（宿舍烧水壶现接）'],
+          ['推进稳定', `${steadyVal}% 全程零抖动巡航`]
+        ];
+        rRows.forEach((row, idx) => {
+          const ry = py + 126 + idx * 78;
+          ctx.fillStyle = '#ffffff';
+          rrect(rightX + 30, ry, pw - 60, 64, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#a7f3d0';
+          ctx.lineWidth = 1.5;
+          rrect(rightX + 30, ry, pw - 60, 64, 12);
+          ctx.stroke();
+          txt(row[0], rightX + 52, ry + 41, 22, 900, '#059669');
+          txt(row[1], rightX + 186, ry + 41, 23, 700, '#0f172a');
+        });
+
+        txt(`灵力推进稳定率：${steadyVal}%`, rightX + 30, py + 394, 24, 900, '#047857');
+        ctx.fillStyle = '#d1fae5';
+        rrect(rightX + 30, py + 410, pw - 60, 30, 15);
+        ctx.fill();
+        const rFill = ctx.createLinearGradient(rightX + 30, py + 410, rightX + pw - 30, py + 410);
+        rFill.addColorStop(0, '#0284c7');
+        rFill.addColorStop(0.6, '#059669');
+        rFill.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = rFill;
+        rrect(rightX + 30, py + 410, Math.max(30, (pw - 60) * (Number(steadyVal) / 100)), 30, 15);
+        ctx.fill();
+
+        ctx.fillStyle = rightFocus ? '#fef3c7' : '#e2e8f0';
+        rrect(rightX + 30, py + 452, pw - 60, 44, 10);
+        ctx.fill();
+        txt('胜负已定：零元凉白开稳稳超车，直冲打卡门！', rightX + pw / 2, py + 482, 22, 900, rightFocus ? '#b45309' : '#475569', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

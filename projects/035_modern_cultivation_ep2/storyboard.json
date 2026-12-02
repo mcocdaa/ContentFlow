@@ -1,0 +1,296 @@
+{
+  "episode_id": "ep035",
+  "series_id": "modern_cultivation_discipline",
+  "title": "零元修仙第2集！早八迟到怎么办？我用凉白开御剑，把氪金宗门全看傻了！",
+  "target_total_duration_sec": 70.55,
+  "hybrid_mix": {
+    "yike_hero_shots": 0,
+    "yike_duration_sec": 0.0,
+    "zhipu_i2v_and_t2v_shots": 5,
+    "zhipu_duration_sec": 25.55,
+    "html_canvas_scenes": 4,
+    "html_canvas_duration_sec": 45.0,
+    "estimated_cash_cost_cny": 0.0
+  },
+  "keyframe_anchors": [
+    {
+      "anchor_id": "anchor_01_ep2_hook",
+      "output_path": "projects/035_modern_cultivation_ep2/assets/keyframes/anchor_01_ep2_hook.png",
+      "reference_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "model": "kling-image-v3_0_omni",
+      "resolution": "2k",
+      "aspect_ratio": "16:9",
+      "prompt": "保持图片1中年轻男主角林渊的五官面容、利落黑色碎短发、琥珀金双眸与干净纯白圆领短袖T恤完全一致。严格单人画面（仅林渊一人，严禁出现分身或第二个人）。清晨灿烂暖阳透过现代整洁卧室大落地窗洒入室内，林渊刚被早八闹钟惊醒后精神抖擞地跃起，手持一只透明玻璃杯将清澈凉白开迎光泼洒而出，水花在空中瞬间凝结成晶莹天蓝与璀璨金色交织的御剑灵气漩涡丝带，缠绕在他周身与脚下，书桌便签随气流轻盈飞舞。高明度现代日系少年热血动画电影质感，线条锐利清晰，自然五指，无文字，无水印，无血腥。"
+    },
+    {
+      "anchor_id": "anchor_02_ep2_climax",
+      "output_path": "projects/035_modern_cultivation_ep2/assets/keyframes/anchor_02_ep2_climax.png",
+      "reference_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "model": "kling-image-v3_0_omni",
+      "resolution": "2k",
+      "aspect_ratio": "16:9",
+      "prompt": "保持图片1中年轻男主角林渊的五官面容、利落黑色碎短发、琥珀金双眸与干净纯白圆领短袖T恤完全一致。前景严格单人画面（仅林渊一人，绝对禁止克隆分身）。明亮通透的清晨阳光照进整洁现代教室原木书桌，林渊神情从容淡定地端坐在座位上，微笑着轻抿一口透明水杯里的凉白开，杯口飘散细微淡青金色灵气光点；远处背景明亮玻璃走廊门外透出戏剧性的耀眼金色强光束与一道拉长的神秘来客地面投影，营造下一集踢馆悬念。高明度日系动画电影画风，干净清爽，自然五指，无文字，无水印，无血腥。"
+    },
+    {
+      "anchor_id": "anchor_03_ep2_cover",
+      "output_path": "projects/035_modern_cultivation_ep2/assets/keyframes/anchor_03_ep2_cover.png",
+      "reference_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "model": "kling-image-v3_0_omni",
+      "resolution": "2k",
+      "aspect_ratio": "16:9",
+      "prompt": "高明度晴空动漫封面主视觉，严格保持图片1中年轻男主角林渊的五官面容、利落黑色碎短发、自信锐利琥珀金双眸与纯白圆领短袖T恤完全一致，严格单人出镜。构图铁律：画面左侧48%区域为极其明亮通透的晴朗浅蓝晨空、洁白云朵与轻盈淡青金色灵气尾流（保持干净开阔留白用于标题排版，暗部极少）；画面右侧52%区域描绘林渊飒爽御剑飞行，脚踏由晶莹清澈凉白开水雾与金色灵光凝成的天蓝透明飞剑，单手稳稳端着一杯透明凉白开，发丝在晨风中微扬，下方远处是阳光闪烁的现代都市轮廓。整体明快高饱和，无暗角阴影，自然五指，无任何文字，无水印。"
+    }
+  ],
+  "shots": [
+    {
+      "shot_id": "shot_01",
+      "scene_id": "scene_01_0758_water_sword_wake",
+      "shot_type": "i2v",
+      "duration_sec": 5.11,
+      "prompt": "Keep the exact solo young man Lin Yuan in crisp white crewneck t-shirt and neat short dark black hair from the reference image. In bright morning sunlight inside his modern room, as he energetically splashes clear pure water upward from his glass cup, luminous sky-cyan and sparkling golden Wind-Step and Water-Sword Qi energy ribbons suddenly burst and spiral dynamically around him while paper sticky notes flutter upward, sharp shonen anime push-in camera motion, strictly solo character, zero gore, no text, no watermark.",
+      "location_id": "loc_morning_dorm_rush",
+      "character_ids": ["lin_yuan"],
+      "first_frame_path": "projects/035_modern_cultivation_ep2/assets/keyframes/anchor_01_ep2_hook.png",
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "完蛋，七点五十八了！早八迟到怎么办？凉白开御剑，起！",
+          "start_sec": 0.2,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "crisp water splash into radiant wind chime"
+    },
+    {
+      "shot_id": "shot_02",
+      "scene_id": "scene_02_morning_rush_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.5,
+      "prompt": "60FPS HTML5 Canvas Urgent 07:58 Morning Rush System HUD unlocking Zero-Cost Early-Bird Teleport + Boiled-Water Sword Flight (¥0 fuel: 1 glass water)",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai", "lin_yuan"],
+      "html_entry": "projects/035_modern_cultivation_ep2/design/shot_02_npc_bug_log/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "system_ai",
+          "text": "检测到早八迟到危机，已免费解锁早起瞬移术与凉白开御剑！",
+          "start_sec": 0.3,
+          "end_sec": 5.4
+        },
+        {
+          "speaker": "lin_yuan",
+          "text": "燃料费零元，只需要一杯凉白开，灵力推进直接拉满！",
+          "start_sec": 5.85,
+          "end_sec": 10.95
+        }
+      ],
+      "ambient_sfx": "urgent crisp system unlock tone"
+    },
+    {
+      "shot_id": "shot_03",
+      "scene_id": "scene_03_city_avenue_water_wake",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "High-brightness modern Japanese shonen anime aerial POV flight shot gliding swiftly above a bright sunlit modern tree-lined city avenue rushing rapidly below in crisp morning daylight; a translucent sparkling crystal water-mist energy sword wake trails shimmering sky-blue droplets and luminous golden Qi ribbons across the foreground air, vivid sunny blue sky, exhilarating speed lines, no people, no text, no street signs, no watermarks.",
+      "location_id": "loc_sunlit_city_sky",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "脚踩冰爽水雾飞剑贴地滑行，早高峰堵车根本不存在！",
+          "start_sec": 0.25,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "fresh high-speed morning wind whoosh"
+    },
+    {
+      "shot_id": "shot_04",
+      "scene_id": "scene_04_airspace_speed_duel_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.5,
+      "prompt": "60FPS HTML5 Canvas Airspace Speed Duel Panel comparing ¥888,888 RGB Pay-to-Win Flying Sword (overheating, 2% battery from 3AM gaming) vs ¥0 Boiled-Water Frost Sword (99.9% steady boost)",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["pay_to_win_rival", "system_ai"],
+      "html_entry": "projects/035_modern_cultivation_ep2/design/shot_04_dialogue_tree/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "pay_to_win_rival",
+          "text": "就一杯破白开水也敢飙车？看我八十八万炫彩氪金飞剑！",
+          "start_sec": 0.3,
+          "end_sec": 5.35
+        },
+        {
+          "speaker": "system_ai",
+          "text": "警告：氪金剑主熬夜打游戏到三点，电量仅剩百分之二！",
+          "start_sec": 5.8,
+          "end_sec": 11.0
+        }
+      ],
+      "ambient_sfx": "high-energy race telemetry beep and low-battery alarm"
+    },
+    {
+      "shot_id": "shot_05",
+      "scene_id": "scene_05_rgb_sword_sputter_overtake",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Vibrant bright daylight shonen comedy anime aerial chase shot across a clear blue sky with fluffy white clouds: an overly flashy gaudy gold-and-neon metallic flying sword sputters orange electrical sparks and comical puffs of gray smoke as it wobbles and drops behind, while a sleek radiant sky-cyan pure water-mist light trail shoots smoothly past and accelerates ahead with sparkling golden droplets, clean crisp anime art, no people, no text, no signs, no watermarks.",
+      "location_id": "loc_sunlit_city_sky",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "pay_to_win_rival",
+          "text": "不对啊，我的炫彩飞剑怎么冒黑烟了？等等我啊哥们！",
+          "start_sec": 0.25,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "comedic engine sputter and crisp water jet overtake"
+    },
+    {
+      "shot_id": "shot_06",
+      "scene_id": "scene_06_075959_punchin_console",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.5,
+      "prompt": "60FPS HTML5 Canvas Punch-in Clock 07:59:59 Green Checkmark Verification + Pay-to-Win Rival Jaw-Drop Reaction Log + Discipline EXP Surge Console",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai", "lin_yuan"],
+      "html_entry": "projects/035_modern_cultivation_ep2/design/shot_06_boss_patch_console/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "system_ai",
+          "text": "七点五十九分五十九秒压线打卡成功，自律经验暴涨！",
+          "start_sec": 0.3,
+          "end_sec": 5.35
+        },
+        {
+          "speaker": "lin_yuan",
+          "text": "氪金师兄当场看傻，原来规律早起才是真极速飞行挂！",
+          "start_sec": 5.8,
+          "end_sec": 10.95
+        }
+      ],
+      "ambient_sfx": "crisp punch-in success ding and EXP level surge"
+    },
+    {
+      "shot_id": "shot_07",
+      "scene_id": "scene_07_sunlit_doorway_thermos",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Peaceful high-brightness Japanese anime shot of a sunlit modern university classroom and office doorway bathed in golden morning sunbeams, floating shimmering dust motes drifting calmly in the air, focusing cleanly on a gleaming sleek insulated water thermos and clear glass of pure water resting steadily on a bright wooden desk corner with subtle sky-cyan sparkle, crisp vibrant anime clarity, no people, no text, no signs, no watermarks.",
+      "location_id": "loc_sunlit_desk_arrival",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "风平浪静落座工位，连保温杯里的水都没洒一滴。",
+          "start_sec": 0.25,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "serene sunlit morning breeze chime"
+    },
+    {
+      "shot_id": "shot_08",
+      "scene_id": "scene_08_0800_calm_sip_elder_shadow",
+      "shot_type": "i2v",
+      "duration_sec": 5.11,
+      "prompt": "Keep the exact solo young man Lin Yuan in clean white crewneck t-shirt seated calmly at his bright sunlit desk from the reference image. He smoothly takes a relaxed confident sip of pure water while subtle sky-cyan sparkles rise around the glass, as behind him through the bright glass hallway doorway dramatic pulsing golden light rays and a sweeping dark-gold shadow gradually stretch across the sunny floor signaling a new challenger arriving outside. Strictly solo foreground character, modern shonen anime quality, zero gore, no text, no watermark.",
+      "location_id": "loc_sunlit_desk_arrival",
+      "character_ids": ["lin_yuan"],
+      "first_frame_path": "projects/035_modern_cultivation_ep2/assets/keyframes/anchor_02_ep2_climax.png",
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "八点整稳稳喝口水，不过门外那股氪金气息怎么回事？",
+          "start_sec": 0.25,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "calm sip followed by comedic boss arrival chord"
+    },
+    {
+      "shot_id": "shot_09",
+      "scene_id": "scene_09_ep3_cliffhanger_vote_outro",
+      "shot_type": "html_canvas",
+      "duration_sec": 10.5,
+      "prompt": "60FPS HTML5 Canvas Episode 3 Cliffhanger Alert (Pay-to-Win Sect Elder raiding with pricey elixir!) + interactive tactical vote card (1 食堂隐身诀 / 2 配料表打假瞳 / 3 早睡反伤甲) keeping bottom y=900..1080 open for subtitles",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai", "lin_yuan"],
+      "html_entry": "projects/035_modern_cultivation_ep2/design/shot_09_ep2_vote_outro/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "system_ai",
+          "text": "高能预警！氪金宗门长老带着高价神丹来踢馆了！",
+          "start_sec": 0.3,
+          "end_sec": 4.55
+        },
+        {
+          "speaker": "lin_yuan",
+          "text": "第三集你选哪招反杀？评论区扣一二三，关注看我破防长老！",
+          "start_sec": 5.0,
+          "end_sec": 9.95
+        }
+      ],
+      "ambient_sfx": "dramatic cliffhanger chime into upbeat outro chord"
+    }
+  ]
+}

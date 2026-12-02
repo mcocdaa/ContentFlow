@@ -91,6 +91,13 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
 
 ---
 
+### 2026-12-02 · Swarm 四工兵零现金并行交付 Ep035–036（连续短剧第 2–3 集）与 K20 官网自动投稿工具
+
+* **连续短剧第 2–3 集全链路 `¥0` 现金并行交付（排期延展至 `2026-12-12 18:30 CST`，共 `11` 天缓冲存货）**：
+  * **Ep035《零元修仙第2集！早八迟到怎么办？我用凉白开御剑，把氪金宗门全看傻了！》（`projects/035_modern_cultivation_ep2`，`BV1eK1kzMEMM`，`aid=117714467164519`）**：全片 `70.50s`（`4230` 帧 `1920×1080 @ 60.00fps bt709`），`3` 张可灵 `kling-image-v3_0_omni` 2K 锚点一致锁定 Ep034 主角、`5` 镜 `¥0` 智谱 `cogvideox-flash`（均已等比去角标，`shot_03/05/07` 经免费重抽修去偏青过曝）、`4` 幕 `60FPS` HTML5 Canvas 早八调度与竞速 HUD、免版权阳光 BGM（`BV1NB4y1s7zN`，Roa-《Refresh》）与三角色 Edge-TTS `-14.0 LUFS` 混音；双封面明度 `183.44 / 184.20`（暗部 `4.20% / 3.66%`）；`VideoQualityGate` **`98.0 / 100 [S / VIRAL_READY]`**（`0` 阻断）；经官网表单一次提交排期 **`2026-12-11 18:30:00 CST`**，`schedule_after_queue.py --record-readback` 回读确认 **`state=-40`（通过审核，等待发布）**、`含AI生成内容`（`id=1`）、`1005 动画` 及线上双封面（`rgb_mae=1.0314 / 1.0876`）均 `verified=True`（详见 [035 投递文案](../projects/035_modern_cultivation_ep2/delivery/bilibili.md)，本地回执按 `.gitignore` 隔离）。
+  * **Ep036《零元修仙第3集！氪金长老带队踢馆？我用食堂隐身省钱诀，反手把他破防了！》（`projects/036_modern_cultivation_ep3`，`BV1dF1kzGEe6`，`aid=117714534341986`）**：全片 `70.50s`（`4230` 帧 `1920×1080 @ 60.00fps bt709`），`3` 张可灵 2K 锚点、`5` 镜 `¥0` 智谱 `cogvideox-flash`（`shot_03/07` 免费重抽优化质感）、`4` 幕 `60FPS` HTML5 Canvas 食堂隐身雷达与配料表打假审计庭面板、免版权 BGM（`BV1Lg411X7Ce`，LiQWYD-《Feel me》）与三角色 Edge-TTS `-14.0 LUFS` 混音；双封面明度 `184.20 / 186.36`（暗部 `5.08% / 5.51%`）；`VideoQualityGate` **`92.0 / 100 [S / VIRAL_READY]`**（`0` 阻断）；经官网表单提交排期 **`2026-12-12 18:30:00 CST`**，`schedule_after_queue.py --record-readback` 回读确认受理、`state=-1`（复核中）、`含AI生成内容`（`id=1`）、`1005 动画` 及线上双封面（`rgb_mae=0.8202 / 0.8203`）均 `verified=True`（详见 [036 投递文案](../projects/036_modern_cultivation_ep3/delivery/bilibili.md)，本地回执按 `.gitignore` 隔离）。
+  * 两期均实现 **`¥0` 现金且 `0` Yike 积分消耗**（原有 `20` 体验积分完整保留），并将可复用共性官网投稿能力沉淀为下方 `K20`。
+
 ### 2026-12-02 · Ep034《没钱怎么现代修仙？》高流量破圈混合制片交付
 
 * **面向官方年轻男性受众的破圈验证首作（`projects/034_modern_cultivation_discipline_ep1`，`BV1i21vzoEe4`）**：
@@ -245,3 +252,6 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
 * ✅ **K19 — Ep024–029 复盘沉淀：AI 视频 × 60FPS HTML Canvas 混合制片法、多引擎零现金管线、官网投稿避坑升级至 Skills 与路由单测环境隔离修复**
   * **四份 Skill 与仓库 ignore 加固**：升级 `.agents/skills/{viral-meme-innovation,bilibili-viral-studio,bilibili-breakout-radar}/SKILL.md` 及 `.agents/skills/bilibili-viral-studio/references/scheduled-release.md`，正式落地「`20–30%` AI 主镜 + `25–35%` 智谱免费空镜 + `35–50%` 60FPS HTML Canvas UI 动效混插」工业范式、双主角 `4:3` 安全框（`x=240..1680`）与高明度悬疑（Liminal Bright）封面规范、HTML 卡片底部字幕避让区（`y=900..1080`）、官网网页表单 `official_web` 6 项实测避坑清单与黑马母题乘数表；同步在 `.gitignore` 屏蔽 `yike_*.json` / `zhipu_*.json` / `raw_clips_probe.json` / `timeline_60fps.json` 易变云端缓存。
   * **单测环境隔离修复与全量门禁**：修复 `tests/test_core.py::test_video_api_router_does_not_autoselect_stubs` 未清理宿主 Shell 中 `ZHIPU_API_KEY` 等新版环境变量导致的跨测试泄露；全仓严格串行门禁通过（`ruff check cli.py core/ config/ tests/` 全过、`ruff format --check .` `75 files`、`mypy cli.py core/ config/ tests/` `55 source files`、`pytest -v` **`162 passed in 289.45s`**）。
+* ✅ **K20 — 参数化 B 站创作中心官网自动投稿工具（`.agents/skills/bilibili-viral-studio/scripts/official_web_submit.cjs` + 离线单测）**
+  * **共性脚本沉淀**：彻底淘汰逐期手写临时 `scratch/submit_*.cjs` 胶水脚本，在 [official_web_submit.cjs](../.agents/skills/bilibili-viral-studio/scripts/official_web_submit.cjs) 落地 `--project <dir>` / `--meta <json>`、`--schedule-at`、`--category`、默认 `--dry` DOM 全检与 `--submit` 单次投稿；集成 SPA 延迟重载、100% 上传判据（避开 `.v-popover` 浮层误判）、「知道了」遮罩清理、`.ratio_4_3`/`.ratio_16_9`＋「上传封面」切页与 `.cover-upload` 激活态双封面兜底、`.videoup-confirm-modal` 自动确认、跨月日历/双列时间选择、重复提交拦截、`exit 3` 验证码/登录绝不绕过中止、以及 `0o600` 原子写入零 PII `output/creator-reconciliation/official-form.json`；同步更新 [scheduled-release.md](../.agents/skills/bilibili-viral-studio/references/scheduled-release.md)。
+  * **离线单测与真机双验证**：新增 `tests/test_official_web_submit.py`（10 项全离线 Node+Python 联动单测，覆盖 CLI 参数解析、`bilibili.md` 与 Python 解析器一致性、CST 排期换算、表单校验、零 PII `0o600` 回执与验证码 `exit 3` 桩阻断），并在 `Ep035 (BV1eK1kzMEMM)` 与 `Ep036 (BV1dF1kzGEe6)` 真机官网定时排期中实测一次验证通过。

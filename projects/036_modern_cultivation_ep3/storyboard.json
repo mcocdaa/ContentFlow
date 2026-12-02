@@ -1,0 +1,296 @@
+{
+  "episode_id": "ep036",
+  "series_id": "modern_cultivation_discipline",
+  "title": "零元修仙第3集！氪金长老带队踢馆？我用食堂隐身省钱诀，反手把他破防了！",
+  "target_total_duration_sec": 70.55,
+  "hybrid_mix": {
+    "yike_hero_shots": 0,
+    "yike_duration_sec": 0.0,
+    "zhipu_i2v_and_t2v_shots": 5,
+    "zhipu_duration_sec": 25.55,
+    "html_canvas_scenes": 4,
+    "html_canvas_duration_sec": 45.0,
+    "estimated_cash_cost_cny": 0.0
+  },
+  "keyframe_anchors": [
+    {
+      "anchor_id": "anchor_01_ep3_hook",
+      "output_path": "projects/036_modern_cultivation_ep3/assets/keyframes/anchor_01_ep3_hook.png",
+      "reference_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "model": "kling-image-v3_0_omni",
+      "resolution": "2k",
+      "aspect_ratio": "16:9",
+      "prompt": "明媚阳光下的现代校园露天广场喜剧对峙中景：画面右侧为图片1中的年轻男主角林渊（严格保持其五官面容、黑色碎短发、冷静自信琥珀金双眸与干净纯白圆领短袖T恤完全一致），泰然自若单手托着一杯散发清冽天蓝微光的普通凉白开；画面左侧是一位浮夸搞笑的蓄须中年长老，身穿金边深红华丽道袍，正得意洋洋高举一只闪耀夸张紫金星光的高价豪华丹药瓶。晴朗蓝天白云，高明度现代日系喜剧动画电影画风，清晰五指，角色外貌区分明确无重复脸，无任何文字，无水印，无血腥。"
+    },
+    {
+      "anchor_id": "anchor_02_ep3_climax",
+      "output_path": "projects/036_modern_cultivation_ep3/assets/keyframes/anchor_02_ep3_climax.png",
+      "reference_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "model": "kling-image-v3_0_omni",
+      "resolution": "2k",
+      "aspect_ratio": "16:9",
+      "prompt": "严格保持图片1中年轻男主角林渊的五官面容、利落黑色碎短发、琥珀金双眸与干净纯白圆领短袖T恤完全一致。严格单人画面（画面中仅林渊一人，严禁出现分身或第二个人）。晴朗阳光普照的开阔校园广场上，林渊自信挺立，单手稳稳举起透明玻璃凉白开水杯，周身与身后正升腾起璀璨壮丽的青金色螺旋灵气光环与灿烂金丹突破光晕，无数金色星芒在湛蓝晴空下螺旋攀升，衣角与碎发随清风轻扬。高明度现代日系少年热血动画高潮质感，自然五指，无文字，无水印，无血腥。"
+    },
+    {
+      "anchor_id": "anchor_03_ep3_cover",
+      "output_path": "projects/036_modern_cultivation_ep3/assets/keyframes/anchor_03_ep3_cover.png",
+      "reference_image": "projects/034_modern_cultivation_discipline_ep1/assets/keyframes/anchor_01_dorm_aura_hook.png",
+      "model": "kling-image-v3_0_omni",
+      "resolution": "2k",
+      "aspect_ratio": "16:9",
+      "prompt": "高明度晴空动漫封面主视觉，严格保持图片1中年轻男主角林渊的五官面容、利落黑色碎短发、机智自信微笑、琥珀金双眸与纯白圆领短袖T恤完全一致，严格单人出镜。构图铁律：画面左侧48%区域为极其明亮通透的晴朗浅蓝天空与温暖金白色晨光留白，点缀极淡青色灵气光粒（干净开阔留白用于大字封面排版，暗部极少）；画面右侧52%区域描绘林渊阳光站在明亮现代食堂玻璃门口，一手稳举晶莹透明凉白开水杯，另一手优雅托起一枚散发翡翠青金光芒的透明全息真视棱镜光环，周身环绕清澈璀璨的自律灵气丝带。全图明亮通透高饱和，无暗角，自然五指，无任何文字，无水印。"
+    }
+  ],
+  "shots": [
+    {
+      "shot_id": "shot_01",
+      "scene_id": "scene_01_courtyard_elder_confrontation",
+      "shot_type": "i2v",
+      "duration_sec": 5.11,
+      "prompt": "Keep the exact sunlit campus courtyard confrontation from the reference image: on the left the pompous bearded elder in ornate dark-gold and crimson robe dramatically waves his flashy sparkling golden-purple elixir bottle sending glittery sparkles outward, while on the right calm young man Lin Yuan in clean white crewneck t-shirt smoothly lifts his simple clear glass of plain water radiating a crisp azure-cyan pure Qi ring that effortlessly blows away the glitter. High-brightness modern shonen comedy anime animation, zero gore, no text, no watermark.",
+      "location_id": "loc_sunlit_courtyard",
+      "character_ids": ["pay_to_win_elder", "lin_yuan"],
+      "first_frame_path": "projects/036_modern_cultivation_ep3/assets/keyframes/anchor_01_ep3_hook.png",
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "pay_to_win_elder",
+          "text": "狂妄小辈！老夫这瓶二十万大还丹，专治你的白开水！",
+          "start_sec": 0.2,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "dramatic gong hit and flashy glitter chime"
+    },
+    {
+      "shot_id": "shot_02",
+      "scene_id": "scene_02_elder_raid_sales_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.5,
+      "prompt": "60FPS HTML5 Canvas Elder's ¥199,999 Pay-to-Win Supreme Elixir Flashy Sales UI getting intercepted by Zero-Cost System Audit Scan activating live",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["pay_to_win_elder", "system_ai"],
+      "html_entry": "projects/036_modern_cultivation_ep3/design/shot_02_elder_raid_hud/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "pay_to_win_elder",
+          "text": "限时特惠十九万九千九，买丹送光效，今天必须让你服气！",
+          "start_sec": 0.3,
+          "end_sec": 5.25
+        },
+        {
+          "speaker": "system_ai",
+          "text": "检测到天价智商税丹药，零元自律审计扫描已全功率开启！",
+          "start_sec": 5.7,
+          "end_sec": 10.95
+        }
+      ],
+      "ambient_sfx": "flashy popup fanfare cut off by crisp radar scan sweep"
+    },
+    {
+      "shot_id": "shot_03",
+      "scene_id": "scene_03_luxury_elixir_bottle_spin",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright vibrant Japanese anime close-up of an absurdly extravagant ornate golden crystal elixir bottle rotating slowly on a sunlit display stand under bright shimmering spotlights and exaggerated twinkling star glints, sleek glossy glass reflections showing sweet colorful syrup swirling inside, clean crisp modern anime illustration style, zero labels, zero text, no people, no watermarks.",
+      "location_id": "loc_sunlit_courtyard",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "瓶子闪得像舞台灯球，可这股甜腻香精味也太冲了吧！",
+          "start_sec": 0.25,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "sparkly comedic showcase shimmer"
+    },
+    {
+      "shot_id": "shot_04",
+      "scene_id": "scene_04_canteen_stealth_radar_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.5,
+      "prompt": "60FPS HTML5 Canvas Canteen Stealth Money-Saving Radar HUD bypassing pricey traps (Today saved ¥46 -> Total Savings ¥1,380) and activating Ingredient Truth-Eye Vision",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["lin_yuan", "system_ai"],
+      "html_entry": "projects/036_modern_cultivation_ep3/design/shot_04_canteen_stealth/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "先开食堂隐身省钱诀，完美绕开所有高价刺客套餐！",
+          "start_sec": 0.3,
+          "end_sec": 5.35
+        },
+        {
+          "speaker": "system_ai",
+          "text": "今日省下四十六元，总储蓄达一千三百八，真视眼已解锁！",
+          "start_sec": 5.8,
+          "end_sec": 11.0
+        }
+      ],
+      "ambient_sfx": "stealth sonar ping and coin savings chime"
+    },
+    {
+      "shot_id": "shot_05",
+      "scene_id": "scene_05_canteen_pure_water_fountain",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Bright sunlit modern university cafeteria counter anime macro shot: crystal clear sparkling pure water pouring gracefully from a clean gleaming stainless water dispenser into a transparent glass cup sitting next to a wholesome colorful healthy cafeteria meal tray bathed in warm morning sunbeams, fresh glistening water droplets and soft sunlit bokeh, vibrant anime style, zero text, no signs, no people, no watermarks.",
+      "location_id": "loc_sunlit_canteen",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "免费纯净饮水机配清淡荤素餐，这才是顶级修仙伙食！",
+          "start_sec": 0.25,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "crisp pure water pouring sound"
+    },
+    {
+      "shot_id": "shot_06",
+      "scene_id": "scene_06_ingredient_court_expose_hud",
+      "shot_type": "html_canvas",
+      "duration_sec": 11.5,
+      "prompt": "60FPS HTML5 Canvas Courtroom Evidence Exposure Panel dissecting the ¥199,999 elixir (#1 ingredient: White Sugar + Food Flavoring, actual cost ¥3.50!) triggering comedic Elder HP -9999 breakdown",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai", "pay_to_win_elder"],
+      "html_entry": "projects/036_modern_cultivation_ep3/design/shot_06_ingredient_expose/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "system_ai",
+          "text": "配料表真视眼曝光：第一位白砂糖加香精，成本仅三块五！",
+          "start_sec": 0.3,
+          "end_sec": 5.4
+        },
+        {
+          "speaker": "pay_to_win_elder",
+          "text": "不可能！你竟敢公开老夫商业机密，本长老心态崩了！",
+          "start_sec": 5.85,
+          "end_sec": 10.95
+        }
+      ],
+      "ambient_sfx": "gavel slam and comedic HP critical drop buzz"
+    },
+    {
+      "shot_id": "shot_07",
+      "scene_id": "scene_07_comic_star_truth_shockwave",
+      "shot_type": "t2v",
+      "duration_sec": 5.11,
+      "prompt": "Vibrant high-brightness comedic shonen anime impact shot over a bright sunlit wooden courtyard table: a dazzling cheerful shockwave of sparkling golden comic stars, crisp azure-cyan truth light rings, and pure morning sunlight bursts cleanly outward dispersing flashy purple mist in an instant, energetic clean anime visual FX, zero gore, zero text, no people, no watermarks.",
+      "location_id": "loc_sunlit_courtyard",
+      "character_ids": [],
+      "first_frame_path": null,
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "二十万神丹原来是糖水，全宗门弟子当场笑出声来！",
+          "start_sec": 0.25,
+          "end_sec": 4.65
+        }
+      ],
+      "ambient_sfx": "bright comedic sparkle pop and triumphant burst"
+    },
+    {
+      "shot_id": "shot_08",
+      "scene_id": "scene_08_solo_golden_core_aura",
+      "shot_type": "i2v",
+      "duration_sec": 5.11,
+      "prompt": "Keep the exact solo young man Lin Yuan in clean white crewneck t-shirt holding his clear glass of pure water in the bright sunlit courtyard from the reference image. Radiant golden-cyan spiritual energy ribbons and ascending luminous Golden Core halo rings surge dramatically upward around him into the bright sunny blue sky as wind gently ruffles his short dark hair and sparkling light motes climb skyward, triumphant shonen anime climax aura, strictly solo single character, zero gore, no text, no watermark.",
+      "location_id": "loc_sunlit_courtyard",
+      "character_ids": ["lin_yuan"],
+      "first_frame_path": "projects/036_modern_cultivation_ep3/assets/keyframes/anchor_02_ep3_climax.png",
+      "last_frame_path": null,
+      "budget_tier": "free",
+      "preferred_provider": "zhipu_cogvideo",
+      "preferred_model": "cogvideox-flash",
+      "resolution": "720p",
+      "off_peak": true,
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "lin_yuan",
+          "text": "长老捂脸光速逃跑，我的自律金丹居然也在隐隐发烫！",
+          "start_sec": 0.25,
+          "end_sec": 4.7
+        }
+      ],
+      "ambient_sfx": "resonant ascending golden core hum"
+    },
+    {
+      "shot_id": "shot_09",
+      "scene_id": "scene_09_ep4_tribulation_vote_outro",
+      "shot_type": "html_canvas",
+      "duration_sec": 10.5,
+      "prompt": "60FPS HTML5 Canvas Episode 4 Season Finale Cliffhanger (Zero-Cost Golden Core Lightning Tribulation Alert!) + interactive vote card (1 自律避雷针 / 2 暴雨喝热水 / 3 全民省钱大阵) keeping bottom y=900..1080 open for subtitles",
+      "location_id": "loc_html_system_hud",
+      "character_ids": ["system_ai", "lin_yuan"],
+      "html_entry": "projects/036_modern_cultivation_ep3/design/shot_09_tribulation_outro/index.html",
+      "budget_tier": "free",
+      "preferred_provider": "html_canvas",
+      "preferred_model": "playwright_60fps_canvas",
+      "resolution": "1080p",
+      "with_audio": false,
+      "dialogue_lines": [
+        {
+          "speaker": "system_ai",
+          "text": "季终大高能！零元金丹雷劫预警，渡劫倒计时启动！",
+          "start_sec": 0.3,
+          "end_sec": 4.55
+        },
+        {
+          "speaker": "lin_yuan",
+          "text": "大结局怎么硬扛雷劫？评论区扣一二三，关注看我零元结丹！",
+          "start_sec": 5.0,
+          "end_sec": 9.95
+        }
+      ],
+      "ambient_sfx": "dramatic thunder-chime cliffhanger into heroic outro chord"
+    }
+  ]
+}

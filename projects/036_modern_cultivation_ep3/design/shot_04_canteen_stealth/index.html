@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep036 Shot 04 — 食堂隐身省钱诀雷达与真视眼解锁 HUD（60FPS HTML Canvas）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf4fb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="食堂隐身省钱诀雷达面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.5;
+
+      const TRAPS = [
+        { x: -128, y: -96, name: '¥38 网红仙气奶茶', dodgeT: 1.5 },
+        { x: 112, y: -62, name: '¥68 轻奢灵兽沙拉', dodgeT: 3.1 },
+        { x: -64, y: 116, name: '¥12 贴牌瓶装灵泉', dodgeT: 4.6 }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+      function drawEyeIcon(x, y, s, color) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(x - s, y);
+        ctx.quadraticCurveTo(x, y - s * 0.72, x + s, y);
+        ctx.quadraticCurveTo(x, y + s * 0.72, x - s, y);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, s * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(x + s * 0.1, y - s * 0.1, s * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f2f7fd');
+        bg.addColorStop(0.55, '#e6f0fa');
+        bg.addColorStop(1, '#dce9f7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy <= H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Main dashboard strictly above y=876 (y=900..1080 clear for subtitles)
+        const cx = 160, cy = 48, cw = 1600, ch = 824;
+        ctx.shadowColor = 'rgba(15, 35, 66, 0.12)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        rrect(cx, cy, cw, ch, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#bfdbfe';
+        ctx.lineWidth = 2.5;
+        rrect(cx, cy, cw, ch, 26);
+        ctx.stroke();
+
+        // Header
+        const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 96);
+        hdr.addColorStop(0, '#0f172a');
+        hdr.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = hdr;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 96, [26, 26, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#fbbf24';
+        rrect(cx + 42, cy + 27, 12, 42, 4);
+        ctx.fill();
+        txt('食堂隐身省钱诀 · 高价刺客规避雷达 HUD', cx + 70, cy + 60, 34, 900, '#ffffff', 'left');
+
+        const eyeReady = sec >= 6.8;
+        ctx.fillStyle = eyeReady ? '#059669' : '#0284c7';
+        rrect(cx + cw - 348, cy + 23, 304, 50, 12);
+        ctx.fill();
+        txt(eyeReady ? '配料表真视眼 · 已激活！' : '食堂隐身避坑模式运行中', cx + cw - 196, cy + 56, 22, 800, '#ffffff', 'center');
+
+        // Split Panels (y=168..842)
+        const py = cy + 120, ph = 674;
+        const leftW = 736, rightW = cw - 88 - leftW - 32;
+        const leftX = cx + 44, rightX = leftX + leftW + 32;
+
+        // Left: Stealth Radar Box
+        ctx.fillStyle = '#f0f9ff';
+        rrect(leftX, py, leftW, ph, 22);
+        ctx.fill();
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 2.5;
+        rrect(leftX, py, leftW, ph, 22);
+        ctx.stroke();
+
+        txt('实时消费刺客侦测雷达（半径 30 米）', leftX + 32, py + 48, 25, 900, '#0369a1');
+
+        const rcx = leftX + leftW / 2, rcy = py + 318, rMax = 210;
+        // Concentric radar rings
+        [1.0, 0.68, 0.36].forEach(frac => {
+          ctx.strokeStyle = 'rgba(2, 132, 199, 0.25)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(rcx, rcy, rMax * frac, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        // Crosshairs
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(rcx - rMax, rcy); ctx.lineTo(rcx + rMax, rcy);
+        ctx.moveTo(rcx, rcy - rMax); ctx.lineTo(rcx, rcy + rMax);
+        ctx.stroke();
+
+        // Rotating sonar beam
+        const ang = (sec * 1.9) % (Math.PI * 2);
+        ctx.save();
+        ctx.translate(rcx, rcy);
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, rMax, ang - 0.55, ang);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#06b6d4';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * rMax, Math.sin(ang) * rMax);
+        ctx.stroke();
+        ctx.restore();
+
+        // Stealth optimal route spline avoiding red traps
+        const routeProg = ease((sec - 0.8) / 5.0);
+        ctx.save();
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 5;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.moveTo(rcx - 165, rcy + 140);
+        ctx.bezierCurveTo(rcx - 150, rcy + 10, rcx + 15, rcy + 30, rcx + 145, rcy + 95);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Moving Lin Yuan stealth dot along safe path
+        const ptT = routeProg;
+        const lx = rcx - 165 + ptT * 310;
+        const ly = rcy + 140 - Math.sin(ptT * Math.PI) * 95 - ptT * 45;
+        ctx.fillStyle = '#059669';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Plot traps
+        TRAPS.forEach(tr => {
+          const tx = rcx + tr.x, ty = rcy + tr.y;
+          const dodged = sec >= tr.dodgeT;
+          ctx.fillStyle = dodged ? '#94a3b8' : '#dc2626';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = dodged ? '#f1f5f9' : '#fee2e2';
+          rrect(tx - 98, ty - 42, 196, 30, 8);
+          ctx.fill();
+          ctx.strokeStyle = dodged ? '#cbd5e1' : '#fca5a5';
+          ctx.lineWidth = 1.5;
+          rrect(tx - 98, ty - 42, 196, 30, 8);
+          ctx.stroke();
+          txt(dodged ? `${tr.name} [已避]` : tr.name, tx, ty - 21, 16, 800, dodged ? '#64748b' : '#b91c1c', 'center');
+        });
+
+        // Safe target badge at bottom of radar
+        ctx.fillStyle = '#ecfdf5';
+        rrect(leftX + 32, py + 566, leftW - 64, 78, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.5;
+        rrect(leftX + 32, py + 566, leftW - 64, 78, 14);
+        ctx.stroke();
+        txt('锁定安全补给：免费直饮纯净水 + 清淡荤素套餐（¥12）', leftX + leftW / 2, py + 615, 23, 900, '#047857', 'center');
+
+        // Right Column: Savings Ledger + Truth-Eye Unlock
+        const saveProg = ease((sec - 1.2) / 4.4);
+        const todaySave = Math.round(46 * saveProg);
+        const totalSave = Math.round(1260 + 120 * saveProg);
+
+        // Card 1: Today Saved
+        ctx.fillStyle = '#ecfdf5';
+        rrect(rightX, py, rightW, 184, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#6ee7b7';
+        ctx.lineWidth = 2.5;
+        rrect(rightX, py, rightW, 184, 20);
+        ctx.stroke();
+        txt('今日食堂隐身省钱战果', rightX + 34, py + 48, 24, 800, '#047857');
+        txt(`+ ¥ ${todaySave}.00`, rightX + 34, py + 126, 68, 900, '#059669');
+        txt('精准避开 3 个高价消费刺客，灵气反涨 +320！', rightX + 34, py + 164, 22, 700, '#0f766e');
+
+        // Card 2: Total Cumulative Savings (continuous from Ep034 ¥1,260 -> ¥1,380)
+        const c2Y = py + 208;
+        ctx.fillStyle = '#fffbeb';
+        rrect(rightX, c2Y, rightW, 188, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#fcd34d';
+        ctx.lineWidth = 2.5;
+        rrect(rightX, c2Y, rightW, 188, 20);
+        ctx.stroke();
+        txt('零元自律账户累计总储蓄（第1集 ¥1,260 起）', rightX + 34, c2Y + 48, 23, 800, '#b45309');
+        txt(`¥ ${totalSave.toLocaleString('en-US')}`, rightX + 34, c2Y + 128, 68, 900, '#d97706');
+        txt('钱包越鼓，丹田灵气越稳！', rightX + 34, c2Y + 166, 22, 700, '#92400e');
+
+        // Card 3: Truth-Eye Vision Unlock (glows dramatically at sec >= 6.4)
+        const c3Y = c2Y + 212;
+        const eyeIn = ease((sec - 6.0) / 0.6);
+        const eyePulse = eyeReady ? (0.5 + 0.5 * Math.sin((sec - 6.8) * 8.0)) : 0;
+        ctx.fillStyle = eyeReady ? '#0f172a' : '#f8fafc';
+        rrect(rightX, c3Y, rightW, 254, 20);
+        ctx.fill();
+        ctx.strokeStyle = eyeReady ? `rgba(251, 191, 36, ${(0.65 + 0.35 * eyePulse).toFixed(3)})` : '#cbd5e1';
+        ctx.lineWidth = eyeReady ? 4 : 2;
+        rrect(rightX, c3Y, rightW, 254, 20);
+        ctx.stroke();
+
+        drawEyeIcon(rightX + 94, c3Y + 88, 40, eyeReady ? '#38bdf8' : '#94a3b8');
+        ctx.fillStyle = eyeReady ? '#059669' : '#e2e8f0';
+        rrect(rightX + 164, c3Y + 46, 232, 42, 10);
+        ctx.fill();
+        txt(eyeReady ? '隐藏神通已解锁' : '蓄能达标解锁中…', rightX + 280, c3Y + 75, 22, 900, eyeReady ? '#ffffff' : '#475569', 'center');
+
+        txt('【配料表真视眼】', rightX + 156, c3Y + 138, 42, 900, eyeReady ? '#fbbf24' : '#334155');
+        txt(
+          eyeIn > 0.4 ? '穿透华丽包装，一键透视真实成分与出厂成本！' : '累计储蓄突破 ¥1,350 自动觉醒打假瞳术…',
+          rightX + 34,
+          c3Y + 206,
+          24,
+          800,
+          eyeReady ? '#e0f2fe' : '#64748b'
+        );
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>
