@@ -10,6 +10,7 @@ Codifies the shared comparative diagnostic loop across episodes:
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -23,8 +24,16 @@ from config.settings import CONTENTFLOW_ROOT
 from core.auth_vault import STANDARD_USER_AGENT
 from core.quality_gate import VideoQualityGate
 
+
+def _resolve_default_analytics_snapshot() -> Path:
+    env_path = os.environ.get("CONTENTFLOW_ANALYTICS_SNAPSHOT", "").strip()
+    if env_path:
+        return Path(env_path).expanduser()
+    return Path.home() / ".contentflow" / "accounts" / "analytics" / "bilibili_latest.json"
+
+
 BILIBILI_RANKING_V2_URL = "https://api.bilibili.com/x/web-interface/ranking/v2"
-DEFAULT_ANALYTICS_SNAPSHOT = Path("/home/mcocdaa/.contentflow/accounts/analytics/bilibili_latest.json")
+DEFAULT_ANALYTICS_SNAPSHOT = _resolve_default_analytics_snapshot()
 
 DEFAULT_BENCHMARK_RIDS: Dict[str, int] = {
     "dance": 129,
@@ -436,7 +445,11 @@ class CompetitorBenchmarkEngine:
         analytics_json_path: Optional[Union[str, Path]] = None,
     ) -> Dict[str, Any]:
         """Compares post-publish telemetry cohorts (vivid entertainment vs legacy whiteboard) with zero PII."""
-        apath = Path(analytics_json_path) if analytics_json_path is not None else DEFAULT_ANALYTICS_SNAPSHOT
+        if analytics_json_path is not None:
+            apath = Path(analytics_json_path).expanduser()
+        else:
+            env_path = os.environ.get("CONTENTFLOW_ANALYTICS_SNAPSHOT", "").strip()
+            apath = Path(env_path).expanduser() if env_path else DEFAULT_ANALYTICS_SNAPSHOT
         if not apath.exists():
             raise FileNotFoundError(f"Analytics snapshot not found: {apath}")
 
