@@ -12,7 +12,7 @@
   【借物表 (Credits)】
   原创设定｜《全球网速=身价》第 1 集（主角林舟、千兆少爷钱坤、全球网速身价系统）全剧本、角色外观、分镜及 3 幕 60FPS HTML5 Canvas 网速审计、飞行模式免伤结算与投票面板均由 ContentFlow 100% 原创制作。
   视觉生成｜角色一致性 2K 关键帧锚点与双比例高明度封面底图使用旗舰图像模型（可灵 kling-image-v3_0_omni / 通义万相 / 智谱 CogView，待出片后锁定实际模型）生成；6 段动态情景镜头使用云端图生视频模型（智谱 CogVideoX-Flash / 可灵 / 通义万相，待出片后锁定实际模型）并等比去角标，搭配 3 幕确定性 60FPS HTML5 Canvas 系统面板混合装配。
-  背景音乐｜无版权音乐 BGM 致谢：[待装配前运行 `cli.py fetch-bgm` 抓取全新无版权轻快都市喜剧 BGM 后填入原曲名、UP主昵称与 BVID]。
+  背景音乐｜BGM/音频片段致谢：B站 UP主「头秃实验室」作品《Sunset With You – Roa（无版权音乐）│ VLOG、欢快、节奏》（BV1Zq4y1T7TN）。
   配音与字体｜中文角色配音使用 Microsoft Edge TTS（zh-CN-YunxiNeural、zh-CN-XiaoyiNeural、zh-CN-YunjianNeural）自然语速合成；字幕、封面与系统面板字体使用 Noto Sans CJK SC（SIL OFL 1.1）。
 
   【AIGC 标识】依据 GB 45438-2025《人工智能生成合成内容标识办法》声明：本片包含人工智能生成的画面、合成语音与程序化动效，全部角色、网速数值与剧情均为原创都市科幻喜剧虚构。

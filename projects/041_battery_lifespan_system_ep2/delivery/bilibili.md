@@ -12,7 +12,7 @@
   【借物表 (Credits)】
   原创设定｜《手机电量=我的寿命》第 2 集（主角陆明、新反派百瓦快充校霸雷少、图书馆智能插座限流雷达系统）全剧本、角色设定、分镜及 60FPS HTML5 Canvas 插座雷达、限流结算与投票面板均由 ContentFlow 100% 原创制作。
   视觉生成｜角色一致性 2K 关键帧锚点与双比例高明度封面底图基于第 1 集原创角色锚点由可灵 kling-image-v3_0_omni 图生图生成；6 段动态情景镜头使用智谱 CogVideoX-Flash 生成并等比去角标，搭配 3 幕确定性 60FPS HTML5 Canvas 系统面板混合装配。
-  背景音乐｜【待替换为本期实采无版权音乐/BGM】：待运行 `cli.py fetch-bgm` 后回填实际选用的 B站 UP主昵称、无版权音乐曲名与 BVID（禁止与第 1 集重复）。
+  背景音乐｜BGM/音频片段致谢：B站 UP主「无版权音乐口袋」作品《Roa-《Refresh》（无版权音乐）小清新轻快节奏感BGM》（BV1NB4y1s7zN）。
   配音与字体｜中文角色配音使用 Microsoft Edge TTS（zh-CN-YunjianNeural、zh-CN-YunxiNeural、zh-CN-XiaoyiNeural）自然语速合成；字幕、封面与系统面板字体使用 Noto Sans CJK SC（SIL OFL 1.1）。
 
   【AIGC 标识】依据 GB 45438-2025《人工智能生成合成内容标识办法》声明：本片包含人工智能生成的画面、合成语音与程序化动效，全部角色、数值、跳闸喜剧效果与剧情均为原创虚构。
