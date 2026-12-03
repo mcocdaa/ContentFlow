@@ -633,6 +633,49 @@ class BilibiliUploader:
         }
         return result
 
+    def pin_comment(self, aid: int, rpid: int, retry_delay_sec: float = 1.5) -> Dict[str, Any]:
+        """Pins an existing root comment on a Bilibili video (`POST /x/v2/reply/top`)."""
+        if not self.is_authenticated:
+            raise RuntimeError("Bilibili SESSDATA and bili_jct cookies are required for pinning comments")
+
+        api_headers = {
+            "User-Agent": STANDARD_USER_AGENT,
+            "Referer": f"https://www.bilibili.com/video/av{int(aid)}",
+            "Origin": "https://www.bilibili.com",
+            "Accept": "application/json, text/plain, */*",
+        }
+
+        top_json: Optional[Dict[str, Any]] = None
+        top_ok = False
+        for attempt in range(3):
+            top_resp = self.session.post(
+                BILIBILI_REPLY_TOP_URL,
+                data={
+                    "oid": str(int(aid)),
+                    "type": "1",
+                    "rpid": str(int(rpid)),
+                    "action": "1",
+                    "csrf": self.bili_jct,
+                },
+                cookies=self.cookies,
+                headers=api_headers,
+                timeout=20,
+            )
+            top_resp.raise_for_status()
+            top_json = top_resp.json()
+            top_ok = top_json.get("code") == 0
+            if top_ok or top_json.get("code") != -404:
+                break
+            if attempt < 2 and retry_delay_sec > 0:
+                time.sleep(retry_delay_sec)
+
+        return {
+            "aid": int(aid),
+            "rpid": int(rpid),
+            "pinned": top_ok,
+            "top_response": top_json,
+        }
+
     def post_and_pin_comment(self, aid: int, message: str) -> Dict[str, Any]:
         """Posts a comment on a Bilibili video (`POST /x/v2/reply/add`) and pins it (`POST /x/v2/reply/top`)."""
         if not self.is_authenticated:
@@ -666,27 +709,9 @@ class BilibiliUploader:
         top_json: Optional[Dict[str, Any]] = None
         top_ok = False
         if add_ok and rpid is not None:
-            for attempt in range(3):
-                top_resp = self.session.post(
-                    BILIBILI_REPLY_TOP_URL,
-                    data={
-                        "oid": str(int(aid)),
-                        "type": "1",
-                        "rpid": str(rpid),
-                        "action": "1",
-                        "csrf": self.bili_jct,
-                    },
-                    cookies=self.cookies,
-                    headers=api_headers,
-                    timeout=20,
-                )
-                top_resp.raise_for_status()
-                top_json = top_resp.json()
-                top_ok = top_json.get("code") == 0
-                if top_ok or top_json.get("code") != -404:
-                    break
-                if attempt < 2:
-                    time.sleep(1.5)
+            pin_res = self.pin_comment(aid=aid, rpid=int(rpid))
+            top_ok = bool(pin_res.get("pinned"))
+            top_json = pin_res.get("top_response")
 
         return {
             "aid": int(aid),
@@ -1808,13 +1833,20 @@ class MatrixPublisher:
             "platforms": results_by_platform,
         }
 
-    def sync_live_pinned_comments(self) -> List[Dict[str, Any]]:
-        """Syncs and pins `pinned_comment` for newly released public archives that do not yet have one."""
+    def sync_live_pinned_comments(self, dry_run: bool = False) -> List[Dict[str, Any]]:
+        """Verifies live `upper.top` pins via `/x/v2/reply/main` and optionally posts/pins missing or unpinned comments.
+
+        When `dry_run=True`, performs strictly read-only inspection without mutating live replies.
+        All returned records are strictly Zero-PII.
+        """
         from core.analytics import BilibiliAnalytics
 
         analytics = BilibiliAnalytics(vault=self.vault, session=self.session)
         uploader = BilibiliUploader(vault=self.vault, session=self.session, upcdn="txa")
-        if not uploader.is_authenticated:
+        if dry_run:
+            if not analytics.cookies.get("SESSDATA") and not uploader.is_authenticated:
+                raise RuntimeError("Bilibili SESSDATA cookie is required to inspect pinned comments")
+        elif not uploader.is_authenticated:
             raise RuntimeError("Bilibili SESSDATA and bili_jct cookies are required to sync pinned comments")
 
         arc_resp = analytics.fetch_creator_archives(status="pubed", ps=30)
@@ -1860,23 +1892,135 @@ class MatrixPublisher:
 
             aid = int(matched_arc["aid"])
             bvid = str(matched_arc.get("bvid") or "")
-            existing = analytics.fetch_archive_comments(aid, ps=20)
             prefix = pinned_msg[:18]
-            already_present = any(prefix and prefix in str(c.get("message") or "") for c in existing)
-            if already_present:
-                results.append({"project_id": proj_dir.name, "bvid": bvid, "aid": aid, "status": "already_pinned"})
+
+            pin_state = analytics.fetch_archive_pin_state(aid, ps=20)
+            if not pin_state.get("ok"):
+                results.append(
+                    {
+                        "project_id": proj_dir.name,
+                        "bvid": bvid,
+                        "aid": aid,
+                        "status": "check_failed",
+                        "rpid": None,
+                        "pinned": False,
+                        "upper_top_verified": False,
+                        "dry_run": dry_run,
+                        "error": str(pin_state.get("error") or "reply_main_failed"),
+                    }
+                )
+                continue
+
+            upper_top = pin_state.get("upper_top")
+            if isinstance(upper_top, dict) and upper_top.get("rpid") is not None:
+                top_rpid = int(upper_top["rpid"])
+                top_msg = str(upper_top.get("message") or "")
+                results.append(
+                    {
+                        "project_id": proj_dir.name,
+                        "bvid": bvid,
+                        "aid": aid,
+                        "status": "already_pinned",
+                        "rpid": top_rpid,
+                        "pinned": True,
+                        "upper_top_verified": True,
+                        "matches_expected": bool(prefix and prefix in top_msg),
+                        "dry_run": dry_run,
+                    }
+                )
+                continue
+
+            root_comments = pin_state.get("root_comments") or []
+            existing_root: Optional[Dict[str, Any]] = None
+            matches_expected_root = False
+            for comment in root_comments:
+                c_msg = str(comment.get("message") or "")
+                if prefix and prefix in c_msg and comment.get("is_upper") is not False:
+                    existing_root = comment
+                    matches_expected_root = True
+                    break
+            if existing_root is None:
+                for comment in root_comments:
+                    if comment.get("is_upper") is True:
+                        existing_root = comment
+                        matches_expected_root = False
+                        break
+
+            if existing_root is not None and existing_root.get("rpid") is not None:
+                existing_rpid = int(existing_root["rpid"])
+                if dry_run:
+                    results.append(
+                        {
+                            "project_id": proj_dir.name,
+                            "bvid": bvid,
+                            "aid": aid,
+                            "status": "unpinned",
+                            "rpid": existing_rpid,
+                            "added": False,
+                            "pinned": False,
+                            "upper_top_verified": False,
+                            "matches_expected": matches_expected_root,
+                            "dry_run": True,
+                            "planned_action": "pin_existing",
+                        }
+                    )
+                    continue
+
+                pin_existing_res = uploader.pin_comment(aid=aid, rpid=existing_rpid)
+                pinned_ok = bool(pin_existing_res.get("pinned"))
+                results.append(
+                    {
+                        "project_id": proj_dir.name,
+                        "bvid": bvid,
+                        "aid": aid,
+                        "status": "pinned_existing" if pinned_ok else "unpinned",
+                        "rpid": existing_rpid,
+                        "added": False,
+                        "pinned": pinned_ok,
+                        "upper_top_verified": pinned_ok,
+                        "matches_expected": matches_expected_root,
+                        "dry_run": False,
+                    }
+                )
+                continue
+
+            if dry_run:
+                results.append(
+                    {
+                        "project_id": proj_dir.name,
+                        "bvid": bvid,
+                        "aid": aid,
+                        "status": "missing",
+                        "rpid": None,
+                        "added": False,
+                        "pinned": False,
+                        "upper_top_verified": False,
+                        "dry_run": True,
+                        "planned_action": "post_and_pin",
+                    }
+                )
                 continue
 
             pin_res = uploader.post_and_pin_comment(aid=aid, message=pinned_msg)
+            added_ok = bool(pin_res.get("added"))
+            pinned_ok = bool(pin_res.get("pinned"))
+            if pinned_ok:
+                post_status = "pinned_now"
+            elif added_ok:
+                post_status = "comment_posted_only"
+            else:
+                post_status = "post_failed"
             results.append(
                 {
                     "project_id": proj_dir.name,
                     "bvid": bvid,
                     "aid": aid,
-                    "status": "pinned_now" if pin_res.get("pinned") else "comment_posted_only",
+                    "status": post_status,
                     "rpid": pin_res.get("rpid"),
-                    "added": bool(pin_res.get("added")),
-                    "pinned": bool(pin_res.get("pinned")),
+                    "added": added_ok,
+                    "pinned": pinned_ok,
+                    "upper_top_verified": pinned_ok,
+                    "dry_run": False,
                 }
             )
         return results

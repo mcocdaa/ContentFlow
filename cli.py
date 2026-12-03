@@ -698,20 +698,67 @@ def cmd_analytics(args):
     return 0
 
 
-def cmd_sync_pins(args):
-    """Automatically posts and pins pinned_comment on newly opened public Bilibili videos."""
+def _configure_sync_pins_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Inspect actual upper.top pin status without posting or pinning live comments",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output structured Zero-PII JSON report to stdout",
+    )
+    return parser
+
+
+def cmd_sync_pins(args: Any) -> int:
+    """Verifies live `upper.top` pin status and optionally posts/pins saved comments on public Bilibili videos."""
     from core.publisher import MatrixPublisher
 
+    if isinstance(args, (list, tuple)):
+        parsed_args = _configure_sync_pins_parser(argparse.ArgumentParser(prog="sync-pins")).parse_args(list(args))
+    else:
+        parsed_args = args
+
+    dry_run = bool(getattr(parsed_args, "dry_run", False))
     pub = MatrixPublisher()
     try:
-        items = pub.sync_live_pinned_comments()
+        items = pub.sync_live_pinned_comments(dry_run=dry_run)
     except Exception as exc:
-        print(f"[-] sync-pins failed: {exc}")
+        print(f"[-] sync-pins failed: {type(exc).__name__}: {exc}")
         return 1
 
-    print(f"[+] Checked public Bilibili archives ({len(items)} project match(es)):")
+    if bool(getattr(parsed_args, "json", False)):
+        status_counts: dict[str, int] = {}
+        for item in items:
+            st = str(item.get("status") or "unknown")
+            status_counts[st] = status_counts.get(st, 0) + 1
+        print(
+            json.dumps(
+                {
+                    "dry_run": dry_run,
+                    "matched_count": len(items),
+                    "status_counts": status_counts,
+                    "items": items,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    mode_prefix = "[DRY-RUN] " if dry_run else ""
+    print(f"[+] {mode_prefix}Checked public Bilibili archives ({len(items)} project match(es)):")
     for item in items:
-        print(f"    • {item['project_id']} [{item['bvid']}]: {item['status']} (aid={item['aid']})")
+        details: list[str] = [f"aid={item['aid']}"]
+        if item.get("rpid") is not None:
+            details.append(f"rpid={item['rpid']}")
+        if item.get("planned_action"):
+            details.append(f"planned={item['planned_action']}")
+        elif item.get("error"):
+            details.append(f"error={item['error']}")
+        print(f"    • {item['project_id']} [{item['bvid']}]: {item['status']} ({', '.join(details)})")
     return 0
 
 
@@ -921,10 +968,20 @@ def cmd_benchmark(args):
 
 
 def _configure_breakout_radar_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    from core.breakout_radar import RADAR_QUERY_PRESETS
+
     parser.add_argument(
         "--queries",
-        default="AI博弈实验,AI开源工具,AI动画短剧,AI科幻短片",
-        help="Comma-separated Bilibili WBI search queries",
+        default=None,
+        help="Optional comma-separated Bilibili WBI search queries (overrides --preset)",
+    )
+    parser.add_argument(
+        "--preset",
+        default="default",
+        choices=list(RADAR_QUERY_PRESETS.keys()),
+        help=(
+            "Built-in search query preset: default or anime_short (原创动画,脑洞动画,系统流动画,搞笑动画短片,AI漫剧)"
+        ),
     )
     parser.add_argument(
         "--max-followers",
@@ -943,6 +1000,12 @@ def _configure_breakout_radar_parser(parser: argparse.ArgumentParser) -> argpars
         type=int,
         default=45,
         help="Minimum video duration in seconds (default: 45)",
+    )
+    parser.add_argument(
+        "--max-age-days",
+        type=float,
+        default=None,
+        help="Optional maximum video age in days to filter out older videos (e.g. 90)",
     )
     parser.add_argument(
         "--limit",
@@ -999,15 +1062,28 @@ def cmd_breakout_radar(args: Any) -> int:
 
     radar_report: dict[str, Any] | None = None
     if not horse_race_only:
-        raw_queries = str(getattr(parsed_args, "queries", "") or "")
-        query_list = [q.strip() for q in re.split(r"[,，]", raw_queries) if q.strip()]
-        radar_report = engine.scan_dark_horses(
-            queries=query_list or None,
-            max_followers=int(getattr(parsed_args, "max_followers", 50000)),
-            min_views=int(getattr(parsed_args, "min_views", 30000)),
-            min_duration_sec=int(getattr(parsed_args, "min_duration", 45)),
-            per_query_limit=int(getattr(parsed_args, "limit", 12)),
-        )
+        raw_queries = getattr(parsed_args, "queries", None)
+        query_list: list[str] | None = None
+        if raw_queries:
+            parsed_q = [q.strip() for q in re.split(r"[,，]", str(raw_queries)) if q.strip()]
+            if parsed_q:
+                query_list = parsed_q
+        preset_name = str(getattr(parsed_args, "preset", "default") or "default").strip().lower()
+        raw_max_age = getattr(parsed_args, "max_age_days", None)
+        max_age_days = float(raw_max_age) if raw_max_age is not None else None
+        try:
+            radar_report = engine.scan_dark_horses(
+                queries=query_list,
+                max_followers=int(getattr(parsed_args, "max_followers", 50000)),
+                min_views=int(getattr(parsed_args, "min_views", 30000)),
+                min_duration_sec=int(getattr(parsed_args, "min_duration", 45)),
+                per_query_limit=int(getattr(parsed_args, "limit", 12)),
+                max_age_days=max_age_days,
+                preset=preset_name,
+            )
+        except ValueError as exc:
+            print(f"[-] breakout-radar invalid arguments: {exc}")
+            return 1
 
     horse_race_report: dict[str, Any] | None = None
     if horse_race_only:
@@ -1278,7 +1354,7 @@ def cmd_plan_production(args: argparse.Namespace) -> int:
     return 0
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -1458,8 +1534,10 @@ def main():
 
     # sync-pins
     p_pins = subparsers.add_parser(
-        "sync-pins", help="Post and pin saved shareholder comments on newly opened Bilibili videos"
+        "sync-pins",
+        help="Verify upper.top pins and post/pin saved comments on newly opened Bilibili videos",
     )
+    _configure_sync_pins_parser(p_pins)
     p_pins.set_defaults(func=cmd_sync_pins)
 
     # quality-check
@@ -1613,6 +1691,11 @@ def main():
     p_pp.add_argument("--json", action="store_true", help="Output structured JSON plan to stdout")
     p_pp.set_defaults(func=cmd_plan_production)
 
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
     return args.func(args)
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
@@ -25,9 +26,12 @@ BILIBILI_RELATION_STAT_URL = "https://api.bilibili.com/x/relation/stat"
 BILIBILI_MEMBER_ARCHIVES_URL = "https://member.bilibili.com/x/web/archives"
 BILIBILI_ARCHIVE_DIAGNOSE_URL = "https://member.bilibili.com/x/web/data/archive_diagnose/compare"
 BILIBILI_REPLY_LIST_URL = "https://api.bilibili.com/x/v2/reply"
+BILIBILI_REPLY_MAIN_URL = "https://api.bilibili.com/x/v2/reply/main"
 BILIBILI_VIEW_URL = "https://api.bilibili.com/x/web-interface/view"
 BILIBILI_POPULAR_URL = "https://api.bilibili.com/x/web-interface/popular"
 BILIBILI_RANKING_V2_URL = "https://api.bilibili.com/x/web-interface/ranking/v2"
+
+_MENTION_RE = re.compile(r"@[\w\-\.\u4e00-\u9fff]+")
 
 PARTITION_RIDS: Dict[str, int] = {
     "douga": 1,  # 动画 / MMD·3D / 手书
@@ -362,6 +366,125 @@ class BilibiliAnalytics:
         except Exception:
             return []
         return comments
+
+    def fetch_archive_pin_state(self, aid: int, ps: int = 20) -> Dict[str, Any]:
+        """Inspects actual `upper.top` pin status and root comments via `/x/v2/reply/main` (Zero-PII)."""
+        if not aid:
+            return {
+                "ok": False,
+                "aid": 0,
+                "upper_top": None,
+                "root_comments": [],
+                "error": "missing_aid",
+            }
+
+        try:
+            resp = self.session.get(
+                BILIBILI_REPLY_MAIN_URL,
+                params={
+                    "type": "1",
+                    "oid": str(int(aid)),
+                    "mode": "3",
+                    "next": "0",
+                    "ps": str(max(1, int(ps))),
+                },
+                cookies=self.cookies,
+                headers=self._headers(f"https://www.bilibili.com/video/av{int(aid)}"),
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                return {
+                    "ok": False,
+                    "aid": int(aid),
+                    "upper_top": None,
+                    "root_comments": [],
+                    "error": f"http_{resp.status_code}",
+                }
+            body = resp.json()
+            api_code = int(body.get("code") or 0)
+            if api_code != 0:
+                return {
+                    "ok": False,
+                    "aid": int(aid),
+                    "upper_top": None,
+                    "root_comments": [],
+                    "error": f"api_code_{api_code}",
+                }
+            raw_data = body.get("data")
+            data: Dict[str, Any] = raw_data if isinstance(raw_data, dict) else {}
+        except Exception as exc:
+            return {
+                "ok": False,
+                "aid": int(aid),
+                "upper_top": None,
+                "root_comments": [],
+                "error": type(exc).__name__,
+            }
+
+        raw_upper = data.get("upper")
+        upper_obj: Dict[str, Any] = raw_upper if isinstance(raw_upper, dict) else {}
+        raw_top_container = data.get("top")
+        top_obj: Dict[str, Any] = raw_top_container if isinstance(raw_top_container, dict) else {}
+
+        raw_top = upper_obj.get("top")
+        if not isinstance(raw_top, dict) or raw_top.get("rpid") is None:
+            fallback_top = top_obj.get("upper")
+            raw_top = fallback_top if isinstance(fallback_top, dict) and fallback_top.get("rpid") is not None else None
+
+        # Compare UP mid strictly in memory for boolean `is_upper` tagging; never serialize mid/uid/uname.
+        upper_mid_raw = upper_obj.get("mid")
+        if upper_mid_raw is None:
+            upper_mid_raw = self.cookies.get("DedeUserID")
+        upper_mid_str = str(upper_mid_raw or "").strip()
+
+        upper_top: Optional[Dict[str, Any]] = None
+        if isinstance(raw_top, dict) and raw_top.get("rpid") is not None:
+            try:
+                top_rpid = int(raw_top["rpid"])
+            except (TypeError, ValueError):
+                top_rpid = 0
+            if top_rpid > 0:
+                top_content = raw_top.get("content")
+                top_msg_raw = str(top_content.get("message") or "") if isinstance(top_content, dict) else ""
+                upper_top = {
+                    "rpid": top_rpid,
+                    "message": _MENTION_RE.sub("", top_msg_raw).strip(),
+                }
+
+        root_comments: List[Dict[str, Any]] = []
+        for reply in data.get("replies") or []:
+            if not isinstance(reply, dict) or reply.get("rpid") is None:
+                continue
+            try:
+                reply_rpid = int(reply["rpid"])
+            except (TypeError, ValueError):
+                continue
+            if reply_rpid <= 0:
+                continue
+            member_obj = reply.get("member") if isinstance(reply.get("member"), dict) else {}
+            r_mid_raw = reply.get("mid") if reply.get("mid") is not None else member_obj.get("mid")
+            r_mid_str = str(r_mid_raw or "").strip()
+            is_upper: Optional[bool]
+            if upper_mid_str and r_mid_str:
+                is_upper = r_mid_str == upper_mid_str
+            else:
+                is_upper = None
+            content_obj = reply.get("content")
+            msg_raw = str(content_obj.get("message") or "") if isinstance(content_obj, dict) else ""
+            root_comments.append(
+                {
+                    "rpid": reply_rpid,
+                    "message": _MENTION_RE.sub("", msg_raw).strip(),
+                    "is_upper": is_upper,
+                }
+            )
+
+        return {
+            "ok": True,
+            "aid": int(aid),
+            "upper_top": upper_top,
+            "root_comments": root_comments,
+        }
 
     def fetch_trending_radar(self, limit: int = 5) -> Dict[str, List[Dict[str, Any]]]:
         """Scans Bilibili Popular and Partition Rankings (Anime/MMD, Tech/AI, Dance)."""

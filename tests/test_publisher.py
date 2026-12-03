@@ -708,10 +708,22 @@ def test_sync_live_pinned_comments(tmp_path: Path, monkeypatch: pytest.MonkeyPat
             ]
         }
 
-    def fake_fetch_comments(self: Any, aid: int, ps: int = 20) -> List[Dict[str, Any]]:
+    def fake_fetch_pin_state(self: Any, aid: int, ps: int = 20) -> Dict[str, Any]:
         if aid == 10010:
-            return [{"rpid": 555, "message": "报告各位赛博股东，第10期置顶测试评论内容"}]
-        return [{"rpid": 556, "message": "普通路人评论"}]
+            return {
+                "ok": True,
+                "aid": aid,
+                "upper_top": {"rpid": 555, "message": "报告各位赛博股东，第10期置顶测试评论内容"},
+                "root_comments": [
+                    {"rpid": 555, "message": "报告各位赛博股东，第10期置顶测试评论内容", "is_upper": True}
+                ],
+            }
+        return {
+            "ok": True,
+            "aid": aid,
+            "upper_top": None,
+            "root_comments": [{"rpid": 556, "message": "普通路人评论", "is_upper": False}],
+        }
 
     pinned_calls: List[Dict[str, Any]] = []
 
@@ -720,7 +732,7 @@ def test_sync_live_pinned_comments(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         return {"rpid": 777888, "added": True, "pinned": True}
 
     monkeypatch.setattr(analytics_mod.BilibiliAnalytics, "fetch_creator_archives", fake_fetch_archives)
-    monkeypatch.setattr(analytics_mod.BilibiliAnalytics, "fetch_archive_comments", fake_fetch_comments)
+    monkeypatch.setattr(analytics_mod.BilibiliAnalytics, "fetch_archive_pin_state", fake_fetch_pin_state)
     monkeypatch.setattr(BilibiliUploader, "post_and_pin_comment", fake_post_and_pin)
 
     mp = MatrixPublisher(projects_dir=tmp_path, vault=vault)
@@ -728,6 +740,7 @@ def test_sync_live_pinned_comments(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
     by_proj = {item["project_id"]: item for item in sync_results}
     assert by_proj["010_already_pinned"]["status"] == "already_pinned"
+    assert by_proj["010_already_pinned"]["upper_top_verified"] is True
     assert by_proj["011_needs_pin"]["status"] == "pinned_now"
     assert by_proj["011_needs_pin"]["pinned"] is True
     assert by_proj["011_needs_pin"]["rpid"] == 777888

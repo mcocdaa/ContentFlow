@@ -15,10 +15,12 @@ import pytest
 import cli
 from config.settings import CONTENTFLOW_ROOT
 from core.breakout_radar import (
+    ANIME_SHORT_RADAR_QUERIES,
     BILIBILI_NAV_URL,
     BILIBILI_RELATION_STAT_URL,
     BILIBILI_VIEW_URL,
     BILIBILI_WBI_SEARCH_URL,
+    RADAR_QUERY_PRESETS,
     BreakoutRadarEngine,
     analyze_title_structure,
     classify_creator_tier,
@@ -704,3 +706,315 @@ def test_cli_breakout_radar_horse_race_smoke(tmp_path: Path, monkeypatch: pytest
     assert "12345678" not in proc.stdout
     assert "LeakOwner" not in proc.stdout
     assert time.time() > 0
+
+
+def test_scan_dark_horses_max_age_days_filters_old_videos_and_skips_relation_lookup(tmp_path: Path) -> None:
+    """Verifies `--max-age-days` excludes stale videos before `/x/relation/stat` and records stats/Markdown cleanly."""
+    now_ts = 1_800_000_000.0
+    search_results: Dict[str, List[Dict[str, Any]]] = {
+        "原创动画": [
+            {"bvid": "BV1FRESH10D", "title": "【原创动画】10天前新黑马：手机电量变寿命？"},
+            {"bvid": "BV1EDGE90D", "title": "脑洞动画：刚好90天边界样本还能进榜吗？"},
+            {"bvid": "BV1OLD180D", "title": "原创动画：半年前的多年前老视频应被过滤"},
+            {"bvid": "BV1NOPUB00", "title": "原创动画：缺失发布时间戳样本应被过滤"},
+        ]
+    }
+    view_details: Dict[str, Dict[str, Any]] = {
+        "BV1FRESH10D": {
+            "bvid": "BV1FRESH10D",
+            "title": "【原创动画】10天前新黑马：手机电量变寿命？ @LeakCreator1",
+            "duration": 95,
+            "pubdate": int(now_ts - 10 * 86400),
+            "tname": "短片·手书",
+            "tid": 47,
+            "owner": {"mid": 70001, "name": "SecretFreshCreator"},
+            "stat": {
+                "view": 150_000,
+                "like": 12_000,
+                "coin": 4_000,
+                "favorite": 6_000,
+                "share": 1_500,
+                "danmaku": 800,
+                "reply": 500,
+            },
+        },
+        "BV1EDGE90D": {
+            "bvid": "BV1EDGE90D",
+            "title": "脑洞动画：刚好90天边界样本还能进榜吗？",
+            "duration": 80,
+            "pubdate": int(now_ts - 90 * 86400),
+            "tname": "短片·手书",
+            "tid": 47,
+            "owner": {"mid": 70002, "name": "SecretEdgeCreator"},
+            "stat": {
+                "view": 65_000,
+                "like": 3_000,
+                "coin": 900,
+                "favorite": 1_800,
+                "share": 350,
+                "danmaku": 220,
+                "reply": 150,
+            },
+        },
+        "BV1OLD180D": {
+            "bvid": "BV1OLD180D",
+            "title": "原创动画：半年前的多年前老视频应被过滤",
+            "duration": 120,
+            "pubdate": int(now_ts - 180 * 86400),
+            "tname": "短片·手书",
+            "tid": 47,
+            "owner": {"mid": 70007, "name": "SecretOldCreator"},
+            "stat": {
+                "view": 900_000,
+                "like": 50_000,
+                "coin": 15_000,
+                "favorite": 25_000,
+                "share": 4_000,
+                "danmaku": 3_000,
+                "reply": 2_000,
+            },
+        },
+        "BV1NOPUB00": {
+            "bvid": "BV1NOPUB00",
+            "title": "原创动画：缺失发布时间戳样本应被过滤",
+            "duration": 100,
+            "pubdate": 0,
+            "tname": "短片·手书",
+            "tid": 47,
+            "owner": {"mid": 70008, "name": "SecretNoPubCreator"},
+            "stat": {
+                "view": 120_000,
+                "like": 6_000,
+                "coin": 1_000,
+                "favorite": 2_000,
+                "share": 400,
+                "danmaku": 200,
+                "reply": 100,
+            },
+        },
+    }
+    relation_stats: Dict[int, Any] = {
+        70001: 950,
+        70002: 4_500,
+        70007: 1_200,
+        70008: 1_500,
+    }
+
+    stub = _StubRadarSession(search_results, view_details, relation_stats)
+    engine = BreakoutRadarEngine(
+        root_dir=tmp_path,
+        cookies={"SESSDATA": "secret_radar_cookie"},
+        session=stub,  # type: ignore[arg-type]
+        request_delay_sec=0.0,
+    )
+
+    report = engine.scan_dark_horses(
+        queries=["原创动画"],
+        max_followers=50_000,
+        min_views=30_000,
+        min_duration_sec=45,
+        max_age_days=90,
+        now_ts=now_ts,
+    )
+    assert report["filters"]["max_age_days"] == 90.0
+    assert report["scan_stats"]["filtered_too_old"] == 2
+    assert report["scan_stats"]["confirmed_dark_horses"] == 2
+    assert [c["bvid"] for c in report["candidates"]] == ["BV1FRESH10D", "BV1EDGE90D"]
+    # Old and missing-pubdate videos MUST be pruned before hitting /x/relation/stat
+    assert 70007 not in stub.relation_calls
+    assert 70008 not in stub.relation_calls
+
+    md = engine.format_radar_markdown(report, None)
+    assert "`age <= 90d`" in md
+    assert "too_old=2" in md
+
+    forbidden_pii = [
+        "70001",
+        "70002",
+        "70007",
+        "70008",
+        "SecretFreshCreator",
+        "SecretEdgeCreator",
+        "SecretOldCreator",
+        "SecretNoPubCreator",
+        "LeakCreator1",
+        "secret_radar_cookie",
+    ]
+    _assert_no_pii_keys_or_values(report, forbidden_pii)
+    for bad in forbidden_pii:
+        assert bad not in md
+    assert "@" not in md
+
+    with pytest.raises(ValueError, match="max_age_days"):
+        engine.scan_dark_horses(queries=["原创动画"], max_age_days=0, now_ts=now_ts)
+    with pytest.raises(ValueError, match="max_age_days"):
+        engine.scan_dark_horses(queries=["原创动画"], max_age_days=-7, now_ts=now_ts)
+
+
+def test_scan_dark_horses_presets_anime_short_override_and_validation(tmp_path: Path) -> None:
+    """Verifies `anime_short` preset queries, `anime_short` track bucketing, query override, and invalid preset error."""
+    expected_anime = ("原创动画", "脑洞动画", "系统流动画", "搞笑动画短片", "AI漫剧")
+    assert ANIME_SHORT_RADAR_QUERIES == expected_anime
+    assert RADAR_QUERY_PRESETS["anime_short"] == expected_anime
+
+    now_ts = 1_800_000_000.0
+    search_results: Dict[str, List[Dict[str, Any]]] = {
+        "原创动画": [{"bvid": "BV1ANIME01", "title": "系统流动画短片：“电量剩1%？”我靠省电反杀满电富少！"}],
+        "脑洞动画": [],
+        "系统流动画": [],
+        "搞笑动画短片": [],
+        "AI漫剧": [],
+        "自定义词": [],
+    }
+    view_details: Dict[str, Dict[str, Any]] = {
+        "BV1ANIME01": {
+            "bvid": "BV1ANIME01",
+            "title": "系统流动画短片：“电量剩1%？”我靠省电反杀满电富少！",
+            "duration": 72,
+            "pubdate": int(now_ts - 6 * 86400),
+            "tname": "短片·手书",
+            "tid": 47,
+            "owner": {"mid": 81001, "name": "SecretAnimeCreator"},
+            "stat": {
+                "view": 110_000,
+                "like": 9_000,
+                "coin": 3_100,
+                "favorite": 5_400,
+                "share": 1_100,
+                "danmaku": 650,
+                "reply": 420,
+            },
+        }
+    }
+    relation_stats: Dict[int, Any] = {81001: 2_300}
+
+    stub = _StubRadarSession(search_results, view_details, relation_stats)
+    engine = BreakoutRadarEngine(
+        root_dir=tmp_path,
+        cookies={},
+        session=stub,  # type: ignore[arg-type]
+        request_delay_sec=0.0,
+    )
+
+    report = engine.scan_dark_horses(preset="anime_short", max_age_days=90, now_ts=now_ts)
+    assert stub.search_calls == list(expected_anime)
+    assert report["preset"] == "anime_short"
+    assert report["queries"] == list(expected_anime)
+    assert len(report["candidates"]) == 1
+    assert report["candidates"][0]["title_analysis"]["track_bucket"] == "anime_short"
+    md = engine.format_radar_markdown(report, None)
+    assert "- **Preset**: `anime_short`" in md
+    _assert_no_pii_keys_or_values(report, ["81001", "SecretAnimeCreator"])
+
+    # Explicit queries override preset queries
+    stub.search_calls.clear()
+    override_report = engine.scan_dark_horses(queries=["自定义词"], preset="anime_short", now_ts=now_ts)
+    assert stub.search_calls == ["自定义词"]
+    assert override_report["queries"] == ["自定义词"]
+
+    # StudioPack default queries still work with preset="default"
+    pack_engine = BreakoutRadarEngine(
+        root_dir=tmp_path,
+        cookies={},
+        session=stub,  # type: ignore[arg-type]
+        request_delay_sec=0.0,
+        studio_pack=StudioPack(radar={"queries": ["自定义词"]}),
+    )
+    assert pack_engine.resolve_preset_queries("default") == ("自定义词",)
+    assert pack_engine.resolve_preset_queries("anime_short") == expected_anime
+
+    with pytest.raises(ValueError, match="Unknown radar preset"):
+        engine.scan_dark_horses(preset="nonexistent_preset", now_ts=now_ts)
+
+
+def test_cli_breakout_radar_preset_and_max_age_days_mocked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """Verifies CLI `--preset anime_short` + `--max-age-days 90` forwarding without live HTTP calls."""
+    parser = cli.build_parser()
+    parsed = parser.parse_args(["breakout-radar", "--preset", "anime_short", "--max-age-days", "90", "--json"])
+    assert parsed.command == "breakout-radar"
+    assert parsed.preset == "anime_short"
+    assert parsed.max_age_days == 90.0
+    assert parsed.queries is None
+
+    captured: Dict[str, Any] = {}
+
+    def fake_scan(
+        self: Any,
+        queries: Any = None,
+        max_followers: int = 50000,
+        min_views: int = 30000,
+        min_duration_sec: int = 45,
+        per_query_limit: int = 12,
+        top_n: int = 15,
+        now_ts: Any = None,
+        max_age_days: Any = None,
+        preset: Any = None,
+    ) -> Dict[str, Any]:
+        if max_age_days is not None and float(max_age_days) <= 0:
+            raise ValueError("max_age_days must be > 0")
+        captured.update(
+            {
+                "queries": queries,
+                "max_followers": max_followers,
+                "min_views": min_views,
+                "min_duration_sec": min_duration_sec,
+                "per_query_limit": per_query_limit,
+                "max_age_days": max_age_days,
+                "preset": preset,
+            }
+        )
+        return {
+            "generated_at": "2026-12-03T00:00:00+00:00",
+            "preset": preset or "default",
+            "queries": list(ANIME_SHORT_RADAR_QUERIES),
+            "filters": {
+                "max_followers": max_followers,
+                "min_views": min_views,
+                "min_duration_sec": min_duration_sec,
+                "max_age_days": max_age_days,
+                "per_query_limit": per_query_limit,
+                "top_n": top_n,
+            },
+            "scan_stats": {
+                "total_search_hits": 0,
+                "unique_bvids_scanned": 0,
+                "unique_creators_queried": 0,
+                "confirmed_dark_horses": 0,
+                "returned_count": 0,
+                "view_fetch_failed": 0,
+                "follower_lookup_failed": 0,
+                "filtered_high_follower": 0,
+                "filtered_low_views": 0,
+                "filtered_short_duration": 0,
+                "filtered_too_old": 0,
+                "query_errors": [],
+            },
+            "candidates": [],
+            "pattern_insights": {"sample_size": 0, "recommendations": []},
+        }
+
+    import core.breakout_radar as radar_mod
+
+    monkeypatch.setattr(cli, "CONTENTFLOW_ROOT", tmp_path)
+    monkeypatch.setattr(radar_mod, "DEFAULT_ANALYTICS_SNAPSHOT", tmp_path / "missing_snap.json")
+    monkeypatch.setattr(radar_mod.AuthVault, "load_bilibili_cookies", lambda self: {})
+    monkeypatch.setattr(BreakoutRadarEngine, "scan_dark_horses", fake_scan)
+
+    rc = cli.cmd_breakout_radar(["--preset", "anime_short", "--max-age-days", "90", "--json"])
+    assert rc == 0
+    assert captured["queries"] is None
+    assert captured["preset"] == "anime_short"
+    assert captured["max_age_days"] == 90.0
+
+    out = json.loads(capsys.readouterr().out)
+    assert out["radar"]["preset"] == "anime_short"
+    assert out["radar"]["filters"]["max_age_days"] == 90.0
+    assert out["radar"]["queries"] == list(ANIME_SHORT_RADAR_QUERIES)
+    _assert_no_pii_keys_or_values(out, ["SESSDATA", "bili_jct"])
+
+    # Non-positive --max-age-days returns non-zero cleanly
+    rc_bad = cli.cmd_breakout_radar(["--max-age-days", "0"])
+    assert rc_bad == 1
+    assert "invalid arguments" in capsys.readouterr().out

@@ -51,6 +51,17 @@ DEFAULT_RADAR_QUERIES: Tuple[str, ...] = (
     "AI动画短剧",
     "AI科幻短片",
 )
+ANIME_SHORT_RADAR_QUERIES: Tuple[str, ...] = (
+    "原创动画",
+    "脑洞动画",
+    "系统流动画",
+    "搞笑动画短片",
+    "AI漫剧",
+)
+RADAR_QUERY_PRESETS: Dict[str, Tuple[str, ...]] = {
+    "default": DEFAULT_RADAR_QUERIES,
+    "anime_short": ANIME_SHORT_RADAR_QUERIES,
+}
 DEFAULT_ANALYTICS_SNAPSHOT = Path.home() / ".contentflow" / "accounts" / "analytics" / "bilibili_latest.json"
 
 HORSE_RACE_CORE_TRACKS: Tuple[str, ...] = (
@@ -98,6 +109,11 @@ _TRACK_BUCKET_RULES: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = 
         "ai_persona_comedy",
         ("角色喜剧", "合租", "法庭", "抢麦", "情景剧", "短剧", "小剧场", "修仙", "热舞", "宅舞", "鬼畜"),
         ("整活", "搞笑", "吐槽", "吵架", "吵翻", "抽象", "打歌", "面试", "喜剧", "日常"),
+    ),
+    (
+        "anime_short",
+        ("原创动画", "脑洞动画", "系统流", "动画短片", "漫剧", "手书", "番剧"),
+        ("动画", "系统", "反转", "规则怪谈", "都市脑洞"),
     ),
 )
 
@@ -407,6 +423,23 @@ class BreakoutRadarEngine:
                 return cleaned
         return DEFAULT_RADAR_QUERIES
 
+    def resolve_preset_queries(self, preset: Optional[str] = None) -> Tuple[str, ...]:
+        """Resolves built-in or StudioPack-overridden query presets (`default` | `anime_short`)."""
+        preset_key = str(preset or "default").strip().lower() or "default"
+        if preset_key not in RADAR_QUERY_PRESETS:
+            valid = ", ".join(RADAR_QUERY_PRESETS.keys())
+            raise ValueError(f"Unknown radar preset '{preset}'. Expected one of: {valid}")
+        if preset_key == "default":
+            return self.default_queries
+        pack_presets = self._studio_pack.radar.get("presets")
+        if isinstance(pack_presets, dict):
+            custom_list = pack_presets.get(preset_key)
+            if isinstance(custom_list, list):
+                cleaned = tuple(str(q).strip() for q in custom_list if str(q).strip())
+                if cleaned:
+                    return cleaned
+        return RADAR_QUERY_PRESETS[preset_key]
+
     @staticmethod
     def _headers(referer: str = "https://www.bilibili.com/") -> Dict[str, str]:
         return {
@@ -591,7 +624,9 @@ class BreakoutRadarEngine:
                 "avg_views_per_follower": 0.0,
                 "top_track_buckets": [],
                 "creator_tier_distribution": {},
-                "recommendations": ["当前筛选条件下未命中黑马样本，可放宽 --min-views 或 --max-followers 后重试。"],
+                "recommendations": [
+                    "当前筛选条件下未命中黑马样本，可放宽 --min-views、--max-followers 或 --max-age-days 后重试。"
+                ],
             }
 
         title_lens = [int(c["title_analysis"]["title_len"]) for c in candidates]
@@ -693,14 +728,26 @@ class BreakoutRadarEngine:
         per_query_limit: int = 12,
         top_n: int = 15,
         now_ts: Optional[float] = None,
+        max_age_days: Optional[float] = None,
+        preset: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Scans Bilibili WBI search for small-account breakout videos with strict Zero-PII output."""
-        pack_queries = self._studio_pack.radar.get("queries")
-        default_q = pack_queries if isinstance(pack_queries, list) and pack_queries else DEFAULT_RADAR_QUERIES
+        eff_preset = str(preset or "default").strip().lower() or "default"
+        if eff_preset not in RADAR_QUERY_PRESETS:
+            valid = ", ".join(RADAR_QUERY_PRESETS.keys())
+            raise ValueError(f"Unknown radar preset '{preset}'. Expected one of: {valid}")
+
+        eff_max_age_days: Optional[float] = None
+        if max_age_days is not None:
+            eff_max_age_days = float(max_age_days)
+            if eff_max_age_days <= 0.0:
+                raise ValueError(f"max_age_days must be > 0, got {max_age_days}")
+
+        default_q = self.resolve_preset_queries(eff_preset)
         raw_queries = queries if queries is not None else default_q
         eff_queries = [str(q).strip() for q in raw_queries if str(q).strip()]
         if not eff_queries:
-            eff_queries = list(DEFAULT_RADAR_QUERIES)
+            eff_queries = list(default_q)
 
         bvid_queries: Dict[str, List[str]] = {}
         total_search_hits = 0
@@ -729,6 +776,7 @@ class BreakoutRadarEngine:
         filtered_high_follower = 0
         filtered_low_views = 0
         filtered_short_duration = 0
+        filtered_too_old = 0
         confirmed: List[Dict[str, Any]] = []
 
         eff_now = float(now_ts) if now_ts is not None else time.time()
@@ -744,12 +792,21 @@ class BreakoutRadarEngine:
             stat = detail["stat"]
             view_cnt = int(stat["view"])
             duration_sec = int(detail["duration"])
+            pubdate = int(detail["pubdate"])
             if view_cnt < min_views:
                 filtered_low_views += 1
                 continue
             if duration_sec < min_duration_sec:
                 filtered_short_duration += 1
                 continue
+            if eff_max_age_days is not None:
+                if pubdate <= 0:
+                    filtered_too_old += 1
+                    continue
+                video_age_days = max(0.0, (eff_now - float(pubdate)) / 86400.0)
+                if video_age_days > eff_max_age_days:
+                    filtered_too_old += 1
+                    continue
 
             vmid = detail.get("_internal_vmid")
             if vmid is None:
@@ -770,7 +827,6 @@ class BreakoutRadarEngine:
                 str(detail["title"]),
                 extra_bucket_keywords=extra_kws if isinstance(extra_kws, dict) else None,
             )
-            pubdate = int(detail["pubdate"])
             score_info = score_breakout_candidate(
                 view=view_cnt,
                 like=int(stat["like"]),
@@ -834,11 +890,13 @@ class BreakoutRadarEngine:
 
         return {
             "generated_at": datetime.fromtimestamp(eff_now, tz=timezone.utc).isoformat(),
+            "preset": eff_preset,
             "queries": eff_queries,
             "filters": {
                 "max_followers": int(max_followers),
                 "min_views": int(min_views),
                 "min_duration_sec": int(min_duration_sec),
+                "max_age_days": eff_max_age_days,
                 "per_query_limit": int(per_query_limit),
                 "top_n": int(top_n),
             },
@@ -853,6 +911,7 @@ class BreakoutRadarEngine:
                 "filtered_high_follower": filtered_high_follower,
                 "filtered_low_views": filtered_low_views,
                 "filtered_short_duration": filtered_short_duration,
+                "filtered_too_old": filtered_too_old,
                 "query_errors": query_errors,
             },
             "candidates": top_candidates,
@@ -1171,15 +1230,18 @@ class BreakoutRadarEngine:
             stats = radar_report.get("scan_stats") or {}
             filt = radar_report.get("filters") or {}
             queries = radar_report.get("queries") or []
+            max_age_val = filt.get("max_age_days")
+            age_filter_str = f", `age <= {float(max_age_val):g}d`" if max_age_val is not None else ""
             lines.extend(
                 [
                     "## 1. Dark-Horse Breakout Scan",
                     f"- **Generated At**: `{radar_report.get('generated_at', 'unknown')}`",
+                    f"- **Preset**: `{radar_report.get('preset', 'default')}`",
                     f"- **Queries**: {', '.join(f'`{q}`' for q in queries)}",
                     (
                         f"- **Filters**: `followers <= {filt.get('max_followers', 50000)}`, "
                         f"`views >= {filt.get('min_views', 30000)}`, "
-                        f"`duration >= {filt.get('min_duration_sec', 45)}s`"
+                        f"`duration >= {filt.get('min_duration_sec', 45)}s`{age_filter_str}"
                     ),
                     (
                         f"- **Scan Funnel**: `{stats.get('total_search_hits', 0)}` hits -> "
@@ -1188,6 +1250,7 @@ class BreakoutRadarEngine:
                         f"(high_follower={stats.get('filtered_high_follower', 0)}, "
                         f"low_views={stats.get('filtered_low_views', 0)}, "
                         f"short_dur={stats.get('filtered_short_duration', 0)}, "
+                        f"too_old={stats.get('filtered_too_old', 0)}, "
                         f"follower_lookup_failed={stats.get('follower_lookup_failed', 0)})"
                     ),
                     "",
