@@ -1,0 +1,42 @@
+{
+  "project_id": "040_battery_lifespan_system_ep1",
+  "series_id": "battery_lifespan_system",
+  "name": "“你就剩1%电？”全球电量变寿命，我靠超级省电反杀满电富少！",
+  "tagline": "一觉醒来全人类头顶浮现手机实时电量，归零直接强制休眠！挂满5块充电宝的100%富少嘲讽主角只剩1%红电？主角反手开启「极限超级省电模式」，52秒熬到富少光速关机！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "target_schedule_at": "2026-12-06T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "一觉醒来，全人类头顶浮现自己手机的实时电量百分比——电量就是体能与战力，一旦归零就会原地强制休眠 24 小时！\n全班挂满五块十万毫安重型背夹充电宝、头顶刺眼 100% 绿标的富少当场嘲笑主角陆明：“你就剩 1% 红电，撑得过十秒吗？”\n陆明面不改色轻点屏幕开启【极限超级省电模式】：锁死 60Hz 黑白低耗屏、关 5G、断后台、一键冻结焦虑弹窗，瞬时功耗降至 0.001%/小时！反观满电富少同时开着 5G 热点、RGB 装逼光环和 12 个后台短视频，起跑不到 52 秒直接电量暴跌 100% → 0% 过热冒烟、倒在充气沙发上强制呼呼大睡！陆明凭传奇被动「最后 1% 玄学锁电」稳稳冲线，实战续航高达 41 天 15 小时！\n\n弹幕/评论区立刻报出你此刻手机真实电量！最接近 1% 的高赞评论直接写进第 2 集剧本，同时扣 A / B / C 投票决定第 2 集开拍剧情！",
+  "creative_spec": {
+    "archetype": "hybrid_original_battery_lifespan_urban_comedy_ep1",
+    "setting": "高明度阳光大学玻璃中庭与校园跑道、60FPS HTML5 Canvas 全球电量战力/耗电诊断/真实电量投票面板混插片场（100%原创主角陆明与满电富少豪哥）",
+    "episode_hook": "“你就剩1%电？”全球手机电量变寿命，满电100%富少后台全开52秒光速关机，主角1%超级省电玄学锁电41天反杀",
+    "meme_source": "100%原创都市脑洞高概念新系列《手机电量=我的寿命》第1集试播：融合「手机最后1%永远用不完」全民强共鸣热梗与实时报电量高弹幕互动机制（零第三方IP限制）",
+    "series_id": "battery_lifespan_system"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep040",
+    "style": "vivid_scene",
+    "headline": "电量变成寿命？\n我只剩1%红电!\n反杀100%满电少",
+    "badge": "脑洞新番 · 第1集",
+    "tags": ["100%原创番剧", "评论报你电量"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep040_电量寿命第1集_final.mp4",
+    "cover": "delivery/Ep040_电量寿命第1集_cover.jpg",
+    "cover_16x9": "delivery/Ep040_电量寿命第1集_cover.jpg",
+    "cover_4x3": "delivery/Ep040_电量寿命第1集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep040_电量寿命第1集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_comedy"
+  }
+}

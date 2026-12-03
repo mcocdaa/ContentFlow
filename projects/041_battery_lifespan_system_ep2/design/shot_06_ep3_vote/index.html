@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep041 Shot 06 — 评论报充电瓦数与第3集开拍投票</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0fdfa; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0;
+
+      const OPTIONS = [
+        { key: 'A', title: '把工作/学习群设为「省电冻结」，触发全天候隐身', sub: '导师发十条消息自动已读不耗电，社恐终极神器', pct: 0.44, color: '#0284C7', bg: '#F0F9FF', stroke: '#38BDF8', start: 0.8 },
+        { key: 'B', title: '拿 1% 反向给全班借电，觉醒「共享充电之神」', sub: '每借一格倒收两块电费，全校排队喊陆明爹', pct: 0.36, color: '#0D9488', bg: '#F0FDFA', stroke: '#2DD4BF', start: 2.2 },
+        { key: 'C', title: '停电夜开「反向无线充」，反杀刺客共享充电宝', sub: '每小时六块的刺客充电宝，被主角反向抽干', pct: 0.20, color: '#D97706', bg: '#FFFBEB', stroke: '#FBBF24', start: 3.6 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+      function drawBolt(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.moveTo(4, -18);
+        ctx.lineTo(-12, 2);
+        ctx.lineTo(-1, 2);
+        ctx.lineTo(-5, 18);
+        ctx.lineTo(12, -2);
+        ctx.lineTo(1, -2);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0FDFA');
+        bg.addColorStop(0.55, '#EFF6FF');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle grid
+        ctx.strokeStyle = 'rgba(13, 148, 136, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Banner
+        rrect(88, 42, 1744, 104, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(13, 148, 136, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#14B8A6'; ctx.stroke();
+
+        rrect(120, 66, 336, 56, 16);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('手机电量=寿命 · Ep2', 288, 105, 30, '900', '#FFFFFF', 'center');
+        txt('评论区报出你的充电器瓦数！并扣 A / B / C 投第 3 集', 486, 106, 35, '900', '#0F172A');
+
+        // Left: Vote Options (stops cleanly at y=858 above y=890 subtitle safe zone)
+        rrect(88, 174, 1126, 684, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票选项直接拍进第 3 集', 132, 232, 30, '800', '#0F766E');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 266 + i * 190;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -45, 0);
+
+          rrect(130, y, 1042, 162, 22);
+          ctx.fillStyle = op.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          rrect(158, y + 32, 92, 92, 22);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(op.key, 204, y + 98, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 278, y + 66, 30, '900', '#0F172A');
+          txt(op.sub, 278, y + 108, 23, '600', '#475569');
+
+          const bp = easeOutCubic((t - op.start - 0.35) / 1.2) * op.pct;
+          rrect(278, y + 126, 740, 18, 9);
+          ctx.fillStyle = 'rgba(15,23,42,0.08)'; ctx.fill();
+          rrect(278, y + 126, Math.max(18, 740 * bp), 18, 9);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(Math.round(bp * 100) + '%', 1142, y + 142, 28, '900', op.color, 'right');
+          ctx.restore();
+        });
+
+        // Right: Charger Wattage Check-in Box + High-Brightness Teal CTA
+        rrect(1246, 174, 586, 684, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        rrect(1284, 214, 510, 344, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FB7185'; ctx.stroke();
+        drawBolt(1372, 256, 1.05, '#F59E0B');
+        txt('充电器瓦数点名挑战', 1554, 268, 31, '900', '#BE123C', 'center');
+        txt('报出你手头充电头是多少瓦？', 1539, 336, 27, '800', '#1E293B', 'center');
+        txt('100W+ ：狂暴快充派（小心跳闸）', 1316, 402, 24, '700', '#DC2626');
+        txt('20–67W：均衡实用派（稳健生存）', 1316, 454, 24, '700', '#0284C7');
+        txt('5W/10W：五福一安派（传奇钉子户）', 1316, 506, 24, '900', '#059669');
+
+        const glow = 0.90 + 0.10 * Math.sin(t * 6);
+        rrect(1284, 588, 510, 232, 22);
+        ctx.fillStyle = `rgba(15, 118, 110, ${glow})`; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#5EEAD4'; ctx.stroke();
+        txt('100% 原创都市脑洞 · 第2集', 1539, 648, 30, '900', '#CCFBF1', 'center');
+        txt('神评论瓦数直接写进第 3 集', 1539, 712, 28, '900', '#FEF08A', 'center');
+        txt('三连 / 投币催更下集马上拍', 1539, 774, 26, '700', '#FFFFFF', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

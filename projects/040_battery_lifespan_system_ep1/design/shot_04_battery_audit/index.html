@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep040 Shot 04 — 耗电诊断实时结算台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0f9ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const TRICKS = [
+        { tag: '省电技 01', title: '锁死 60Hz 黑白低耗屏', meta: '关闭一切花里胡哨动画 · 显示屏耗电直降 89%', stat: '功耗 -89%', start: 0.9 },
+        { tag: '省电技 02', title: '断网免打扰冻结焦虑群消息', meta: '自动拦截凌晨加班弹窗 · 精神内耗耗电归零', stat: '焦虑 0%', start: 3.6 },
+        { tag: '隐藏神技', title: '触发「最后 1% 玄学锁电」被动', meta: '手机最后 1% 永远比前 99% 耐用 · 稳走 41 天 15 小时', stat: '41天15小时', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0F9FF');
+        bg.addColorStop(0.5, '#F0FDFA');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 132, 199, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0EA5E9'; ctx.stroke();
+
+        rrect(118, 64, 326, 56, 16);
+        ctx.fillStyle = '#0284C7'; ctx.fill();
+        txt('耗电诊断实时结算', 281, 102, 30, '900', '#FFFFFF', 'center');
+        txt('满电富少 52 秒光速关机 VS 陆明 1% 玄学锁电反杀', 474, 104, 38, '900', '#0F172A');
+
+        // Left: Same-frame side-by-side result card
+        rrect(88, 168, 520, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        txt('同框实测续航结果', 348, 226, 32, '900', '#075985', 'center');
+
+        rrect(126, 256, 444, 186, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('满电富少豪哥（开局 100%）', 348, 304, 25, '800', '#991B1B', 'center');
+        txt('100% → 0%', 348, 376, 54, '900', '#DC2626', 'center');
+        txt('仅撑 52 秒 · 原地强制休眠', 348, 422, 24, '800', '#B91C1C', 'center');
+
+        rrect(244, 460, 208, 46, 23);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('1% 反杀 100%', 348, 492, 26, '900', '#FFFFFF', 'center');
+
+        rrect(126, 524, 444, 186, 22);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('陆明（开局 1% 超级省电）', 348, 572, 25, '800', '#065F46', 'center');
+        txt('1% → 1%', 348, 646, 58, '900', '#059669', 'center');
+        txt('41 天 15 小时 · 一格不掉！', 348, 690, 25, '900', '#047857', 'center');
+
+        rrect(126, 734, 444, 96, 18);
+        ctx.fillStyle = '#F8FAFC'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#CBD5E1'; ctx.stroke();
+        txt('系统评级：传奇电量钉子户 SSS', 348, 792, 26, '900', '#0F766E', 'center');
+
+        // Right: 3 Power-Saving Secrets
+        rrect(640, 168, 1192, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('陆明「1% 极限超级省电」三绝技拆解', 686, 226, 32, '900', '#0F766E');
+
+        TRICKS.forEach((tr, i) => {
+          if (t < tr.start) return;
+          const p = easeOutCubic((t - tr.start) / 0.45);
+          const y = 258 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - tr.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = i === 2 ? '#F59E0B' : '#2DD4BF'; ctx.stroke();
+
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = i === 2 ? '#D97706' : '#0D9488'; ctx.fill();
+          txt(tr.tag, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(tr.title, 886, y + 58, 34, '900', '#0F172A');
+          txt(tr.meta, 712, y + 124, 24, '600', '#475569');
+          txt(tr.stat, 1756, y + 100, 42, '900', i === 2 ? '#D97706' : '#059669', 'right');
+          ctx.restore();
+        });
+
+        // Slam Victory Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1240, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.08);
+          rrect(-350, -82, 700, 164, 24);
+          ctx.fillStyle = 'rgba(13, 148, 136, 0.95)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('1% 反杀 100% · 电量钉子户完胜！', 0, -4, 42, '900', '#FFFFFF', 'center');
+          txt('关机倒计时：富少 52秒  |  陆明 41天15小时', 0, 52, 29, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

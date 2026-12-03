@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep040 Shot 06 — 评论报电量与第2集开拍投票</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0fdfa; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0;
+
+      const OPTIONS = [
+        { key: 'A', title: '去图书馆抢免费插座，解锁「百瓦快充狂暴态」', sub: '1% 十秒回血到 100%，全校插座瑟瑟发抖', pct: 0.45, color: '#0284C7', bg: '#F0F9FF', stroke: '#38BDF8', start: 0.8 },
+        { key: 'B', title: '把工作群设为「省电冻结」，触发全天候隐身', sub: '领导发十条消息自动已读不耗电', pct: 0.37, color: '#0D9488', bg: '#F0FDFA', stroke: '#2DD4BF', start: 2.2 },
+        { key: 'C', title: '拿 1% 反向给全班借电，解锁「共享充电之神」', sub: '越借越多，全班欠主角一人一百块电费', pct: 0.18, color: '#D97706', bg: '#FFFBEB', stroke: '#FBBF24', start: 3.6 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0FDFA');
+        bg.addColorStop(0.55, '#EFF6FF');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top Banner
+        rrect(88, 42, 1744, 104, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(13, 148, 136, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#14B8A6'; ctx.stroke();
+
+        rrect(120, 66, 336, 56, 16);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('手机电量=寿命 · Ep1', 288, 105, 30, '900', '#FFFFFF', 'center');
+        txt('低头看一眼右上角！评论区报出你此刻真实电量 + 投第 2 集', 486, 106, 36, '900', '#0F172A');
+
+        // Left: Vote Options
+        rrect(88, 174, 1126, 684, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票选项直接拍进第 2 集', 132, 232, 30, '800', '#0F766E');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 266 + i * 190;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -45, 0);
+
+          rrect(130, y, 1042, 162, 22);
+          ctx.fillStyle = op.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          rrect(158, y + 32, 92, 92, 22);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(op.key, 204, y + 98, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 278, y + 66, 33, '900', '#0F172A');
+          txt(op.sub, 278, y + 110, 24, '600', '#475569');
+
+          const bp = easeOutCubic((t - op.start - 0.35) / 1.2) * op.pct;
+          rrect(278, y + 126, 740, 18, 9);
+          ctx.fillStyle = 'rgba(15,23,42,0.08)'; ctx.fill();
+          rrect(278, y + 126, Math.max(18, 740 * bp), 18, 9);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(Math.round(bp * 100) + '%', 1142, y + 142, 28, '900', op.color, 'right');
+          ctx.restore();
+        });
+
+        // Right: Real-Time Battery Check-in Box + CTA
+        rrect(1246, 174, 586, 684, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        rrect(1284, 214, 510, 344, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FB7185'; ctx.stroke();
+        txt('⚡ 此刻电量点名挑战', 1539, 268, 32, '900', '#BE123C', 'center');
+        txt('看看你手机右上角还剩多少电？', 1539, 336, 28, '800', '#1E293B', 'center');
+        txt('90%+ ：满电大佬随时可能暴走', 1316, 404, 25, '700', '#059669');
+        txt('20–89%：稳健生存普通人类', 1316, 456, 25, '700', '#0284C7');
+        txt('1–19% ：天选电量钉子户主角！', 1316, 508, 26, '900', '#DC2626');
+
+        const glow = 0.88 + 0.12 * Math.sin(t * 6);
+        rrect(1284, 588, 510, 232, 22);
+        ctx.fillStyle = `rgba(15, 23, 42, ${glow})`; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#2DD4BF'; ctx.stroke();
+        txt('100% 原创都市脑洞新系列', 1539, 648, 30, '900', '#2DD4BF', 'center');
+        txt('最接近 1% 的评论写进第 2 集', 1539, 712, 28, '900', '#FDE047', 'center');
+        txt('三连 / 随缘充电催更下一集', 1539, 774, 26, '700', '#FFFFFF', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "project_id": "041_battery_lifespan_system_ep2",
+  "series_id": "battery_lifespan_system",
+  "name": "“快充抢插座？”我剩1%掏出五福一安，图书馆反杀120W快充校霸！",
+  "tagline": "兑现第1集高票A选项！全人类手机电量变寿命的世界里，1%红电主角陆明进图书馆遇上抢唯一插座的120W百瓦快充校霸雷少，主角淡定掏出祖传5V1A五福一安，3.2秒坐看校霸触发100W限流跳闸，独享备用低瓦接口满血反杀！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "target_schedule_at": "2026-12-07T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "兑现第 1 集评论区高票 A 选项！全人类头顶浮现手机实时电量、电量即寿命的世界里，仅剩 1% 红电的陆明走进阳光明媚的大学图书馆自习区，盯上了全馆唯一剩下的免费插座。\n电光黄棒球服校霸雷少猛地把巨型 120W 黄金快充砖拍在书桌上嘲讽：“就剩 1% 红电，也配跟我百瓦快充抢唯一插座？”\n陆明淡定让位，反手掏出祖传 5V1A「五福一安」小方块充电头。果然，雷少刚把 120W 金砖连同无线充、散热背夹一起插上，瞬间功耗飙到 165W——3.2 秒直接触发图书馆「单口 100W 智能限流空开」啪一声跳闸断电！大功率主口瞬间锁死，只有陆明的 5W 五福一安触发「低瓦白名单」，稳稳接通绿色应急备用口，恒温 26°C 涓流养电池直接把电池健康度反向拉满 100%！\n\n弹幕和评论区快报出你此刻充电器是多少瓦！同时扣 A / B / C 投票决定第 3 集开拍剧情，高赞瓦数神评论直接写进第 3 集彩蛋！",
+  "creative_spec": {
+    "archetype": "hybrid_original_battery_lifespan_library_socket_duel_ep2",
+    "setting": "高明度阳光大学图书馆三楼静音自习区长条原木充电书桌、墙面智能限流空开电闸与 60FPS HTML5 Canvas 图书馆插座雷达/限流跳闸结算/第3集投票面板混插片场（100%原创主角陆明与新反派百瓦快充校霸雷少）",
+    "episode_hook": "“快充抢插座？”图书馆唯一插座争夺战：120W快充校霸叠加外设飙到165W仅3.2秒触发100W限流跳闸，主角1%红电掏出5W五福一安激活低瓦白名单独享备用口反杀",
+    "meme_source": "100%原创都市脑洞系列《手机电量=我的寿命》第2集（兑现Ep040高票A选项）：融合「祖传五福一安5W慢充」与「宿舍/图书馆大功率限流跳闸」全民高校共鸣热梗，配套报充电器瓦数高弹幕互动机制（零第三方IP限制）",
+    "series_id": "battery_lifespan_system"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep041",
+    "style": "vivid_scene",
+    "headline": "百瓦抢插座？\n掏出五福一安!\n反杀120W校霸",
+    "badge": "脑洞新番 · 第2集",
+    "tags": ["100%原创番剧", "报你充电瓦数"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep041_电量寿命第2集_final.mp4",
+    "cover": "delivery/Ep041_电量寿命第2集_cover.jpg",
+    "cover_16x9": "delivery/Ep041_电量寿命第2集_cover.jpg",
+    "cover_4x3": "delivery/Ep041_电量寿命第2集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep041_电量寿命第2集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_comedy"
+  }
+}

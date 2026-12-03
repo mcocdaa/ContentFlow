@@ -1,0 +1,43 @@
+{
+  "project_id": "042_wifi_networth_system_ep1",
+  "series_id": "wifi_networth_system",
+  "name": "“你家网速才1KB？”全球网速变身价，我靠飞行模式断网反杀千兆大佬！",
+  "tagline": "一觉醒来全人类头顶浮现自家实时网速，网速直接等于身价与话语权！背后悬浮4根千兆路由天线的富少嘲讽主角只有1KB/s？主角淡定开启「飞行模式」物理断网0ms免伤，反看千兆少爷被全广场288人蹭爆热点，延迟飙上999ms原地转圈卡死！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "target_schedule_at": "2026-12-14T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "一觉醒来，全人类头顶浮现自己设备的实时网速——网速直接等于身价与社会阶层，低于 1MB/s 连咖啡馆玻璃门都要加载半天！\n科技广场露天咖啡馆外，身穿深蓝西装、背后悬浮四根发光千兆路由器天线、头顶刺眼 1000Mbps 的千兆少爷钱坤当场嘲讽主角林舟：“哈哈你家网速才 1KB？全球网速变身价，你连杯咖啡都加载不出来吧！”\n林舟面不改色滑开手机一键开启【飞行模式】：物理断网屏蔽一切带宽威压与身价碾压，广告弹窗、蹭网攻击、掉线惩罚全部 404 拒收，触发隐藏权限「离线单机大佬」，现实行动 0ms 物理免伤丝滑满帧！反观炫富开满格热点的千兆少爷，瞬间被全广场 288 名路人同时连上蹭网抢券，四根天线丢包 96%、延迟飙升 999ms 爆红转圈，动作直接卡成 1 帧幻灯片动弹不得！林舟稳稳端走最后一杯冰拿铁，获评「离线免伤王者 SSS」！\n\n弹幕和评论区立刻测一测你现在 Wi-Fi 或 5G 是几兆！最离谱的龟速卡顿高赞评论直接写进第 2 集角色原型，同时扣 A / B / C 投票决定第 2 集开拍剧情！",
+  "creative_spec": {
+    "archetype": "hybrid_original_wifi_networth_urban_comedy_ep1",
+    "setting": "高明度晴空科技广场露天阳光咖啡馆 Wi-Fi 决斗场与 60FPS HTML5 Canvas 全球网速身价监测/飞行模式物理免伤/实时网速投票面板混插片场（100%原创主角林舟与千兆少爷钱坤，暖珊瑚橙×晴空青白昼色板）",
+    "episode_hook": "“你家网速才1KB？”全球网速变身价，千兆少爷被全广场288人蹭网爆红999ms卡成PPT，主角1KB开启飞行模式0ms物理免伤反杀",
+    "meme_source": "100%原创都市科幻喜剧新系列《全球网速=身价》第1集试播：融合「开热点被蹭爆999ms转圈卡死」与「一键飞行模式物理防打扰」全民强共鸣热梗及实时报网速高弹幕互动机制（零第三方IP限制）",
+    "series_id": "wifi_networth_system",
+    "visual_palette": "warm_coral_orange_and_sky_cyan_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep042",
+    "style": "vivid_scene",
+    "headline": "网速变身价？\n只剩1KB卡死!\n飞行模式反杀",
+    "badge": "脑洞新番 · 第1集",
+    "tags": ["100%原创番剧", "评论报你网速"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep042_网速身价第1集_final.mp4",
+    "cover": "delivery/Ep042_网速身价第1集_cover.jpg",
+    "cover_16x9": "delivery/Ep042_网速身价第1集_cover.jpg",
+    "cover_4x3": "delivery/Ep042_网速身价第1集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep042_网速身价第1集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_comedy"
+  }
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep041 Shot 04 — 跳闸限流结算与五福一安三法则</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0f9ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const RULES = [
+        { tag: '法则 01', title: '严格卡死 5W 涓流功率', meta: '绝不触碰宿舍与图书馆 100W 智能限流红线', stat: '跳闸率 0%', start: 0.9 },
+        { tag: '法则 02', title: '触发「低瓦应急白名单」', meta: '大功率主口断电锁死后，自动激活绿色备用口供电', stat: '全馆独享', start: 3.6 },
+        { tag: '隐藏神技', title: '觉醒「慢充养电池」被动', meta: '恒温 26°C 不伤电芯，电池健康度反向拉满 100%', stat: '健康 100%', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0F9FF');
+        bg.addColorStop(0.5, '#F0FDFA');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle bright grid
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 132, 199, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0EA5E9'; ctx.stroke();
+
+        rrect(118, 64, 326, 56, 16);
+        ctx.fillStyle = '#0284C7'; ctx.fill();
+        txt('跳闸限流实时结算', 281, 102, 30, '900', '#FFFFFF', 'center');
+        txt('120W 校霸 3.2 秒跳闸断电 VS 陆明 5W 五福一安封神', 474, 104, 36, '900', '#0F172A');
+
+        // Left: Same-frame side-by-side result card (stops cleanly at y=858 above y=890 SRT safe zone)
+        rrect(88, 168, 520, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        txt('图书馆同框供电战报', 348, 226, 32, '900', '#075985', 'center');
+
+        rrect(126, 256, 444, 186, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('百瓦快充校霸雷少', 348, 302, 25, '800', '#991B1B', 'center');
+        txt('165W → 0W', 348, 374, 54, '900', '#DC2626', 'center');
+        txt('仅撑 3.2 秒 · 空开跳闸黑屏', 348, 420, 24, '800', '#B91C1C', 'center');
+
+        rrect(236, 460, 224, 46, 23);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('5W 反杀 120W', 348, 492, 26, '900', '#FFFFFF', 'center');
+
+        rrect(126, 524, 444, 186, 22);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('陆明（祖传五福一安）', 348, 570, 25, '800', '#065F46', 'center');
+        txt('5W → 5W', 348, 644, 58, '900', '#059669', 'center');
+        txt('备用小口绿灯常亮 · 全馆独享', 348, 688, 24, '900', '#047857', 'center');
+
+        rrect(126, 734, 444, 96, 18);
+        ctx.fillStyle = '#F8FAFC'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#CBD5E1'; ctx.stroke();
+        txt('系统称号：校园插座守护神 SSS', 348, 792, 26, '900', '#0F766E', 'center');
+
+        // Right: 3 Counterattack Rules
+        rrect(640, 168, 1192, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('陆明「五福一安」三大反杀法则', 686, 226, 32, '900', '#0F766E');
+
+        RULES.forEach((tr, i) => {
+          if (t < tr.start) return;
+          const p = easeOutCubic((t - tr.start) / 0.45);
+          const y = 258 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - tr.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = i === 2 ? '#F59E0B' : '#2DD4BF'; ctx.stroke();
+
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = i === 2 ? '#D97706' : '#0D9488'; ctx.fill();
+          txt(tr.tag, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(tr.title, 886, y + 58, 33, '900', '#0F172A');
+          txt(tr.meta, 712, y + 124, 23, '600', '#475569');
+          txt(tr.stat, 1756, y + 100, 40, '900', i === 2 ? '#D97706' : '#059669', 'right');
+          ctx.restore();
+        });
+
+        // Slam Victory Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1236, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.07);
+          rrect(-350, -82, 700, 164, 24);
+          ctx.fillStyle = 'rgba(13, 148, 136, 0.96)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('5W 反杀 120W · 五福一安封神！', 0, -4, 40, '900', '#FFFFFF', 'center');
+          txt('供电时长：雷少 3.2秒  |  陆明 稳充一整天', 0, 52, 28, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

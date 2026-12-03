@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep042 Shot 06 — 评论报实时网速与第2集开拍投票</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbf5; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0;
+
+      const OPTIONS = [
+        { key: 'A', title: '进地铁信号盲区开战，觉醒「无服务满级领域」', sub: '千兆大佬进隧道瞬间变 0 格，林舟成全场唯一自由人', pct: 0.46, color: '#0891B2', bg: '#ECFEFF', stroke: '#22D3EE', start: 0.8 },
+        { key: 'B', title: '把全城免费 Wi-Fi 设谜题，反收千兆大佬网费', sub: '输错三次密码强制看 90 秒广告，钱坤当场破防', pct: 0.35, color: '#EA580C', bg: '#FFF7ED', stroke: '#FB923C', start: 2.2 },
+        { key: 'C', title: '拔科技大厦总路由器，开启 10 秒公平 1KB 时代', sub: '全城众生平等 1KB/s，只有林舟最适应卡顿节奏', pct: 0.19, color: '#D97706', bg: '#FFFBEB', stroke: '#FBBF24', start: 3.6 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawWifiIcon(cx, cy, pulsePhase, color) {
+        const radii = [9, 16, 23];
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 3.2;
+        for (let i = 0; i < radii.length; i++) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radii[i], -Math.PI * 0.78, -Math.PI * 0.22);
+          ctx.globalAlpha = 0.45 + 0.55 * clamp01(Math.sin(pulsePhase - i * 0.7) * 0.5 + 0.5);
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 1, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBF5');
+        bg.addColorStop(0.55, '#ECFEFF');
+        bg.addColorStop(1, '#FFF7ED');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top Banner
+        rrect(88, 40, 1744, 104, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(234, 88, 12, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F97316'; ctx.stroke();
+
+        rrect(120, 64, 336, 56, 16);
+        ctx.fillStyle = '#EA580C'; ctx.fill();
+        txt('全球网速=身价 · Ep1', 288, 103, 30, '900', '#FFFFFF', 'center');
+        txt('测测你的实时网速！评论区报兆数 + 扣 A/B/C 投第 2 集', 486, 104, 35, '900', '#0F172A');
+
+        // Left: Vote Options
+        rrect(88, 172, 1126, 686, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FED7AA'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票剧情直接拍进第 2 集', 132, 230, 29, '800', '#C2410C');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 264 + i * 190;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -45, 0);
+
+          rrect(130, y, 1042, 164, 22);
+          ctx.fillStyle = op.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          rrect(158, y + 34, 92, 92, 22);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(op.key, 204, y + 100, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 278, y + 66, 30, '900', '#0F172A');
+          txt(op.sub, 278, y + 108, 23, '600', '#475569');
+
+          const bp = easeOutCubic((t - op.start - 0.35) / 1.2) * op.pct;
+          rrect(278, y + 126, 740, 18, 9);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.08)'; ctx.fill();
+          rrect(278, y + 126, Math.max(18, 740 * bp), 18, 9);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(Math.round(bp * 100) + '%', 1142, y + 142, 28, '900', op.color, 'right');
+          ctx.restore();
+        });
+
+        // Right: Real-Time Speed Check-in Box + CTA
+        rrect(1246, 172, 586, 686, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        rrect(1284, 210, 510, 346, 22);
+        ctx.fillStyle = '#FFF7ED'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FB923C'; ctx.stroke();
+        drawWifiIcon(1372, 266, t * 5.0, '#EA580C');
+        txt('此刻网速点名挑战', 1408, 268, 31, '900', '#C2410C');
+        txt('测测你现在 Wi-Fi 或 5G 多少兆？', 1539, 334, 26, '800', '#1E293B', 'center');
+        txt('500M+ ：千兆贵族小心被全员蹭爆', 1314, 402, 24, '700', '#0891B2');
+        txt('50–500M：稳健生存都市中产网速', 1314, 454, 24, '700', '#D97706');
+        txt('<50M / 转圈：天选离线免伤主角！', 1314, 506, 25, '900', '#EA580C');
+
+        const glow = 0.88 + 0.12 * Math.sin(t * 6.0);
+        rrect(1284, 586, 510, 234, 22);
+        ctx.fillStyle = `rgba(15, 23, 42, ${glow})`; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FB923C'; ctx.stroke();
+        txt('100% 原创都市脑洞新系列', 1539, 646, 29, '900', '#38BDF8', 'center');
+        txt('最低网速神评写进第 2 集', 1539, 710, 28, '900', '#FDE047', 'center');
+        txt('三连 / 随缘充电催更下一集', 1539, 772, 25, '700', '#FFFFFF', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>
