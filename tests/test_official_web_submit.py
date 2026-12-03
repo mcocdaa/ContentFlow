@@ -68,6 +68,31 @@ def run_node_eval(js_body: str, payload: Any = None) -> Any:
     return json.loads(proc.stdout)
 
 
+def run_node_eval_async(js_body: str, payload: Any = None) -> Any:
+    """Loads official_web_submit.cjs in Node, awaits an async js_body, and parses JSON stdout."""
+    wrapper = (
+        f"const mod = require({json.dumps(str(SCRIPT_PATH))});\n"
+        f"const payload = {json.dumps(payload, ensure_ascii=False)};\n"
+        "(async () => {\n"
+        f"{js_body}\n"
+        "})().then(out => {\n"
+        "  process.stdout.write(JSON.stringify(out));\n"
+        "}).catch(err => {\n"
+        "  process.stderr.write(String(err && err.stack ? err.stack : err));\n"
+        "  process.exit(1);\n"
+        "});\n"
+    )
+    proc = subprocess.run(
+        ["node", "-e", wrapper],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert proc.returncode == 0, f"Node async eval failed (rc={proc.returncode}): stderr={proc.stderr!r}"
+    return json.loads(proc.stdout)
+
+
 def test_node_syntax_check() -> None:
     proc = subprocess.run(
         ["node", "--check", str(SCRIPT_PATH)],
@@ -94,6 +119,8 @@ def test_cli_help_output(flag: str) -> None:
         "--project",
         "--schedule-at",
         "--category",
+        "--topic",
+        "--topic-id",
         "--dry",
         "--submit",
         "--artifacts-dir",
@@ -573,3 +600,430 @@ def test_captcha_and_login_redirect_exit_3_guard(tmp_path: Path) -> None:
         assert proc.returncode == 3, f"{scenario}: expected exit 3, got {proc.returncode}, stderr={proc.stderr!r}"
         assert expected_msg in proc.stderr
         assert not (proj_dir / "output/creator-reconciliation/official-form.json").exists()
+
+
+def test_topic_cli_args_brief_autoload_and_overrides(tmp_path: Path) -> None:
+    proj_dir = tmp_path / "039_topic_demo"
+    (proj_dir / "delivery").mkdir(parents=True)
+    (proj_dir / "delivery/bilibili.md").write_text(EP034_STYLE_MD, encoding="utf-8")
+    (proj_dir / "brief.json").write_text(
+        json.dumps(
+            {
+                "project_id": "039_topic_demo",
+                "bilibili_web_category": "动画",
+                "bilibili_topic_name": "UP动画剧场",
+                "bilibili_topic_id": 1186234,
+                "deliverables": {
+                    "final_video": "delivery/demo_final.mp4",
+                    "cover_16x9": "delivery/demo_cover.jpg",
+                    "cover_4x3": "delivery/demo_cover_4x3.jpg",
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    meta_file = tmp_path / "standalone_meta.json"
+    meta_file.write_text(
+        json.dumps(
+            {
+                "project": str(proj_dir),
+                "video_path": "delivery/demo_final.mp4",
+                "cover_16x9_path": "delivery/demo_cover.jpg",
+                "cover_4x3_path": "delivery/demo_cover_4x3.jpg",
+                "title": "独立Meta话题测试",
+                "description": "测试简介 " * 60 + "\n【AIGC 标识】GB 45438-2025",
+                "tags": ["原创动画", "现代修仙"],
+                "tid": 47,
+                "web_category": "动画",
+                "bilibili_topic_name": "#UP动画剧场#",
+                "bilibili_topic_id": 1186234,
+                "schedule_at": "2026-12-13T12:00:00+08:00",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_node_eval(
+        """
+        const base = ['--project', payload.projectDir, '--schedule-at', '2026-12-13T12:00:00+08:00'];
+        const autoBrief = mod.loadMeta(mod.parseArgs(base));
+        const overrideNameOnly = mod.loadMeta(mod.parseArgs([...base, '--topic', '#我的年度剧场#']));
+        const overrideBoth = mod.loadMeta(mod.parseArgs([...base, '--topic=我的年度剧场', '--topic-id=223344']));
+        const disabled = mod.loadMeta(mod.parseArgs([...base, '--topic', 'none']));
+        const fromMetaJson = mod.loadMeta(mod.parseArgs(['--meta', payload.metaFile]));
+
+        const badErrors = [];
+        for (const bad of [
+          [...base, '--topic-id', '0'],
+          [...base, '--topic-id', '-7'],
+          [...base, '--topic-id', 'not-a-num'],
+          [...base, '--topic', '@forbidden_handle'],
+          [...base, '--topic', 'https://example.invalid/topic'],
+        ]) {
+          try {
+            mod.parseArgs(bad);
+            badErrors.push(null);
+          } catch (err) {
+            badErrors.push({ exitCode: err.exitCode, message: err.message });
+          }
+        }
+        return { autoBrief, overrideNameOnly, overrideBoth, disabled, fromMetaJson, badErrors };
+        """,
+        {"projectDir": str(proj_dir), "metaFile": str(meta_file)},
+    )
+
+    assert result["autoBrief"]["topic_name"] == "UP动画剧场"
+    assert result["autoBrief"]["topic_id"] == 1186234
+    assert result["overrideNameOnly"]["topic_name"] == "我的年度剧场"
+    # Overriding topic name without --topic-id must NOT inherit a stale brief topic_id.
+    assert result["overrideNameOnly"]["topic_id"] is None
+    assert result["overrideBoth"]["topic_name"] == "我的年度剧场"
+    assert result["overrideBoth"]["topic_id"] == 223344
+    assert result["disabled"]["topic_name"] is None
+    assert result["disabled"]["topic_id"] is None
+    assert result["fromMetaJson"]["topic_name"] == "UP动画剧场"
+    assert result["fromMetaJson"]["topic_id"] == 1186234
+    assert all(item is not None and item["exitCode"] == 2 for item in result["badErrors"])
+
+
+def test_topic_chip_matching_and_9_tag_slot_reservation() -> None:
+    result = run_node_eval(
+        """
+        const tenPlain = ['原创动画', '现代修仙', '自律', '系统流', '爽番', '搞笑动画', 'AI动画', '60帧', '国产动画', '省钱'];
+        const tenWithTopic = ['UP动画剧场', '原创动画', '搞笑动画', 'AI动画', '大肥鱼', '年终奖', '整活', '60帧', '日常', '脑洞'];
+        const sixPlain = ['原创动画', '现代修仙', '自律', '系统流', '爽番', '60帧'];
+
+        return {
+          matches: {
+            exact: mod.matchesTopicChipText('UP动画剧场', 'UP动画剧场'),
+            hashWrapped: mod.matchesTopicChipText('#UP动画剧场#', 'UP动画剧场'),
+            badgeMultiline: mod.matchesTopicChipText('活动\\n#UP动画剧场#\\n12.3万参与', 'UP动画剧场'),
+            badgeInline: mod.matchesTopicChipText('热 #UP动画剧场#', 'UP动画剧场'),
+            hashIconLine: mod.matchesTopicChipText('#\\nUP动画剧场', 'UP动画剧场'),
+            differentTopic: mod.matchesTopicChipText('其他动画活动', 'UP动画剧场'),
+            prefixSubstring: mod.matchesTopicChipText('UP动画剧场精选合集', 'UP动画剧场'),
+            rowContainer: mod.matchesTopicChipText('参与话题\\nUP动画剧场', 'UP动画剧场'),
+          },
+          planTrim10To9: mod.prepareTagsForTopic(tenPlain, 'UP动画剧场', {
+            topicSelected: true,
+            preExistingTopicTags: ['UP动画剧场'],
+          }),
+          planDedupIncluded: mod.prepareTagsForTopic(tenWithTopic, 'UP动画剧场', {
+            topicSelected: true,
+            preExistingTopicTags: ['UP动画剧场'],
+          }),
+          planReserveWithoutAutoChip: mod.prepareTagsForTopic(tenPlain, 'UP动画剧场', {
+            topicSelected: true,
+            preExistingTopicTags: [],
+          }),
+          planSixTags: mod.prepareTagsForTopic(sixPlain, 'UP动画剧场', {
+            topicSelected: true,
+            preExistingTopicTags: ['UP动画剧场'],
+          }),
+          planUnavailableFallback: mod.prepareTagsForTopic(tenPlain, 'UP动画剧场', {
+            topicSelected: false,
+            preExistingTopicTags: [],
+          }),
+        };
+        """
+    )
+
+    m = result["matches"]
+    assert m["exact"] is True
+    assert m["hashWrapped"] is True
+    assert m["badgeMultiline"] is True
+    assert m["badgeInline"] is True
+    assert m["hashIconLine"] is True
+    assert m["differentTopic"] is False
+    assert m["prefixSubstring"] is False
+    assert m["rowContainer"] is False
+
+    trim10 = result["planTrim10To9"]
+    assert len(trim10["plainTags"]) == 9
+    assert trim10["trimmedTags"] == ["省钱"]
+    assert trim10["reservedSlots"] == 1
+    assert trim10["topicTagDeduped"] is False
+
+    dedup = result["planDedupIncluded"]
+    assert len(dedup["plainTags"]) == 9
+    assert "UP动画剧场" not in dedup["plainTags"]
+    assert dedup["trimmedTags"] == []
+    assert dedup["reservedSlots"] == 1
+    assert dedup["topicTagDeduped"] is True
+
+    no_auto = result["planReserveWithoutAutoChip"]
+    assert len(no_auto["plainTags"]) == 9
+    assert no_auto["trimmedTags"] == ["省钱"]
+    assert no_auto["reservedSlots"] == 1
+
+    six = result["planSixTags"]
+    assert len(six["plainTags"]) == 6
+    assert six["trimmedTags"] == []
+
+    fallback = result["planUnavailableFallback"]
+    assert len(fallback["plainTags"]) == 10
+    assert fallback["trimmedTags"] == []
+    assert fallback["reservedSlots"] == 0
+
+
+def test_validate_form_dump_with_topic_selected_and_unavailable() -> None:
+    ten_tags = ["原创动画", "现代修仙", "自律", "系统流", "爽番", "搞笑动画", "AI动画", "60帧", "国产动画", "省钱"]
+    meta = {
+        "title": "原创动画话题校验测试",
+        "web_category": "动画",
+        "tags": ten_tags,
+        "topic_name": "UP动画剧场",
+        "topic_id": 1186234,
+        "date": "2026-12-13",
+        "time": "12:00",
+    }
+    base_dump = {
+        "title": meta["title"],
+        "aiDecl": "含AI生成内容",
+        "category": "动画",
+        "dateVal": ["2026-12-13"],
+        "timeVal": ["12:00"],
+        "descLen": 320,
+    }
+
+    result = run_node_eval(
+        """
+        const { meta, baseDump } = payload;
+        const ninePlain = meta.tags.slice(0, 9);
+        return {
+          topicWithAutoTag: mod.validateFormDump(
+            {
+              ...baseDump,
+              tagsText: ['UP动画剧场', ...ninePlain],
+              topicSelected: true,
+              topicName: 'UP动画剧场',
+              topicInsertedTags: ['UP动画剧场'],
+            },
+            meta
+          ),
+          topicNoAutoTag: mod.validateFormDump(
+            {
+              ...baseDump,
+              tagsText: ninePlain,
+              topicSelected: true,
+              topicName: 'UP动画剧场',
+              topicInsertedTags: [],
+            },
+            meta
+          ),
+          topicMissingPlainTag: mod.validateFormDump(
+            {
+              ...baseDump,
+              tagsText: ['UP动画剧场', ...ninePlain.slice(0, 8)],
+              topicSelected: true,
+              topicName: 'UP动画剧场',
+              topicInsertedTags: ['UP动画剧场'],
+            },
+            meta
+          ),
+          topicExtraUnknownTag: mod.validateFormDump(
+            {
+              ...baseDump,
+              tagsText: ['UP动画剧场', ...ninePlain.slice(0, 8), '无关多余标签'],
+              topicSelected: true,
+              topicName: 'UP动画剧场',
+              topicInsertedTags: ['UP动画剧场'],
+            },
+            meta
+          ),
+          topicUnavailableCleanFallback: mod.validateFormDump(
+            {
+              ...baseDump,
+              tagsText: meta.tags,
+              topicSelected: false,
+              topicName: null,
+              topicInsertedTags: [],
+            },
+            meta
+          ),
+        };
+        """,
+        {"meta": meta, "baseDump": base_dump},
+    )
+
+    assert result["topicWithAutoTag"] == {"ok": True, "errors": []}
+    assert result["topicNoAutoTag"] == {"ok": True, "errors": []}
+    assert result["topicMissingPlainTag"]["ok"] is False
+    assert result["topicExtraUnknownTag"]["ok"] is False
+    assert result["topicUnavailableCleanFallback"] == {"ok": True, "errors": []}
+
+
+def test_select_activity_topic_mock_page_selected_and_graceful_unavailable() -> None:
+    result = run_node_eval_async(
+        """
+        const makePage = (evalReplies) => {
+          let idx = 0;
+          return {
+            async evaluate() {
+              const reply = evalReplies[Math.min(idx, evalReplies.length - 1)];
+              idx += 1;
+              return reply;
+            },
+            async waitForTimeout() {},
+            keyboard: { async press() {} },
+          };
+        };
+
+        // 1. Chip found & clicked, auto-inserts topic tag
+        let tagsCall = 0;
+        const selected = await mod.selectActivityTopic(
+          makePage([
+            { found: true, alreadyActive: false, clicked: true, matchedText: 'UP动画剧场', domTopicId: '1186234' },
+            null,
+          ]),
+          { topic_name: 'UP动画剧场', topic_id: null },
+          async () => (tagsCall++ === 0 ? [] : ['UP动画剧场'])
+        );
+
+        // 2. Chip already active
+        const alreadyActive = await mod.selectActivityTopic(
+          makePage([
+            { found: true, alreadyActive: true, clicked: false, matchedText: 'UP动画剧场', domTopicId: '1186234' },
+            null,
+          ]),
+          { topic_name: 'UP动画剧场', topic_id: 1186234 },
+          async () => ['UP动画剧场']
+        );
+
+        // 3. Chip unavailable on current category -> non-fatal clean fallback
+        const unavailable = await mod.selectActivityTopic(
+          makePage([
+            { found: false, hasRow: true },
+            false,
+          ]),
+          { topic_name: 'UP动画剧场', topic_id: 1186234 },
+          async () => []
+        );
+
+        // 4. Toast rejects topic -> non-fatal clean fallback with fixed safe reason
+        const toastRejected = await mod.selectActivityTopic(
+          makePage([
+            { found: true, alreadyActive: false, clicked: true, matchedText: 'UP动画剧场', domTopicId: null },
+            '该话题仅限特定分区参与',
+          ]),
+          { topic_name: 'UP动画剧场', topic_id: 1186234 },
+          async () => []
+        );
+
+        // 5. No topic configured -> noop
+        const noop = await mod.selectActivityTopic(makePage([]), { topic_name: null, topic_id: null }, async () => []);
+
+        return { selected, alreadyActive, unavailable, toastRejected, noop };
+        """
+    )
+
+    assert result["selected"] == {
+        "requestedName": "UP动画剧场",
+        "requestedId": None,
+        "selected": True,
+        "topicName": "UP动画剧场",
+        "topicId": 1186234,
+        "method": "row_chip",
+        "insertedTags": ["UP动画剧场"],
+        "reason": None,
+    }
+    assert result["alreadyActive"]["selected"] is True
+    assert result["alreadyActive"]["method"] == "already_selected"
+    assert result["unavailable"] == {
+        "requestedName": "UP动画剧场",
+        "requestedId": 1186234,
+        "selected": False,
+        "topicName": None,
+        "topicId": None,
+        "method": "none",
+        "insertedTags": [],
+        "reason": "topic_chip_not_available",
+    }
+    assert result["toastRejected"]["selected"] is False
+    assert result["toastRejected"]["reason"] == "topic_rejected_by_toast"
+    assert result["noop"]["selected"] is False
+    assert result["noop"]["reason"] == "no_topic_requested"
+
+
+def test_build_sanitized_receipt_topic_fields_zero_pii(tmp_path: Path) -> None:
+    receipt_path = tmp_path / "output/creator-reconciliation/official-form.json"
+    result = run_node_eval(
+        """
+        const baseMeta = {
+          title: '原创修仙季终测试',
+          tid: 47,
+          requested_dtime: 1797134400,
+          topic_name: 'UP动画剧场',
+          topic_id: 1186234,
+        };
+        const baseReq = {
+          title: '原创修仙季终测试',
+          desc: '简介内容 【AIGC 标识】依据 GB 45438-2025 声明',
+          tag: 'UP动画剧场,原创动画,现代修仙',
+          tid: 47,
+          human_type2: { id: 1005, name: '动画' },
+          dtime: 1797134400,
+          creation_statement: { id: 1 },
+          no_reprint: 0,
+          open_elec: 1,
+          videos: [{ filename: 'f99999', title: 'P1' }],
+          cover: 'https://i0.hdslb.com/bfs/archive/c169.jpg',
+          cover43: 'https://i0.hdslb.com/bfs/archive/c43.jpg',
+        };
+        const resp = {
+          http: 200,
+          json: { code: 0, data: { aid: 1122334466, bvid: 'BV1WekzzrEzg' } },
+        };
+
+        // 1. Bound topic in request payload (ID only in payload -> resolves clean name from meta/selection)
+        const withTopic = mod.buildSanitizedReceipt(
+          baseMeta,
+          { ...baseReq, topic_id: 1186234 },
+          resp,
+          { selected: true, topicName: 'UP动画剧场', topicId: 1186234 }
+        );
+        mod.writeReceiptAtomic(payload.receiptPath, withTopic);
+
+        // 2. Topic requested in meta but unavailable on category (req.topic_id = 0) -> null in receipt
+        const unavailableTopic = mod.buildSanitizedReceipt(
+          baseMeta,
+          { ...baseReq, topic_id: 0 },
+          resp,
+          { selected: false, topicName: null, topicId: null }
+        );
+
+        // 3. Untrusted PII injected into req.topic_name -> stripped to null
+        const piiScrubbed = mod.buildSanitizedReceipt(
+          { ...baseMeta, topic_name: null, topic_id: null },
+          { ...baseReq, topic_id: 1186234, topic_name: 'SESSDATA=SECRET_TOKEN @private_user' },
+          resp
+        );
+
+        return { withTopic, unavailableTopic, piiScrubbed };
+        """,
+        {"receiptPath": str(receipt_path)},
+    )
+
+    with_topic = result["withTopic"]
+    assert with_topic["topic_id"] == 1186234
+    assert with_topic["topic_name"] == "UP动画剧场"
+    assert with_topic["open_elec"] == 1
+    assert all(with_topic["flags"].values())
+
+    unavailable = result["unavailableTopic"]
+    assert unavailable["topic_id"] is None
+    assert unavailable["topic_name"] is None
+
+    scrubbed = result["piiScrubbed"]
+    assert scrubbed["topic_id"] == 1186234
+    assert scrubbed["topic_name"] is None
+
+    raw_text = receipt_path.read_text(encoding="utf-8")
+    assert '"topic_id": 1186234' in raw_text
+    assert '"topic_name": "UP动画剧场"' in raw_text
+    for forbidden in ("SESSDATA", "SECRET_TOKEN", "@private_user", "hdslb.com"):
+        assert forbidden not in raw_text
+    assert stat.S_IMODE(os.stat(receipt_path).st_mode) == 0o600

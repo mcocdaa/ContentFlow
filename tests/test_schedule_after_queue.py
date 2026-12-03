@@ -295,3 +295,123 @@ def test_web_cover_recompression_and_wrong_image(tmp_path, monkeypatch):
         monkeypatch.setattr(guard.requests, "get", lambda *args, **kwargs: res)
         result = guard.compare_web_cover("https://i0.hdslb.com/bfs/archive/fake.jpg", tmp_path, False)
         assert result["cover_verified"] is expected
+
+
+@pytest.mark.parametrize(
+    ("open_elec", "noncommercial", "expected"),
+    [
+        # Non-commercial fanwork MUST strictly enforce open_elec == 0
+        (0, True, True),
+        ("0", True, True),
+        (1, True, False),
+        ("1", True, False),
+        (None, True, False),
+        (False, True, False),
+        (2, True, False),
+        (-1, True, False),
+        ("invalid", True, False),
+        # 100% original works allow open_elec in {0, 1} (account Custom Charging Plan compatible)
+        (0, False, True),
+        ("0", False, True),
+        (1, False, True),
+        ("1", False, True),
+        (None, False, False),
+        (False, False, False),
+        (True, False, False),
+        (2, False, False),
+        (-1, False, False),
+        ("invalid", False, False),
+    ],
+)
+def test_is_valid_open_elec_policy_matrix(open_elec: Any, noncommercial: bool, expected: bool) -> None:
+    assert guard.is_valid_open_elec(open_elec, noncommercial) is expected
+
+
+@pytest.mark.parametrize(
+    ("noncommercial", "arc_elec", "no_reprint", "expected_verified", "expected_elec_ok"),
+    [
+        # Fanwork / BY-NC: charging OFF -> verified; charging ON or missing -> mismatch
+        (True, {"state": 0}, 0, True, True),
+        (True, {"state": 1}, 0, False, False),
+        (True, {}, 0, False, False),
+        # 100% original work: charging OFF or ON -> verified; unexpected/missing state -> mismatch
+        (False, {"state": 0}, 0, True, True),
+        (False, {"state": 1}, 0, True, True),
+        (False, {"state": 1}, 1, True, True),
+        (False, {"state": 2}, 0, False, False),
+        (False, {}, 0, False, False),
+    ],
+)
+def test_verify_open_elec_differentiated_noncommercial_vs_original(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    noncommercial: bool,
+    arc_elec: dict[str, Any],
+    no_reprint: int,
+    expected_verified: bool,
+    expected_elec_ok: bool,
+) -> None:
+    (tmp_path / "brief.json").write_text(
+        json.dumps(
+            {"bilibili_web_category": "动画", "bilibili_topic_name": "UP动画剧场", "bilibili_topic_id": 1186234}
+        ),
+        encoding="utf-8",
+    )
+    up = guard.BilibiliUploader(cookies={"SESSDATA": "fake", "bili_jct": "fake"})
+    meta = {
+        "tid": 47,
+        "title": "原创动画校验样本",
+        "description": "原创简介\n\n【借物表】\n【AIGC 标识】GB 45438-2025",
+        "tags": ["原创动画", "系统流"],
+    }
+    arc = dict(
+        ARCHIVE,
+        title=meta["title"],
+        tid=47,
+        human_type2={"id": 1005, "name": "动画"},
+        state_desc="通过审核，等待发布",
+        desc="原创简介 【借物表】 【AIGC 标识】GB 45438-2025",
+        tag="系统流,原创动画",
+        dtime=1797134400,
+        no_reprint=no_reprint,
+        cover="cover",
+        cover43="cover43",
+        creation_statement={"id": 1, "content": "含AI生成内容"},
+        neutral_mark="含AI生成内容",
+    )
+    monkeypatch.setattr(up, "get_archive_view", lambda _: {"code": 0, "data": {"archive": arc, "arc_elec": arc_elec}})
+    monkeypatch.setattr(
+        guard, "compare_web_cover", lambda *args: {"cover43_verified" if len(args) == 4 else "cover_verified": True}
+    )
+    # Also confirm full compatibility with K23 official-form.json containing topic_id/topic_name.
+    form = {
+        **ARCHIVE,
+        "http": 200,
+        "code": 0,
+        "category": 47,
+        "human_type2": 1005,
+        "topic_id": 1186234,
+        "topic_name": "UP动画剧场",
+        "requested_dtime": 1797134400,
+    }
+    result = guard.verify(up, ARCHIVE["aid"], ARCHIVE["bvid"], meta, 1797134400, noncommercial, form, tmp_path)
+    assert (result["status"] == "verified") is expected_verified
+    assert result["open_elec_verified"] is expected_elec_ok
+    assert result["noncommercial"] is noncommercial
+    assert result["open_elec"] == arc_elec.get("state")
+    assert result["no_reprint"] == no_reprint
+    for required_key in (
+        "aid",
+        "bvid",
+        "state",
+        "tid",
+        "dtime",
+        "dtime_cst",
+        "title_verified",
+        "description_verified",
+        "tags_verified",
+        "category_verified",
+        "schedule_verified",
+        "status",
+    ):
+        assert required_key in result

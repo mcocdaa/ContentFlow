@@ -2,12 +2,15 @@
 'use strict';
 
 /**
- * Parameterized Bilibili Official Creator Center web submission tool (K20).
+ * Parameterized Bilibili Official Creator Center web submission tool (K20/K23).
  *
  * Automates the official `/platform/upload/video/frame` form while preserving all
  * battle-tested Creator Center guards:
  * - Zero external scratch dependency (`--project` parses `brief.json` + `delivery/bilibili.md`,
  *   or `--meta` reads a standalone JSON file).
+ * - Optional official activity topic binding (`--topic` / `--topic-id`, auto-read from
+ *   `brief.json` `bilibili_topic_name` / `bilibili_topic_id`) with automatic 9-tag slot
+ *   reservation and graceful fallback when a topic chip is unavailable on the category.
  * - Default safe `--dry` mode fills and validates the entire form without clicking `立即投稿`.
  * - `--submit` performs strict pre-submit DOM validation, submits ONCE, aborts immediately
  *   with exit code 3 on any CAPTCHA or login redirect (NEVER bypasses/solves), and writes
@@ -28,6 +31,9 @@ const EXIT_CODES = Object.freeze({
 
 const DEFAULT_MIN_DESC_LEN = 300;
 const DEFAULT_AI_DECLARATION = '含AI生成内容';
+const MAX_TOTAL_TAGS = 10;
+const MAX_TOPIC_NAME_LEN = 40;
+const TOPIC_BADGE_TOKENS = Object.freeze(['活动', '推荐', '热门', '热', '新', '奖', '有奖', '官方', '限时', '必看']);
 const DEFAULT_PROXY = 'http://127.0.0.1:7890';
 const DEFAULT_PLAYWRIGHT_SUBPATH =
   '.cache/pnpm/dlx/6856c4ef780a4e94ed37d8c95a41bb3218adc5e8d063e9337d8736720fe776cf/1a1ce8daecf-41c67/node_modules/.pnpm/playwright-core@1.65.0/node_modules/playwright-core';
@@ -62,10 +68,14 @@ Required input (choose exactly one):
   --project <dir>                 Project directory containing brief.json and delivery/bilibili.md
   --meta <json_path>              Standalone submission metadata JSON file
 
-Schedule & category:
+Schedule, category & topic:
   --schedule-at <iso_cst>         Scheduled publish timestamp with timezone (e.g. 2026-12-10T18:30:00+08:00);
                                   required with --project, optional override with --meta
   --category <name>               Override Bilibili web top-level category (e.g. 动画, 知识, 科技数码)
+  --topic <name>                  Optional Bilibili activity topic name (e.g. UP动画剧场; auto-read from
+                                  brief.json bilibili_topic_name when present; pass "none" to disable)
+  --topic-id <id>                 Optional Bilibili activity topic ID (positive integer, e.g. 1186234;
+                                  auto-read from brief.json bilibili_topic_id when present)
 
 Execution mode:
   --dry                           Fill and validate DOM without clicking 立即投稿 (default)
@@ -128,6 +138,121 @@ function normalizeProxy(value) {
   return trimmed;
 }
 
+function sanitizeTopicName(value) {
+  if (value === null || value === undefined) return null;
+  let cleaned = String(value).trim();
+  if (!cleaned || /^(none|off|false)$/i.test(cleaned)) return null;
+  cleaned = cleaned.replace(/^#+|#+$/g, '').trim();
+  cleaned = cleaned.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  // Zero-PII guard: never store handles, URLs, credentials, or raw numeric IDs as topic names.
+  if (
+    /@|https?:\/\/|SESSDATA|DedeUserID|bili_jct|auth_key|cookie|hdslb\.com/i.test(cleaned) ||
+    /^\d{5,}$/.test(cleaned)
+  ) {
+    return null;
+  }
+  return cleaned.slice(0, MAX_TOPIC_NAME_LEN);
+}
+
+function sanitizeTopicId(value) {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+function normalizeTopicChipLabel(text) {
+  return String(text || '')
+    .replace(/^#+|#+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function matchesTopicChipText(chipText, targetTopicName) {
+  const target = sanitizeTopicName(targetTopicName);
+  if (!target) return false;
+  const raw = String(chipText || '').trim();
+  if (!raw || raw.length > target.length + 36) return false;
+  const targetLower = target.toLowerCase();
+  const badgeSet = new Set(TOPIC_BADGE_TOKENS);
+
+  if (normalizeTopicChipLabel(raw).toLowerCase() === targetLower) return true;
+
+  const lines = raw
+    .split(/\r?\n/)
+    .map(normalizeTopicChipLabel)
+    .filter(line => line && !badgeSet.has(line));
+
+  if (lines.length > 0 && lines.length <= 3) {
+    if (lines[0].toLowerCase() === targetLower) return true;
+    const tokens = lines[0].split(/\s+/);
+    if (tokens.length >= 2 && badgeSet.has(tokens[0])) {
+      const rest = normalizeTopicChipLabel(tokens.slice(1).join(' '));
+      if (rest.toLowerCase() === targetLower) return true;
+    }
+  }
+  return false;
+}
+
+function prepareTagsForTopic(tags, topicName, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) && options.maxTotal > 0 ? options.maxTotal : MAX_TOTAL_TAGS;
+  const normalizedTopic = sanitizeTopicName(topicName);
+  const topicSelected =
+    options.topicSelected !== undefined ? Boolean(options.topicSelected) : Boolean(normalizedTopic);
+  const preExistingTopicTags = Array.isArray(options.preExistingTopicTags)
+    ? [...new Set(options.preExistingTopicTags.map(t => String(t || '').trim()).filter(Boolean))]
+    : [];
+
+  const uniqueTags = [];
+  for (const raw of Array.isArray(tags) ? tags : []) {
+    const t = String(raw || '').trim();
+    if (t && !uniqueTags.includes(t)) {
+      uniqueTags.push(t);
+    }
+  }
+
+  if (!topicSelected || !normalizedTopic) {
+    return {
+      plainTags: uniqueTags.slice(0, maxTotal),
+      trimmedTags: uniqueTags.slice(maxTotal),
+      reservedSlots: 0,
+      topicTagDeduped: false,
+    };
+  }
+
+  const skipSet = new Set([normalizedTopic, ...preExistingTopicTags]);
+  const plainCandidates = uniqueTags.filter(t => !skipSet.has(t));
+  const reservedSlots = Math.max(1, preExistingTopicTags.length);
+  const maxPlain = Math.max(0, maxTotal - reservedSlots);
+  return {
+    plainTags: plainCandidates.slice(0, maxPlain),
+    trimmedTags: plainCandidates.slice(maxPlain),
+    reservedSlots,
+    topicTagDeduped: plainCandidates.length < uniqueTags.length,
+  };
+}
+
+function resolveTopicConfig(opts, sourceObj = {}) {
+  if (opts && opts.topicDisabled) {
+    return { topic_name: null, topic_id: null };
+  }
+  const src = sourceObj && typeof sourceObj === 'object' ? sourceObj : {};
+  const sourceName = sanitizeTopicName(src.bilibili_topic_name ?? src.topic_name ?? null);
+  const sourceId = sanitizeTopicId(src.bilibili_topic_id ?? src.topic_id ?? null);
+  const cliName = opts && opts.topic ? sanitizeTopicName(opts.topic) : null;
+  const cliId = opts && opts.topicId !== null && opts.topicId !== undefined ? sanitizeTopicId(opts.topicId) : null;
+
+  const topicName = cliName || sourceName || null;
+  let topicId = cliId;
+  if (topicId === null) {
+    if (!cliName || !sourceName || cliName.toLowerCase() === sourceName.toLowerCase()) {
+      topicId = sourceId;
+    }
+  }
+  return { topic_name: topicName, topic_id: topicId };
+}
+
 function parseArgs(argv, env = process.env) {
   const tokens = Array.isArray(argv) ? argv : [];
   const rawProxy =
@@ -146,6 +271,9 @@ function parseArgs(argv, env = process.env) {
     projectDir: null,
     scheduleAt: null,
     category: null,
+    topic: null,
+    topicId: null,
+    topicDisabled: false,
     artifactsDir: null,
     proxy: normalizeProxy(rawProxy),
     storageState:
@@ -168,6 +296,8 @@ function parseArgs(argv, env = process.env) {
     '--project',
     '--schedule-at',
     '--category',
+    '--topic',
+    '--topic-id',
     '--artifacts-dir',
     '--proxy',
     '--storage-state',
@@ -227,6 +357,31 @@ function parseArgs(argv, env = process.env) {
       case '--category':
         opts.category = value.trim() || null;
         break;
+      case '--topic': {
+        const trimmed = value.trim();
+        if (!trimmed || /^(none|off|false)$/i.test(trimmed)) {
+          opts.topic = null;
+          opts.topicId = null;
+          opts.topicDisabled = true;
+        } else {
+          const sanitized = sanitizeTopicName(trimmed);
+          if (!sanitized) {
+            throw createError(`Invalid --topic value: ${value}`, EXIT_CODES.USAGE);
+          }
+          opts.topic = sanitized;
+          opts.topicDisabled = false;
+        }
+        break;
+      }
+      case '--topic-id': {
+        const parsed = sanitizeTopicId(value);
+        if (parsed === null) {
+          throw createError(`Invalid --topic-id value: ${value}`, EXIT_CODES.USAGE);
+        }
+        opts.topicId = parsed;
+        opts.topicDisabled = false;
+        break;
+      }
       case '--artifacts-dir':
         opts.artifactsDir = value.trim() || null;
         break;
@@ -567,6 +722,7 @@ function loadMeta(opts) {
       : [];
 
     const webCategory = opts.category || raw.web_category || inferWebCategory(raw.category);
+    const topicCfg = resolveTopicConfig(opts, raw);
 
     return {
       project,
@@ -578,6 +734,8 @@ function loadMeta(opts) {
       tags,
       tid: Number.isInteger(Number(raw.tid)) ? Number(raw.tid) : resolveBilibiliTid(raw.category || ''),
       web_category: webCategory,
+      topic_name: topicCfg.topic_name,
+      topic_id: topicCfg.topic_id,
       pinned_comment: String(raw.pinned_comment || '').trim(),
       requested_dtime: sched.requested_dtime,
       date: sched.date,
@@ -610,6 +768,7 @@ function loadMeta(opts) {
   const webCategory =
     opts.category ||
     inferWebCategory(parsed.category || brief.category || brief.target_partition, brief.bilibili_web_category);
+  const topicCfg = resolveTopicConfig(opts, brief);
 
   return {
     project: projectDir,
@@ -621,6 +780,8 @@ function loadMeta(opts) {
     tags: parsed.tags.slice(0, 10),
     tid: parsed.tid,
     web_category: webCategory,
+    topic_name: topicCfg.topic_name,
+    topic_id: topicCfg.topic_id,
     pinned_comment: parsed.pinned_comment,
     requested_dtime: sched.requested_dtime,
     date: sched.date,
@@ -655,17 +816,47 @@ function validateFormDump(formDump, meta, options = {}) {
 
   const expectedTags = Array.isArray(meta.tags) ? meta.tags : [];
   const actualTags = Array.isArray(formDump.tagsText) ? formDump.tagsText : [];
-  const missingTags = expectedTags.filter(t => !actualTags.includes(t));
-  const extraTags = actualTags.filter(t => !expectedTags.includes(t));
-  if (
-    expectedTags.length === 0 ||
-    missingTags.length > 0 ||
-    extraTags.length > 0 ||
-    actualTags.length !== expectedTags.length
-  ) {
-    errors.push(
-      `Tags mismatch: missing=${JSON.stringify(missingTags)} extra=${JSON.stringify(extraTags)} actualCount=${actualTags.length} expectedCount=${expectedTags.length}`
-    );
+  const topicSelected = Boolean(options.topicSelected ?? formDump.topicSelected ?? false);
+  const activeTopicName = sanitizeTopicName(formDump.topicName ?? meta.topic_name);
+  const hasExplicitInserted = Array.isArray(formDump.topicInsertedTags);
+  const insertedTopicTags = hasExplicitInserted
+    ? [...new Set(formDump.topicInsertedTags.map(t => String(t || '').trim()).filter(Boolean))]
+    : [];
+
+  if (topicSelected && activeTopicName) {
+    const tagPlan = prepareTagsForTopic(expectedTags, activeTopicName, {
+      topicSelected: true,
+      preExistingTopicTags: insertedTopicTags,
+    });
+    const requiredTags = hasExplicitInserted
+      ? [...new Set([...insertedTopicTags, ...tagPlan.plainTags])]
+      : tagPlan.plainTags;
+    const allowedTags = new Set([...requiredTags, activeTopicName, ...insertedTopicTags]);
+    const missingTags = requiredTags.filter(t => !actualTags.includes(t));
+    const extraTags = actualTags.filter(t => !allowedTags.has(t));
+    if (
+      actualTags.length === 0 ||
+      actualTags.length > MAX_TOTAL_TAGS ||
+      missingTags.length > 0 ||
+      extraTags.length > 0
+    ) {
+      errors.push(
+        `Tags mismatch (topic=${activeTopicName}): missing=${JSON.stringify(missingTags)} extra=${JSON.stringify(extraTags)} actualCount=${actualTags.length} expectedPlainCount=${tagPlan.plainTags.length}`
+      );
+    }
+  } else {
+    const missingTags = expectedTags.filter(t => !actualTags.includes(t));
+    const extraTags = actualTags.filter(t => !expectedTags.includes(t));
+    if (
+      expectedTags.length === 0 ||
+      missingTags.length > 0 ||
+      extraTags.length > 0 ||
+      actualTags.length !== expectedTags.length
+    ) {
+      errors.push(
+        `Tags mismatch: missing=${JSON.stringify(missingTags)} extra=${JSON.stringify(extraTags)} actualCount=${actualTags.length} expectedCount=${expectedTags.length}`
+      );
+    }
   }
 
   const dateVals = Array.isArray(formDump.dateVal)
@@ -694,7 +885,7 @@ function validateFormDump(formDump, meta, options = {}) {
   return { ok: errors.length === 0, errors };
 }
 
-function buildSanitizedReceipt(meta, addRequestPayload, addResponseResult) {
+function buildSanitizedReceipt(meta, addRequestPayload, addResponseResult, topicSelection = null) {
   if (!addResponseResult || addResponseResult.http !== 200 || addResponseResult.json?.code !== 0) {
     throw createError('Cannot build accepted receipt from non-accepted platform response', EXIT_CODES.SUBMIT_REJECTED);
   }
@@ -725,17 +916,39 @@ function buildSanitizedReceipt(meta, addRequestPayload, addResponseResult) {
   const noReprint = Number.isInteger(Number(rawNoReprint)) ? Number(rawNoReprint) : 0;
 
   const openElec =
-    req.open_elec === undefined || req.open_elec === null
+    req.open_elec === undefined ||
+    req.open_elec === null ||
+    req.open_elec === '' ||
+    typeof req.open_elec === 'boolean'
       ? null
       : Number.isInteger(Number(req.open_elec))
         ? Number(req.open_elec)
         : null;
+
+  const reqTopicId = sanitizeTopicId(req.topic_id);
+  const reqTopicName = sanitizeTopicName(req.topic_name);
+  const selectedTopicId = topicSelection?.selected ? sanitizeTopicId(topicSelection.topicId) : null;
+  const selectedTopicName = topicSelection?.selected ? sanitizeTopicName(topicSelection.topicName) : null;
+  const metaTopicId = sanitizeTopicId(meta?.topic_id);
+  const metaTopicName = sanitizeTopicName(meta?.topic_name);
+
+  const topicId = reqTopicId ?? selectedTopicId ?? null;
+  let topicName = reqTopicName;
+  if (!topicName) {
+    if (selectedTopicName) {
+      topicName = selectedTopicName;
+    } else if (topicId !== null && metaTopicName && (metaTopicId === null || metaTopicId === topicId)) {
+      topicName = metaTopicName;
+    }
+  }
 
   // Strict allowlist: zero cookies, zero UIDs/unames, zero signed URLs, zero raw free-text fields.
   return {
     requested_dtime: requestedDtime,
     category,
     human_type2: humanType2,
+    topic_id: topicId,
+    topic_name: topicName,
     flags: {
       title: Boolean(meta?.title && req.title === meta.title),
       desc: Boolean(typeof req.desc === 'string' && req.desc.includes('GB 45438-2025')),
@@ -981,6 +1194,279 @@ async function pickCalendarDate(page, targetDate) {
 
   console.log('DATE_PICK:', dayPicked);
   await page.waitForTimeout(500);
+}
+
+async function selectActivityTopic(page, meta, getCurrentTags, artifactsDir = null) {
+  const requestedName = sanitizeTopicName(meta?.topic_name);
+  const requestedId = sanitizeTopicId(meta?.topic_id);
+  if (!requestedName && requestedId === null) {
+    return {
+      requestedName: null,
+      requestedId: null,
+      selected: false,
+      topicName: null,
+      topicId: null,
+      method: 'none',
+      insertedTags: [],
+      reason: 'no_topic_requested',
+    };
+  }
+
+  const tagsBefore = typeof getCurrentTags === 'function' ? await getCurrentTags().catch(() => []) : [];
+  const wait = ms => (typeof page.waitForTimeout === 'function' ? page.waitForTimeout(ms) : Promise.resolve());
+
+  const tryClickChipInDom = async (scopeMode = 'row') => {
+    return await page
+      .evaluate(
+        ({ targetName, targetId, mode, badges }) => {
+          const badgeTokens = new Set(badges);
+          const norm = s =>
+            String(s || '')
+              .replace(/^#+|#+$/g, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+          const matchesName = text => {
+            if (!targetName) return false;
+            const raw = String(text || '').trim();
+            if (!raw || raw.length > targetName.length + 36) return false;
+            const targetLower = targetName.toLowerCase();
+            if (norm(raw).toLowerCase() === targetLower) return true;
+            const lines = raw
+              .split(/\r?\n/)
+              .map(norm)
+              .filter(line => line && !badgeTokens.has(line));
+            if (lines.length > 0 && lines.length <= 3) {
+              if (lines[0].toLowerCase() === targetLower) return true;
+              const parts = lines[0].split(/\s+/);
+              if (parts.length >= 2 && badgeTokens.has(parts[0])) {
+                if (norm(parts.slice(1).join(' ')).toLowerCase() === targetLower) return true;
+              }
+            }
+            return false;
+          };
+          const matchesId = el => {
+            if (targetId === null || targetId === undefined) return false;
+            const idStr = String(targetId);
+            return (
+              el.getAttribute('data-topic-id') === idStr ||
+              el.getAttribute('data-id') === idStr ||
+              el.getAttribute('topic-id') === idStr
+            );
+          };
+
+          const containers = [];
+          if (mode === 'row') {
+            const topicLabels = [...document.querySelectorAll('*')].filter(el => {
+              const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 0, height: 0 };
+              if (rect.width <= 0 || rect.height <= 0 || el.children.length > 2) return false;
+              const txt = (el.innerText || el.textContent || '').trim();
+              return /^参与话题$/.test(txt) || /^话题$/.test(txt);
+            });
+            for (const lbl of topicLabels) {
+              let cur = lbl.parentElement;
+              for (let depth = 0; depth < 4 && cur; depth += 1) {
+                const r = cur.getBoundingClientRect();
+                if (r.width >= 300 && r.height > 0 && r.height <= 650) {
+                  containers.push(cur);
+                  break;
+                }
+                cur = cur.parentElement;
+              }
+            }
+            for (const el of document.querySelectorAll(
+              '.topic-wrp, .topic-container, .video-topic, .tag-topic-wrp, [class*="topic-box"], [class*="topic-list"]'
+            )) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0 && !containers.includes(el)) {
+                containers.push(el);
+              }
+            }
+            if (!containers.length) {
+              return { found: false, hasRow: false };
+            }
+          } else {
+            for (const el of document.querySelectorAll(
+              '[class*="topic"][class*="drop"], [class*="topic"][class*="modal"], [class*="topic"][class*="popover"], [class*="topic"][class*="list"], [class*="topic"][class*="search"], .bcc-popover, .v-popover'
+            )) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) {
+                containers.push(el);
+              }
+            }
+            if (!containers.length) {
+              return { found: false, hasRow: false };
+            }
+          }
+
+          const candidates = [];
+          const seen = new Set();
+          for (const root of containers) {
+            const nodes = [root, ...root.querySelectorAll('button, a, li, span, div, p')];
+            for (const el of nodes) {
+              if (seen.has(el)) continue;
+              seen.add(el);
+              const rect = el.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0 || rect.width > 480 || rect.height > 110) continue;
+              const txt = (el.innerText || el.textContent || '').trim();
+              const idHit = matchesId(el);
+              const nameHit = matchesName(txt);
+              if (!idHit && !nameHit) continue;
+              const cls = String(el.className || '');
+              const parentCls = String(el.parentElement?.className || '');
+              const isActive =
+                /(?:^|[\s_-])(active|selected|checked)(?:$|[\s_-])/i.test(`${cls} ${parentCls}`) ||
+                el.getAttribute('aria-selected') === 'true' ||
+                el.getAttribute('aria-pressed') === 'true';
+              const domTopicId =
+                el.getAttribute('data-topic-id') || el.getAttribute('data-id') || el.getAttribute('topic-id') || null;
+              candidates.push({
+                el,
+                idHit,
+                domTopicId,
+                area: rect.width * rect.height,
+                childCount: el.children.length,
+                isActive,
+                matchedText: norm(txt.split(/\r?\n/)[0] || txt).slice(0, 40),
+              });
+            }
+          }
+
+          if (!candidates.length) {
+            return { found: false, hasRow: true };
+          }
+
+          candidates.sort((a, b) => Number(b.idHit) - Number(a.idHit) || a.childCount - b.childCount || a.area - b.area);
+          const best = candidates[0];
+          if (best.isActive) {
+            return {
+              found: true,
+              alreadyActive: true,
+              clicked: false,
+              matchedText: best.matchedText,
+              domTopicId: best.domTopicId,
+              idHit: best.idHit,
+            };
+          }
+          best.el.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+          best.el.click();
+          return {
+            found: true,
+            alreadyActive: false,
+            clicked: true,
+            matchedText: best.matchedText,
+            domTopicId: best.domTopicId,
+            idHit: best.idHit,
+          };
+        },
+        { targetName: requestedName, targetId: requestedId, mode: scopeMode, badges: TOPIC_BADGE_TOKENS }
+      )
+      .catch(() => ({ found: false, hasRow: false }));
+  };
+
+  let clickRes = await tryClickChipInDom('row');
+  let method = 'row_chip';
+
+  if (!clickRes.found && requestedName) {
+    const searchOpened = await page
+      .evaluate(() => {
+        const trigger = [...document.querySelectorAll('button, span, a, div')].find(el => {
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0 || el.children.length > 2) return false;
+          const txt = (el.innerText || el.textContent || '').trim();
+          return /^(搜索更多话题|更多话题|参与更多话题|搜索话题)$/.test(txt);
+        });
+        if (trigger) {
+          trigger.scrollIntoView?.({ block: 'center' });
+          trigger.click();
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false);
+
+    if (searchOpened) {
+      await wait(600);
+      clickRes = await tryClickChipInDom('dropdown');
+      if (clickRes.found) method = 'expanded_list';
+    }
+
+    if (!clickRes.found && typeof page.locator === 'function') {
+      const topicSearchInput = page
+        .locator('input[placeholder*="搜索话题"], input[placeholder*="话题名称"], input[placeholder*="参与话题"]')
+        .first();
+      if (await topicSearchInput.isVisible().catch(() => false)) {
+        await topicSearchInput.click({ force: true }).catch(() => {});
+        await topicSearchInput.fill(requestedName).catch(() => {});
+        await wait(900);
+        clickRes = await tryClickChipInDom('dropdown');
+        if (clickRes.found) {
+          method = 'search_dropdown';
+        } else {
+          await topicSearchInput.fill('').catch(() => {});
+          await page.keyboard?.press?.('Escape').catch(() => {});
+          await wait(300);
+        }
+      } else if (searchOpened) {
+        await page.keyboard?.press?.('Escape').catch(() => {});
+        await wait(300);
+      }
+    }
+  }
+
+  if (!clickRes.found) {
+    return {
+      requestedName,
+      requestedId,
+      selected: false,
+      topicName: null,
+      topicId: null,
+      method: 'none',
+      insertedTags: [],
+      reason: clickRes.hasRow ? 'topic_chip_not_available' : 'topic_row_not_found',
+    };
+  }
+
+  await wait(700);
+  await maybeScreenshot(page, artifactsDir, 'topic_selected.png');
+
+  const toastError = await page
+    .evaluate(() => {
+      const toasts = [...document.querySelectorAll('[class*="toast"], [class*="message"], .bcc-toast')]
+        .map(e => (e.innerText || '').trim())
+        .filter(Boolean);
+      const bad = toasts.find(t => /无法|不可|不允许|仅限|已满|最多|失败|不支持|超出/.test(t));
+      return bad || null;
+    })
+    .catch(() => null);
+
+  const tagsAfter = typeof getCurrentTags === 'function' ? await getCurrentTags().catch(() => []) : [];
+  const insertedTags = tagsAfter.filter(t => !tagsBefore.includes(t));
+
+  if (toastError && insertedTags.length === 0 && !clickRes.alreadyActive) {
+    return {
+      requestedName,
+      requestedId,
+      selected: false,
+      topicName: null,
+      topicId: null,
+      method,
+      insertedTags: [],
+      reason: 'topic_rejected_by_toast',
+    };
+  }
+
+  const resolvedName = sanitizeTopicName(requestedName || clickRes.matchedText);
+  const resolvedId = requestedId ?? sanitizeTopicId(clickRes.domTopicId);
+  return {
+    requestedName,
+    requestedId,
+    selected: true,
+    topicName: resolvedName,
+    topicId: resolvedId,
+    method: clickRes.alreadyActive ? 'already_selected' : method,
+    insertedTags,
+    reason: null,
+  };
 }
 
 function assertLocalInputs(opts, meta) {
@@ -1268,7 +1754,7 @@ async function runSubmission(opts, meta) {
       console.log('5_CATEGORY_NOT_FOUND:', meta.web_category);
     }
 
-    // 6. Tags (clear prefilled chips then enter all tags with 8s confirmation loop + KeyboardEvent fallback)
+    // 6. Tags + optional official activity topic (clear prefilled chips -> select 参与话题 chip -> enter plain tags)
     const getCurrentTags = async () => {
       return await page.evaluate(() => {
         const inp = document.querySelector('input[placeholder="按回车键Enter创建标签"]');
@@ -1313,9 +1799,40 @@ async function runSubmission(opts, meta) {
     }
     await page.waitForTimeout(400);
 
+    // 5b. Optional official activity topic selection (参与话题); never fails if unavailable on current category
+    const topicSelection = await selectActivityTopic(page, meta, getCurrentTags, opts.artifactsDir);
+    if (topicSelection.requestedName || topicSelection.requestedId !== null) {
+      console.log(
+        '5B_TOPIC_RESULT:',
+        JSON.stringify({
+          requested_name: topicSelection.requestedName,
+          requested_id: topicSelection.requestedId,
+          selected: topicSelection.selected,
+          method: topicSelection.method,
+          inserted_tags_count: topicSelection.insertedTags.length,
+          reason: topicSelection.reason,
+        })
+      );
+    }
+
+    const tagPlan = prepareTagsForTopic(meta.tags, topicSelection.topicName || meta.topic_name, {
+      topicSelected: topicSelection.selected,
+      preExistingTopicTags: topicSelection.insertedTags,
+    });
+    if (tagPlan.trimmedTags.length > 0) {
+      console.log(
+        '6_TAGS_RESERVED_FOR_TOPIC:',
+        JSON.stringify({
+          reserved_slots: tagPlan.reservedSlots,
+          plain_tag_count: tagPlan.plainTags.length,
+          trimmed_tags: tagPlan.trimmedTags,
+        })
+      );
+    }
+
     const tagInput = page.locator('input[placeholder="按回车键Enter创建标签"]').first();
     await tagInput.scrollIntoViewIfNeeded();
-    for (const tag of meta.tags) {
+    for (const tag of tagPlan.plainTags) {
       let added = (await getCurrentTags()).includes(tag);
       for (let attempt = 0; attempt < 4 && !added; attempt += 1) {
         await tagInput.click({ force: true });
@@ -1439,36 +1956,56 @@ async function runSubmission(opts, meta) {
 
     await maybeScreenshot(page, opts.artifactsDir, 'ready_to_submit.png', { fullPage: true, timeout: 12000 });
     const finalTags = await getCurrentTags();
-    const formDump = await page.evaluate(capturedTags => {
-      const tagHint = [...document.querySelectorAll('*')]
-        .find(e => e.children.length === 0 && /还可以添加\d+个标签/.test(e.textContent || ''))
-        ?.textContent.trim();
-      const catText = document.querySelector('.video-human-type .select-controller')?.innerText.trim();
-      const dateVal = [...document.querySelectorAll('.d-time-date-picker-wrp *')]
-        .filter(e => e.children.length === 0 && /^\d{4}-\d{2}-\d{2}$/.test((e.innerText || e.value || '').trim()))
-        .map(e => (e.innerText || e.value || '').trim());
-      const timeVal = [...document.querySelectorAll('.d-time-date-picker-wrp *')]
-        .filter(e => e.children.length === 0 && /^\d{2}:\d{2}$/.test((e.innerText || e.value || '').trim()))
-        .map(e => (e.innerText || e.value || '').trim());
-      return {
-        title: document.querySelector('input[placeholder="请输入稿件标题"]')?.value,
-        aiDecl: document.querySelector('input[placeholder*="创作声明"]')?.value,
-        category: catText,
-        tagsText: capturedTags,
-        tagHint,
-        descLen: document.querySelector('.ql-editor')?.innerText.trim().length,
-        dateVal,
-        timeVal,
-        moreCheckboxes: [...document.querySelectorAll('input[type="checkbox"], input[type="radio"]')].map(el => ({
-          type: el.type,
-          checked: el.checked,
-          txt: (el.closest('label, .check-item, div')?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 60),
-        })),
-      };
-    }, finalTags);
+    const formDump = await page.evaluate(
+      ({ capturedTags, topicInfo }) => {
+        const tagHint = [...document.querySelectorAll('*')]
+          .find(e => e.children.length === 0 && /还可以添加\d+个标签/.test(e.textContent || ''))
+          ?.textContent.trim();
+        const catText = document.querySelector('.video-human-type .select-controller')?.innerText.trim();
+        const dateVal = [...document.querySelectorAll('.d-time-date-picker-wrp *')]
+          .filter(e => e.children.length === 0 && /^\d{4}-\d{2}-\d{2}$/.test((e.innerText || e.value || '').trim()))
+          .map(e => (e.innerText || e.value || '').trim());
+        const timeVal = [...document.querySelectorAll('.d-time-date-picker-wrp *')]
+          .filter(e => e.children.length === 0 && /^\d{2}:\d{2}$/.test((e.innerText || e.value || '').trim()))
+          .map(e => (e.innerText || e.value || '').trim());
+        return {
+          title: document.querySelector('input[placeholder="请输入稿件标题"]')?.value,
+          aiDecl: document.querySelector('input[placeholder*="创作声明"]')?.value,
+          category: catText,
+          tagsText: capturedTags,
+          tagHint,
+          topicSelected: topicInfo.selected,
+          topicName: topicInfo.topicName,
+          topicId: topicInfo.topicId,
+          topicInsertedTags: topicInfo.insertedTags,
+          topicReason: topicInfo.reason,
+          descLen: document.querySelector('.ql-editor')?.innerText.trim().length,
+          dateVal,
+          timeVal,
+          moreCheckboxes: [...document.querySelectorAll('input[type="checkbox"], input[type="radio"]')].map(el => ({
+            type: el.type,
+            checked: el.checked,
+            txt: (el.closest('label, .check-item, div')?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 60),
+          })),
+        };
+      },
+      {
+        capturedTags: finalTags,
+        topicInfo: {
+          selected: topicSelection.selected,
+          topicName: topicSelection.topicName,
+          topicId: topicSelection.topicId,
+          insertedTags: topicSelection.insertedTags,
+          reason: topicSelection.reason,
+        },
+      }
+    );
     console.log('FORM_DUMP:', JSON.stringify(formDump, null, 2));
 
-    const validation = validateFormDump(formDump, meta, { minDescLen: opts.minDescLen });
+    const validation = validateFormDump(formDump, meta, {
+      minDescLen: opts.minDescLen,
+      topicSelected: topicSelection.selected,
+    });
     console.log('VALIDATION_RESULT:', JSON.stringify(validation));
 
     if (opts.mode === 'dry') {
@@ -1505,6 +2042,8 @@ async function runSubmission(opts, meta) {
                     ? addRequestPayload.human_type2.id
                     : addRequestPayload.human_type2,
                 dtime: addRequestPayload.dtime,
+                topic_id: sanitizeTopicId(addRequestPayload.topic_id),
+                topic_name: sanitizeTopicName(addRequestPayload.topic_name),
                 hasCreationStatement: Boolean(addRequestPayload.creation_statement),
                 no_reprint: addRequestPayload.no_reprint,
                 open_elec: addRequestPayload.open_elec ?? null,
@@ -1528,7 +2067,7 @@ async function runSubmission(opts, meta) {
       process.exit(EXIT_CODES.SUBMIT_REJECTED);
     }
 
-    const receipt = buildSanitizedReceipt(meta, addRequestPayload, addResponseResult);
+    const receipt = buildSanitizedReceipt(meta, addRequestPayload, addResponseResult, topicSelection);
     const receiptPath = path.join(meta.project, 'output', 'creator-reconciliation', 'official-form.json');
     writeReceiptAtomic(receiptPath, receipt);
     console.log('OFFICIAL_FORM_SAVED:', receiptPath, 'bvid=' + receipt.bvid, 'aid=' + receipt.aid);
@@ -1563,12 +2102,20 @@ if (require.main === module) {
     EXIT_CODES,
     DEFAULT_MIN_DESC_LEN,
     DEFAULT_AI_DECLARATION,
+    MAX_TOTAL_TAGS,
+    MAX_TOPIC_NAME_LEN,
     DEFAULT_PROXY,
     CREATOR_UPLOAD_URL,
     CAPTCHA_SELECTORS,
     BILIBILI_TID_MAP,
     DEFAULT_BILIBILI_TID,
     USAGE_TEXT,
+    sanitizeTopicName,
+    sanitizeTopicId,
+    normalizeTopicChipLabel,
+    matchesTopicChipText,
+    prepareTagsForTopic,
+    resolveTopicConfig,
     parseArgs,
     resolveBilibiliTid,
     inferWebCategory,
@@ -1579,6 +2126,7 @@ if (require.main === module) {
     loadMeta,
     validateFormDump,
     buildSanitizedReceipt,
+    selectActivityTopic,
     detectLoginRedirect,
     classifySecurityGate,
     writeReceiptAtomic,

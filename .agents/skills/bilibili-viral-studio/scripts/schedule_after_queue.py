@@ -370,6 +370,24 @@ def compare_web_cover(url, project, keep_file, alternate=False):
     }
 
 
+def is_valid_open_elec(open_elec, noncommercial):
+    """Differentiate archive charging state (`data.arc_elec.state`) validation by commercial policy.
+
+    - Non-commercial fanwork (`noncommercial=True`): MUST strictly enforce `open_elec == 0`.
+    - 100% original works (`noncommercial=False`): allow `open_elec in {0, 1}` so enabling the
+      account-level Custom Charging Plan never causes false-negative readback mismatches.
+    """
+    if isinstance(open_elec, bool) or open_elec is None:
+        return False
+    if isinstance(open_elec, int):
+        state = open_elec
+    elif isinstance(open_elec, str) and re.fullmatch(r"-?[0-9]+", open_elec.strip()):
+        state = int(open_elec.strip())
+    else:
+        return False
+    return state == 0 if noncommercial else state in {0, 1}
+
+
 def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=None, keep_cover=False):
     v = up.verify_archive_submission(aid)
     if v["code"] != 0 or not v.get("bvid"):
@@ -473,8 +491,12 @@ def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=Non
     checks.append(record["category_verified"])
     if stamp:
         checks.append(record["schedule_verified"])
+    record["noncommercial"] = bool(noncommercial)
+    record["open_elec_verified"] = is_valid_open_elec(record["open_elec"], noncommercial)
+    checks.append(record["open_elec_verified"])
     if noncommercial:
-        checks.append(str(record["open_elec"]) == "0" and str(record["no_reprint"]) == "0")
+        record["no_reprint_verified"] = str(record["no_reprint"]) == "0"
+        checks.append(record["no_reprint_verified"])
     record["status"] = "verified" if all(checks) else "readback_mismatch"
     return record
 
