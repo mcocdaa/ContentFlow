@@ -1,0 +1,44 @@
+{
+  "project_id": "044_battery_lifespan_system_ep3",
+  "series_id": "battery_lifespan_system",
+  "name": "“凌晨2点艾特全员？”我把工作群省电冻结，靠1%隐身反杀卷王主管！",
+  "tagline": "兑现第2集高票A选项！全人类手机电量变寿命的世界里，1%红电实习生陆明在阳光玻璃设计工作室遇上凌晨2点狂发99+艾特全员的100%满格卷王主管周总，主角淡定启动【应用深度省电冻结】触发自动礼貌已读+0%心智耗电+全天候隐身，坐看周总被999条红点回执弹窗反噬48秒过热关机！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "schedule_at": "2026-12-16T18:30:00+08:00",
+  "target_schedule_at": "2026-12-16T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "兑现第 2 集评论区高票 A 选项！全人类头顶浮现手机实时电量、电量即体能与寿命的世界里，仅剩 1% 红电的陆明走进通透明亮的玻璃创意设计工作室，迎面撞上满格 100% 的卷王主管周总！\n梳着油亮大背头、身穿酒红西装、头顶环绕一圈发光红色提示气泡的周总猛拍手机质问：“凌晨两点发九十九条艾特全员，你个红电实习生居然敢秒睡？”\n陆明丝毫不慌，优雅端起晨间热茶，反手对工作群一键开启【应用深度省电冻结】：瞬间屏蔽一切深夜弹窗与语音连环催命，自动触发「礼貌已读回执（收到，明天按时办）」，心智耗电归零 0%，更激活隐藏被动【1% 全天候隐身】在群列表完美折叠！反观疯狂刷屏的周总，短短 48 秒就被 999 条已读回执红点原路弹爆，100% 满格电量瞬间烧干归零、抱着冰袋瘫倒在暖阳茶水间沙发上强制过热休眠！陆明稳拿满血准点下班特权，获封【反内卷隐身之神 SSS】！\n\n弹幕和评论区快报出你手机里工作群或班级群现在有多少条未读红点！高赞未读神评论直接写进第 4 集季终大结局彩蛋，同时扣 A / B / C 投票决定第 4 集季终开拍路线！",
+  "creative_spec": {
+    "archetype": "hybrid_original_battery_lifespan_workchat_freeze_ep3",
+    "setting": "高明度全景玻璃现代创意设计工作室、暖阳晨间茶水吧台与 60FPS HTML5 Canvas 工作群省电冻结系统 HUD/隐身反杀审计台/第4集季终投票面板混插片场（100%原创主角陆明与满格卷王主管周总，明朗晨光天蓝×暖木金×薄荷青白昼色板）",
+    "episode_hook": "“凌晨2点艾特全员？”兑现第2集高票A选项：100%满格卷王主管周总狂发99+深夜群消息企图耗干全组电量，陆明对工作群一键开启【应用深度省电冻结】触发自动礼貌已读+0%心智耗电+全天候隐身，反看周总被999条红点回执弹窗反噬48秒过热关机",
+    "meme_source": "100%原创都市脑洞系列《手机电量=我的寿命》第3集（兑现Ep041高票A选项）：融合打工人与学生党「深夜工作群/班级群99+艾特全员」强共鸣痛点与「一键省电冻结自动礼貌已读隐身」解压反杀热梗，配套报未读红点数高弹幕互动与第4集季终投票（零第三方IP限制）",
+    "series_id": "battery_lifespan_system",
+    "visual_palette": "sunny_glass_studio_sky_blue_mint_teal_and_warm_oak_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep044",
+    "style": "vivid_scene",
+    "headline": "凌晨2点艾特？\n工作群省电冻结!\n1%隐身反杀主管",
+    "badge": "脑洞新番 · 第3集",
+    "tags": ["100%原创番剧", "报你未读红点数"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep044_电量寿命第3集_final.mp4",
+    "cover": "delivery/Ep044_电量寿命第3集_cover.jpg",
+    "cover_16x9": "delivery/Ep044_电量寿命第3集_cover.jpg",
+    "cover_4x3": "delivery/Ep044_电量寿命第3集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep044_电量寿命第3集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_comedy"
+  }
+}

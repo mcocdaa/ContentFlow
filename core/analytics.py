@@ -461,7 +461,8 @@ class BilibiliAnalytics:
                 continue
             if reply_rpid <= 0:
                 continue
-            member_obj = reply.get("member") if isinstance(reply.get("member"), dict) else {}
+            raw_member = reply.get("member")
+            member_obj: Dict[str, Any] = raw_member if isinstance(raw_member, dict) else {}
             r_mid_raw = reply.get("mid") if reply.get("mid") is not None else member_obj.get("mid")
             r_mid_str = str(r_mid_raw or "").strip()
             is_upper: Optional[bool]

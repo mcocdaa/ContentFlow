@@ -828,9 +828,7 @@ function validateFormDump(formDump, meta, options = {}) {
       topicSelected: true,
       preExistingTopicTags: insertedTopicTags,
     });
-    const requiredTags = hasExplicitInserted
-      ? [...new Set([...insertedTopicTags, ...tagPlan.plainTags])]
-      : tagPlan.plainTags;
+    const requiredTags = tagPlan.plainTags;
     const allowedTags = new Set([...requiredTags, activeTopicName, ...insertedTopicTags]);
     const missingTags = requiredTags.filter(t => !actualTags.includes(t));
     const extraTags = actualTags.filter(t => !allowedTags.has(t));
@@ -1767,14 +1765,11 @@ async function runSubmission(opts, meta) {
         const chips = [...root.querySelectorAll('.label-item-v2-2-tag, .tag-item, .label-item, [class*="tag"]')]
           .map(el => (el.innerText || '').replace(/[×xX\s]+$/g, '').trim())
           .filter(t => t && !t.includes('还可以添加') && t.length <= 20 && !t.includes('\n'));
-        if (!chips.length) {
-          const prev = [...(inp?.parentElement?.parentElement?.querySelectorAll('span, div') || [])]
-            .filter(el => el !== inp && el.children.length <= 2 && el.querySelector('i, svg'))
-            .map(el => (el.innerText || '').replace(/[×\s]+$/g, '').trim())
-            .filter(t => t && !t.includes('还可以添加') && t.length <= 20);
-          return [...new Set(prev)];
-        }
-        return [...new Set(chips)];
+        const prev = [...(inp?.parentElement?.parentElement?.querySelectorAll('span, div') || [])]
+          .filter(el => el !== inp && el.children.length <= 2 && el.querySelector('i, svg'))
+          .map(el => (el.innerText || '').replace(/[×\s]+$/g, '').trim())
+          .filter(t => t && !t.includes('还可以添加') && t.length <= 20 && !t.includes('\n'));
+        return [...new Set([...chips, ...prev])];
       });
     };
 

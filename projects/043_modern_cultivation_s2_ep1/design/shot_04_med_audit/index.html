@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep043 Shot 04 — 校医院医保养丹三法则审计台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #ecfeff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0; // 780 frames @ 60fps
+
+      const RULES = [
+        { tag: '法则 01', title: '激活校医院医保统筹白名单', meta: '大学生年度免费体测 + 免挂号费，立斩 88 万智商税', stat: '实付 ¥0', start: 0.9 },
+        { tag: '法则 02', title: '饮水机 38°C 温开水直通灵脉', meta: '拒绝含糖高价补丹，零丹毒零虚火，倒省买水药费 ¥35', stat: '储蓄 ¥1,435', start: 3.6 },
+        { tag: '隐藏神技', title: '觉醒「医保免伤护盾 · 元婴启蒙」', meta: '零元金丹纯度冲破 99.99%，正式点亮第 2 季元婴境进度条', stat: '纯度 99.99%', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawMedShield(cx, cy, s, color, crossColor) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.moveTo(0, -20);
+        ctx.lineTo(16, -12);
+        ctx.lineTo(15, 4);
+        ctx.quadraticCurveTo(13, 15, 0, 21);
+        ctx.quadraticCurveTo(-13, 15, -15, 4);
+        ctx.lineTo(-16, -12);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = crossColor;
+        ctx.fillRect(-3.5, -9, 7, 18);
+        ctx.fillRect(-9, -3.5, 18, 7);
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#ECFEFF');
+        bg.addColorStop(0.5, '#F0FDF4');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle crisp grid
+        ctx.strokeStyle = 'rgba(5, 150, 105, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(5, 150, 105, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+
+        rrect(118, 64, 344, 56, 16);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        drawMedShield(152, 92, 0.8, '#FFFFFF', '#059669');
+        txt('医保复查实时结算', 310, 102, 29, '900', '#FFFFFF', 'center');
+        txt('少主 88 万虚火超标 VS 林渊 0 元全报销觉醒护盾', 490, 104, 35, '900', '#0F172A');
+
+        // Left Comparison Card (stops cleanly at y=858 above y=890 SRT safe zone)
+        rrect(88, 168, 520, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#A7F3D0'; ctx.stroke();
+
+        txt('校医院同框体检战报', 348, 226, 32, '900', '#065F46', 'center');
+
+        rrect(126, 256, 444, 178, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('私立氪金丹阁少主金少', 348, 302, 25, '800', '#991B1B', 'center');
+        txt('¥880,000', 348, 372, 54, '900', '#DC2626', 'center');
+        txt('0% 报销 · 测出虚火 +320%', 348, 416, 24, '800', '#B91C1C', 'center');
+
+        rrect(230, 452, 236, 46, 23);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        txt('¥0 反杀 88万', 348, 484, 26, '900', '#FFFFFF', 'center');
+
+        rrect(126, 516, 444, 178, 22);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('林渊（学生医保卡复查）', 348, 562, 25, '800', '#065F46', 'center');
+        txt('实付 ¥0.00', 348, 634, 54, '900', '#059669', 'center');
+        txt('倒省 ¥35 · 总储蓄 ¥1,435', 348, 676, 24, '900', '#047857', 'center');
+
+        // Nascent Soul (元婴) Unlock Progress Bar
+        const nyProg = easeOutCubic((t - 1.2) / 7.0) * 0.25;
+        txt(`第2季元婴境觉醒：${Math.round(nyProg * 100)}%`, 132, 742, 24, '900', '#0F172A');
+        rrect(126, 758, 444, 30, 15);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        rrect(126, 758, Math.max(30, 444 * nyProg), 30, 15);
+        const pg = ctx.createLinearGradient(126, 0, 570, 0);
+        pg.addColorStop(0, '#0D9488');
+        pg.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = pg; ctx.fill();
+        txt('系统称号：医保金丹战神 SSS', 348, 830, 26, '900', '#0F766E', 'center');
+
+        // Right Column: 3 Counterattack Rules
+        rrect(640, 168, 1192, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('林渊「校医院零元养丹」三大反杀法则', 686, 226, 32, '900', '#0F766E');
+
+        RULES.forEach((tr, i) => {
+          if (t < tr.start) return;
+          const p = easeOutCubic((t - tr.start) / 0.45);
+          const y = 258 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - tr.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = i === 2 ? '#F59E0B' : '#34D399'; ctx.stroke();
+
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = i === 2 ? '#D97706' : '#059669'; ctx.fill();
+          txt(tr.tag, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(tr.title, 886, y + 58, 33, '900', '#0F172A');
+          txt(tr.meta, 712, y + 124, 23, '600', '#475569');
+          txt(tr.stat, 1756, y + 100, 38, '900', i === 2 ? '#D97706' : '#059669', 'right');
+          ctx.restore();
+        });
+
+        // Slam Victory Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1236, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.07);
+          rrect(-370, -82, 740, 164, 24);
+          ctx.fillStyle = 'rgba(5, 150, 105, 0.96)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('¥0 全报销反杀 88 万 · 第二季封神！', 0, -4, 39, '900', '#FFFFFF', 'center');
+          txt('跨季总储蓄 ¥1,435  |  元婴境进度条已点亮', 0, 52, 28, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

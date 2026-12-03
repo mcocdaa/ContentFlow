@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep045 Shot 04 — 1% 反向无线充审计台与第一季季终战报</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff7ed; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const RULES = [
+        { tag: '法则 01', title: '停电演练零元反向无线充', meta: '全广场免扫码即贴即充，当场击穿 99 元/时刺客暴利', stat: '收费 ¥0', start: 0.9 },
+        { tag: '法则 02', title: '1% 数学锁死零损耗悖论', meta: '每给同学免费续命 1%，陆明自身 1% 纹丝不动永不掉电', stat: '掉电 0%', start: 3.6 },
+        { tag: '季终神技', title: '觉醒「共享充电之神」光环', meta: '刺客机柜零单空转自耗归零，第一季豪雷周宝四连杀收官', stat: '战绩 4-0', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawCrownShield(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-14, 10);
+        ctx.lineTo(-16, -6);
+        ctx.lineTo(-6, 1);
+        ctx.lineTo(0, -12);
+        ctx.lineTo(6, 1);
+        ctx.lineTo(16, -6);
+        ctx.lineTo(14, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(-14, 12, 28, 4, 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFF7ED');
+        bg.addColorStop(0.5, '#FFFBEB');
+        bg.addColorStop(1, '#F0FDFA');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle bright grid
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(217, 119, 6, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        rrect(118, 64, 348, 56, 16);
+        ctx.fillStyle = '#D97706'; ctx.fill();
+        drawCrownShield(152, 92, 0.85, '#FEF08A');
+        txt('季终反向充审计台', 310, 102, 28, '900', '#FFFFFF', 'center');
+        txt('宝总 0 订单血亏待机 VS 陆明 1% 零元奶活 188 人', 494, 104, 34, '900', '#0F172A');
+
+        // Left: Same-frame side-by-side result card (stops cleanly at y=858 above y=890 SRT safe zone)
+        rrect(88, 168, 520, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+
+        txt('夜市广场实战结算战报', 348, 226, 32, '900', '#9A3412', 'center');
+
+        rrect(126, 256, 444, 186, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('充电宝刺客大王 宝总', 348, 302, 25, '800', '#991B1B', 'center');
+        txt('订单 0 单', 348, 374, 52, '900', '#DC2626', 'center');
+        txt('99元/时无人扫码 · 待机自耗 100%', 348, 420, 22, '800', '#B91C1C', 'center');
+
+        rrect(230, 460, 236, 46, 23);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('1% 充爆全场', 348, 492, 26, '900', '#FFFFFF', 'center');
+
+        rrect(126, 524, 444, 186, 22);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('陆明（反向无线充）', 348, 570, 25, '800', '#065F46', 'center');
+        txt('1% → 1%', 348, 644, 56, '900', '#059669', 'center');
+        txt('免费充活 188 人 · 收费 ¥0.00', 348, 688, 23, '900', '#047857', 'center');
+
+        rrect(126, 734, 444, 96, 18);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('第一季封神：共享充电之神 SSS', 348, 792, 25, '900', '#B45309', 'center');
+
+        // Right: 3 Counterattack Rules
+        rrect(640, 168, 1192, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('陆明「1% 反向无线充」三大季终反杀法则', 686, 226, 32, '900', '#0F766E');
+
+        RULES.forEach((tr, i) => {
+          if (t < tr.start) return;
+          const p = easeOutCubic((t - tr.start) / 0.45);
+          const y = 258 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - tr.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = i === 2 ? '#F59E0B' : '#2DD4BF'; ctx.stroke();
+
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = i === 2 ? '#D97706' : '#0D9488'; ctx.fill();
+          txt(tr.tag, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(tr.title, 886, y + 58, 32, '900', '#0F172A');
+          txt(tr.meta, 712, y + 124, 23, '600', '#475569');
+          txt(tr.stat, 1756, y + 100, 38, '900', i === 2 ? '#D97706' : '#059669', 'right');
+          ctx.restore();
+        });
+
+        // Slam Victory Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1236, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.07);
+          rrect(-370, -82, 740, 164, 24);
+          ctx.fillStyle = 'rgba(13, 148, 136, 0.96)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('1% 反向充爆全场 · 第一季完结封神！', 0, -4, 38, '900', '#FFFFFF', 'center');
+          txt('季终战绩：宝总 0 单血亏  |  陆明 4 战全胜', 0, 52, 27, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

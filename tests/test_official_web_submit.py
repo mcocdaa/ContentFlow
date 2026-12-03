@@ -814,6 +814,17 @@ def test_validate_form_dump_with_topic_selected_and_unavailable() -> None:
             },
             meta
           ),
+          topicDedicatedWidgetSlot: mod.validateFormDump(
+            {
+              ...baseDump,
+              tagsText: ninePlain,
+              tagHint: '还可以添加0个标签',
+              topicSelected: true,
+              topicName: 'UP动画剧场',
+              topicInsertedTags: ['UP动画剧场'],
+            },
+            meta
+          ),
           topicMissingPlainTag: mod.validateFormDump(
             {
               ...baseDump,
@@ -851,6 +862,7 @@ def test_validate_form_dump_with_topic_selected_and_unavailable() -> None:
 
     assert result["topicWithAutoTag"] == {"ok": True, "errors": []}
     assert result["topicNoAutoTag"] == {"ok": True, "errors": []}
+    assert result["topicDedicatedWidgetSlot"] == {"ok": True, "errors": []}
     assert result["topicMissingPlainTag"]["ok"] is False
     assert result["topicExtraUnknownTag"]["ok"] is False
     assert result["topicUnavailableCleanFallback"] == {"ok": True, "errors": []}

@@ -1,0 +1,43 @@
+{
+  "project_id": "043_modern_cultivation_s2_ep1",
+  "series_id": "modern_cultivation_discipline",
+  "name": "“金丹体检88万？”我刷医保卡0元全报销，零元修仙第2季封神！",
+  "tagline": "《零元修仙》第2季第1集重磅开播！承接第一季季终¥1,400储蓄与零元极品金丹悬念，林渊走进阳光大学校医院做金丹年度复查，迎面撞上狂推¥880,000天价仙髓体检的私立氪金丹阁少主，反手刷爆学生医保卡实付¥0.00还靠免费温开水倒省¥35，储蓄冲上¥1,435点亮元婴进度条！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "target_schedule_at": "2026-12-15T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "《零元极简自律修仙》第 2 季第 1 集正式开播！直接承接第 1 季大结局：林渊用宿舍晾衣杆吸干天雷结出【零元极品金丹】、手握累计储蓄 ¥1,400 后，第二天一早揣着普通蓝白大学生医保卡，走进阳光满满的大学校医院医保门诊大厅做金丹复查，准备冲击第二季元婴境！\n谁知分诊台前迎面杀出私立「氪金丹阁」少主金少，啪一声把镶满假钻的 ¥880,000「九转仙髓金丹体检礼盒」拍在桌上嘲讽：“哈哈刚结金丹就敢来校医院？不买 88 万仙髓体检，经脉必炸！”\n林渊丝毫不慌，淡定递上学生医保卡叠加年度免费体测：挂号与金丹复查 100% 医保统筹报销，实付 ¥0.00！顺手还在门诊饮水机接了一杯 38°C 免费温开水稳固灵脉，再省高价润喉补剂费 ¥35，累计储蓄正式从 ¥1,400 跃升至 ¥1,435！反观金少花 88 万买的高糖豪华补丹，不仅全额自费一分不报，上机一测还亮起「虚火超标」红灯原地破防！林渊金丹纯度冲破 99.99%，觉醒【医保免伤护盾】，获封【医保金丹战神 SSS】！\n\n评论区快晒出你用医保卡或学生卡省过最狠的一笔！同时扣 A / B / C 投票决定第 2 季第 2 集开拍剧情，高赞省钱神评直接写进下集彩蛋！",
+  "creative_spec": {
+    "archetype": "hybrid_modern_cultivation_s2_ep1_campus_clinic_med_insurance_reversal",
+    "setting": "高明度晴空现代大学校医院医保门诊大厅、免费温开水饮水区、透明玻璃灵脉体检室与 60FPS HTML5 Canvas 校医院医保账单雷达/零元养丹三法则审计/第2季第2集投票面板混插片场（100%原创主角林渊与私立氪金丹阁少主金少，清透诊室薄荷白×翡翠青×金丹琥珀白昼色板）",
+    "episode_hook": "“金丹体检88万？”承接S1季终¥1,400储蓄与零元极品金丹悬念，私立丹阁少主推销¥880,000全自费仙髓体检反测出虚火超标，林渊刷大学生医保卡实付¥0.00叠加免费温开水倒省¥35，储蓄升至¥1,435点亮第二季元婴境进度条",
+    "meme_source": "100%原创现代修仙喜剧系列《零元极简自律修仙》第2季第1集（接续S1四集储蓄里程碑 ¥1,260→¥1,334→¥1,380→¥1,400→¥1,435）：融合高校「校医院医保报销神价」与「多喝免费温开水打败智商税保健品」全民强共鸣笑点，零第三方商业IP限制",
+    "series_id": "modern_cultivation_discipline",
+    "visual_palette": "clinic_mint_white_emerald_teal_and_golden_core_amber_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep043",
+    "style": "vivid_scene",
+    "headline": "88万金丹体检？\n医保卡0元结账!\n零元修仙第2季",
+    "badge": "零元修仙 · 第2季",
+    "tags": ["100%原创连载", "储蓄¥1,435"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep043_零元修仙第2季第1集_final.mp4",
+    "cover": "delivery/Ep043_零元修仙第2季第1集_cover.jpg",
+    "cover_16x9": "delivery/Ep043_零元修仙第2季第1集_cover.jpg",
+    "cover_4x3": "delivery/Ep043_零元修仙第2季第1集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep043_零元修仙第2季第1集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_cultivation_comedy"
+  }
+}

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep043 Shot 02 — 校医院医保修仙账单雷达</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0fdf4; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0; // 780 frames @ 60fps
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawClinicCross(cx, cy, s, bgColor, fgColor) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fillStyle = bgColor;
+        ctx.fill();
+        ctx.fillStyle = fgColor;
+        ctx.fillRect(-4.5, -12, 9, 24);
+        ctx.fillRect(-12, -4.5, 24, 9);
+        ctx.restore();
+      }
+
+      function drawDiamondCore(cx, cy, s, t) {
+        const pulse = 1 + 0.06 * Math.sin(t * 7);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s * pulse, s * pulse);
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(13, 0);
+        ctx.lineTo(0, 18);
+        ctx.lineTo(-13, 0);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(-12, -16, 12, 16);
+        g.addColorStop(0, '#34D399');
+        g.addColorStop(0.5, '#0EA5E9');
+        g.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#FEF08A';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawAlertTriangle(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(16, 13);
+        ctx.lineTo(-16, 13);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(-2, -6, 4, 10);
+        ctx.fillRect(-2, 6.5, 4, 3.5);
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0FDF4');
+        bg.addColorStop(0.5, '#ECFEFF');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Bright medical grid
+        ctx.strokeStyle = 'rgba(5, 150, 105, 0.07)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header Card
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(5, 150, 105, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+
+        rrect(118, 64, 356, 56, 16);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        drawClinicCross(152, 92, 0.82, '#FFFFFF', '#059669');
+        txt('校医院医保修仙雷达', 316, 103, 28, '900', '#FFFFFF', 'center');
+        txt('88万私立仙髓体检 VS 大学生医保 0 元全报销', 502, 104, 35, '900', '#0F172A');
+
+        rrect(1558, 66, 244, 52, 14);
+        ctx.fillStyle = '#FEF3C7'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('第2季 · 金丹复查', 1680, 101, 23, '800', '#B45309', 'center');
+
+        // Left Card: Jin Shao ¥880,000 Private Sect Package
+        rrect(88, 168, 848, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+
+        let billVal = 0;
+        if (t >= 0.8) billVal = 580000 * easeOutCubic((t - 0.8) / 1.4);
+        if (t >= 2.2) billVal = 580000 + 220000 * easeOutCubic((t - 2.2) / 1.4);
+        if (t >= 3.6) billVal = 800000 + 80000 * easeOutCubic((t - 3.6) / 1.4);
+        const dispBill = Math.round(billVal);
+
+        rrect(124, 198, 776, 68, 16);
+        ctx.fillStyle = '#FEE2E2'; ctx.fill();
+        drawAlertTriangle(156, 232, 0.85, '#DC2626');
+        txt('私立氪金丹阁 · 少主金少套餐', 186, 242, 28, '900', '#991B1B');
+        txt(`¥${dispBill.toLocaleString('en-US')}`, 872, 244, 34, '900', '#DC2626', 'right');
+
+        // Reimbursement Coverage Bar (0% covered!)
+        txt('医保统筹报销比例', 128, 290, 21, '800', '#64748B');
+        txt('不在医保目录 · 0% 报销（100% 全自费）', 896, 290, 21, '900', '#DC2626', 'right');
+        rrect(124, 300, 776, 38, 19);
+        ctx.fillStyle = '#FEE2E2'; ctx.fill();
+        const taxW = Math.max(48, 776 * easeOutCubic((t - 0.6) / 4.2));
+        rrect(124, 300, taxW, 38, 19);
+        ctx.fillStyle = '#EF4444'; ctx.fill();
+        txt('智商税溢价 999%', 882, 327, 21, '900', '#FFFFFF', 'right');
+
+        const items = [
+          ['九转仙髓光波扫丹费', '¥580,000', 0.8],
+          ['鎏金 VIP 防爆护丹贴', '¥220,000', 2.2],
+          ['宗门专家特需点名费', '¥80,000', 3.6],
+        ];
+        items.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 358 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(124, y, 776, 78, 16);
+          ctx.fillStyle = '#FFF5F5'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#FECACA'; ctx.stroke();
+          txt(k, 152, y + 50, 28, '800', '#1E293B');
+          txt(v, 872, y + 50, 32, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        rrect(124, 646, 776, 110, 20);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        txt('实际自费总账单', 152, 712, 29, '800', '#991B1B');
+        txt('¥880,000（零报销）', 872, 716, 40, '900', '#DC2626', 'right');
+
+        // Right Card: Lin Yuan ¥0.00 Campus Clinic Insurance Plan
+        rrect(968, 168, 864, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+
+        rrect(1004, 198, 792, 68, 16);
+        ctx.fillStyle = '#DCFCE7'; ctx.fill();
+        drawDiamondCore(1036, 232, 0.9, t);
+        txt('林渊 · 校医院大学生医保方案', 1066, 242, 28, '900', '#065F46');
+        txt('实付 ¥0.00', 1768, 244, 34, '900', '#059669', 'right');
+
+        // 100% Insurance Bar
+        const covProg = easeOutCubic((t - 4.5) / 2.2);
+        const covPct = Math.round(covProg * 100);
+        txt('医保统筹 + 免费体测覆盖率', 1008, 290, 21, '800', '#0F766E');
+        txt(`已报销 ${covPct}%`, 1792, 290, 21, '900', '#059669', 'right');
+        rrect(1004, 300, 792, 38, 19);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        const greenW = Math.max(48, 792 * covProg);
+        rrect(1004, 300, greenW, 38, 19);
+        const gg = ctx.createLinearGradient(1004, 0, 1796, 0);
+        gg.addColorStop(0, '#0D9488');
+        gg.addColorStop(1, '#10B981');
+        ctx.fillStyle = gg; ctx.fill();
+        txt('个人自付 ¥0.00 · 全额统筹', 1776, 327, 21, '900', '#065F46', 'right');
+
+        const perks = [
+          ['学生医保卡 + 年度免费体测', '实付 ¥0.00', 5.0],
+          ['门诊饮水机 38°C 免费温开水', '省药费 ¥35', 6.5],
+          ['零元极品金丹纯度扫描仪', '纯度 99.99%', 8.0],
+        ];
+        perks.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 358 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(1004, y, 792, 78, 16);
+          ctx.fillStyle = '#F0FDF4'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#6EE7B7'; ctx.stroke();
+          txt(k, 1032, y + 50, 28, '800', '#0F172A');
+          txt(v, 1768, y + 50, 32, '900', '#059669', 'right');
+          ctx.restore();
+        });
+
+        const savProg = easeOutCubic((t - 7.6) / 1.8);
+        const savNow = Math.round(1400 + 35 * savProg);
+        rrect(1004, 646, 792, 110, 20);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('跨季自律累计储蓄（S1 → S2）', 1032, 712, 27, '800', '#065F46');
+        txt(`¥${savNow.toLocaleString('en-US')} (+¥35)`, 1768, 716, 40, '900', '#059669', 'right');
+
+        // Danmaku CTA cleanly above y=890 subtitle safe zone (vibrant deep emerald keeps dark_ratio < 3%)
+        const ca = easeOutCubic((t - 2.0) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ca;
+        rrect(88, 804, 1744, 66, 20);
+        ctx.fillStyle = '#0F766E'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#6EE7B7'; ctx.stroke();
+        txt('弹幕报数：你进校医院最神的一笔报销花了几毛？   医保战神扣 1   |   多喝热水扣 2！', 960, 848, 30, '800', '#FEF08A', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

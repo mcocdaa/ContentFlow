@@ -42,25 +42,25 @@ SHOTS = [
             "L03",
             "系统",
             "zh-CN-XiaoyiNeural",
-            "+18%",
-            "图书馆电表警告：单口限流一百瓦，超标立即断电！",
-            "系统：图书馆电表警告：单口限流100W，超标立即断电！",
+            "+20%",
+            "电表警告：单口限流百瓦，超标立断！",
+            "系统：电表警告：单口限流100W，超标立即断电！",
         ),
         (
             "L04",
             "系统",
             "zh-CN-XiaoyiNeural",
-            "+18%",
-            "雷少插上百瓦金砖还挂散热背夹，瞬间飙到一百六十五瓦！",
-            "系统：雷少插上120W金砖还挂散热背夹，瞬间飙到165W！",
+            "+20%",
+            "雷少插百瓦金砖加背夹，瞬间飙到一百六十五瓦！",
+            "系统：雷少插120W金砖加背夹，瞬间飙到165W！",
         ),
         (
             "L05",
             "陆明",
             "zh-CN-YunxiNeural",
-            "+15%",
-            "我这五福一安才五瓦，恒温二十六度，稳稳锁在安全区。",
-            "陆明：我这五福一安才5W，恒温26度，稳稳锁在安全区。",
+            "+18%",
+            "我这五福一安才五瓦，恒温二十六度稳在安全区。",
+            "陆明：我这五福一安才5W，恒温26度稳在安全区。",
         ),
     ]),
     (23.15, 32.80, [
@@ -69,7 +69,7 @@ SHOTS = [
             "雷少",
             "zh-CN-YunjianNeural",
             "+18%",
-            "砰！怎么直接跳闸断电了？！我一百二十瓦金砖怎么黑屏了？！",
+            "砰！怎么直接跳闸断电了？我一百二十瓦金砖怎么黑屏了？",
             "雷少：砰！怎么直接跳闸断电了？！我120W金砖怎么黑屏了？！",
         ),
         (
@@ -86,24 +86,24 @@ SHOTS = [
             "L08",
             "系统",
             "zh-CN-XiaoyiNeural",
-            "+19%",
-            "法则一，五瓦涓流不触红线，全校宿舍图书馆零跳闸！",
-            "系统：法则01，5W涓流不触红线，全校宿舍图书馆零跳闸！",
+            "+20%",
+            "法则一，五瓦涓流不触红线，宿舍图书馆零跳闸！",
+            "系统：法则01，5W涓流不触红线，宿舍图书馆零跳闸！",
         ),
         (
             "L09",
             "系统",
             "zh-CN-XiaoyiNeural",
-            "+19%",
-            "法则二，跳闸后自动切换低瓦备用口，陆明独享供电！",
-            "系统：法则02，跳闸后触发低瓦白名单，陆明独享备用口！",
+            "+20%",
+            "法则二，跳闸切换低瓦备用口，陆明独享供电！",
+            "系统：法则02，跳闸触发低瓦白名单，陆明独享备用口！",
         ),
         (
             "L10",
             "系统",
             "zh-CN-XiaoyiNeural",
-            "+19%",
-            "隐藏被动慢充养电池，陆明健康度反向拉满百分百！",
+            "+20%",
+            "隐藏被动慢充养电池，健康度拉满百分百！",
             "系统：隐藏被动「慢充养电池」，电池健康度反向拉满100%！",
         ),
     ]),
@@ -200,8 +200,18 @@ async def synth_all(bgm_path: Path, proxy: str | None) -> None:
         raw_items = []
         for lid, spk, voice, rate, spoken, sub_txt in lines:
             mp3 = LINES_DIR / f"{lid}.mp3"
-            comm = edge_tts.Communicate(spoken, voice=voice, rate=rate, proxy=proxy)
-            await comm.save(str(mp3))
+            last_err: Exception | None = None
+            for attempt in range(4):
+                try:
+                    comm = edge_tts.Communicate(spoken, voice=voice, rate=rate, proxy=proxy)
+                    await comm.save(str(mp3))
+                    last_err = None
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_err = exc
+                    await asyncio.sleep(1.5 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
             raw_dur = ffprobe_dur(mp3)
             raw_items.append((lid, spk, mp3, raw_dur, sub_txt))
 

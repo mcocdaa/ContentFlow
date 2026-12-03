@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Render Ep045 dual-aspect (16:9 + 4:3) vivid_scene high-CTR Season 1 Finale covers."""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+REPO_ROOT = Path("/home/mcocdaa/AI_CODE/ContentFlow")
+sys.path.insert(0, str(REPO_ROOT))
+
+from core.cover_designer import CoverDesigner  # noqa: E402
+
+
+def dark_ratio(img: Image.Image) -> float:
+    luma = np.asarray(img.convert("L"), dtype=np.uint8)
+    return float(np.mean(luma < 45))
+
+
+def resolve_anchor(proj: Path, explicit: str | None) -> Path:
+    if explicit:
+        p = Path(explicit)
+        if not p.exists():
+            raise FileNotFoundError(f"Cover anchor not found: {p}")
+        return p
+    for cand in (
+        proj / "assets/keyframes/cover_anchor.png",
+        proj / "assets/clean_anchors/cover_anchor_clean.png",
+    ):
+        if cand.exists():
+            return cand
+    raise FileNotFoundError(f"No cover anchor found in {proj / 'assets'}.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Render Ep045 16:9 and 4:3 vivid_scene covers.")
+    parser.add_argument("--anchor", default=None, help="Override path to cover_anchor.png.")
+    parser.add_argument(
+        "--skip-watermark-crop",
+        action="store_true",
+        help="Set if anchor is already pre-cleaned (cover_anchor_clean.png).",
+    )
+    args = parser.parse_args()
+
+    designer = CoverDesigner()
+    proj = REPO_ROOT / "projects/045_battery_lifespan_system_ep4"
+    anchor_path = resolve_anchor(proj, args.anchor)
+    out_16x9 = proj / "delivery/Ep045_电量寿命第4集_cover.jpg"
+    out_4x3 = proj / "delivery/Ep045_电量寿命第4集_cover_4x3.jpg"
+
+    raw_bgr = cv2.imread(str(anchor_path))
+    if raw_bgr is None:
+        raise RuntimeError(f"Failed to read anchor image: {anchor_path}")
+    raw_1080 = cv2.resize(raw_bgr, (1920, 1080), interpolation=cv2.INTER_AREA)
+
+    if args.skip_watermark_crop or anchor_path.name.endswith("_clean.png"):
+        clean_rgb = cv2.cvtColor(raw_1080, cv2.COLOR_BGR2RGB)
+        base = Image.fromarray(clean_rgb).convert("RGBA")
+    else:
+        # Inpaint only tiny top-left AI tag on bright sunset sky; exact 16:9 crop removes bottom-right badge with zero blur.
+        tl_mask = np.zeros((1080, 1920), dtype=np.uint8)
+        tl_mask[10:80, 10:176] = 255
+        clean_tl = cv2.inpaint(raw_1080, tl_mask, 5, cv2.INPAINT_TELEA)
+        cropped = clean_tl[0:1008, 0:1792]
+        base = (
+            Image.fromarray(cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB))
+            .resize((1920, 1080), Image.Resampling.LANCZOS)
+            .convert("RGBA")
+        )
+
+    # Gentle translucent sunset-plum scrim on left edge for crisp typography while keeping dark_ratio < 15%
+    scrim = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    s_draw = ImageDraw.Draw(scrim)
+    for x in range(740):
+        alpha = int(round(88.0 * (1.0 - x / 740.0)))
+        s_draw.line([(x, 0), (x, 1080)], fill=(36, 20, 56, alpha))
+    base.alpha_composite(scrim)
+
+    text_x = 254
+    max_text_w = 432  # x=254..686, strictly inside 4:3 safe center crop (240..1680) and clear of both faces
+
+    designer._draw_capsule_badge(
+        base,
+        text_x,
+        106,
+        "脑洞季终 · 第4集",
+        bg_color=(126, 34, 206, 250),
+        border_color=(255, 224, 60, 255),
+    )
+
+    hook_lines = ["停电6块涨到99？", "1%反向充爆全场!", "反杀刺客充电宝"]
+    colors = [designer.COLOR_GOLD, (125, 249, 255, 255), designer.COLOR_WHITE]
+    start_sizes = [104, 96, 94]
+    cur_y = 234
+    draw = ImageDraw.Draw(base)
+    for idx, line in enumerate(hook_lines):
+        font = designer._fit_font_to_width(
+            draw,
+            line,
+            max_width=max_text_w,
+            start_size=start_sizes[idx],
+            min_size=48,
+        )
+        bbox = designer._draw_stroked_text(
+            base,
+            (text_x, cur_y),
+            line,
+            font=font,
+            fill=colors[idx],
+            stroke_width=10,
+            shadow_offset=(5, 7),
+        )
+        line_h = bbox[3] - bbox[1]
+        cur_y += max(line_h + 40, 150)
+
+    designer._draw_bottom_tags(base, text_x, 860, ["第一季大结局", "报你充电宝血亏"])
+
+    final_16x9 = base.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.4, percent=140, threshold=1))
+    out_16x9.parent.mkdir(parents=True, exist_ok=True)
+    final_16x9.save(out_16x9, format="JPEG", quality=95, subsampling=0)
+
+    final_4x3 = final_16x9.crop((240, 0, 1680, 1080))
+    final_4x3.save(out_4x3, format="JPEG", quality=95, subsampling=0)
+
+    print(f"16x9: {final_16x9.size}, dark_ratio(<45)={dark_ratio(final_16x9):.4f} -> {out_16x9}")
+    print(f"4x3 : {final_4x3.size}, dark_ratio(<45)={dark_ratio(final_4x3):.4f} -> {out_4x3}")
+
+
+if __name__ == "__main__":
+    main()

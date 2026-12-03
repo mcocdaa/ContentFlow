@@ -115,7 +115,7 @@ def main() -> None:
         line_h = bbox[3] - bbox[1]
         cur_y += max(line_h + 40, 150)
 
-    designer._draw_bottom_tags(base, text_x, 860, ["100%原创番剧", "报你充电瓦数"])
+    designer._draw_bottom_tags(base, 250, 868, ["原创番剧", "报你瓦数"])
 
     final_16x9 = base.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.4, percent=140, threshold=1))
     out_16x9.parent.mkdir(parents=True, exist_ok=True)

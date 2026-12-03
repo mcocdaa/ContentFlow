@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep044 Shot 04 — 省电冻结隐身反杀审计台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #eff6ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const RULES = [
+        { tag: '法则 01', title: '工作群一键深度省电冻结', meta: '彻底屏蔽凌晨 2 点连环弹窗，心智与电池双双零损耗', stat: '耗电 0%', start: 0.9 },
+        { tag: '法则 02', title: '礼貌自动已读回执反震', meta: '秒回「收到，明天按时办」，999 条红点原路弹爆主管', stat: '反伤 999+', start: 3.6 },
+        { tag: '隐藏神技', title: '觉醒「1% 全天候隐身」被动', meta: '群成员列表自动折叠置灰，准点下班不被卷王锁定', stat: '隐身 100%', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawShield(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, -15);
+        ctx.lineTo(13, -9);
+        ctx.lineTo(11, 4);
+        ctx.quadraticCurveTo(8, 13, 0, 17);
+        ctx.quadraticCurveTo(-8, 13, -11, 4);
+        ctx.lineTo(-13, -9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#EFF6FF');
+        bg.addColorStop(0.5, '#F0FDFA');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle bright grid
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 132, 199, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0EA5E9'; ctx.stroke();
+
+        rrect(118, 64, 336, 56, 16);
+        ctx.fillStyle = '#0284C7'; ctx.fill();
+        drawShield(152, 92, 0.9, '#BAE6FD');
+        txt('省电冻结实时审计', 302, 102, 29, '900', '#FFFFFF', 'center');
+        txt('满格主管 48 秒过热休眠 VS 陆明 1% 隐身零损耗封神', 482, 104, 35, '900', '#0F172A');
+
+        // Left: Same-frame side-by-side result card (stops cleanly at y=858 above y=890 SRT safe zone)
+        rrect(88, 168, 520, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        txt('设计室同框续航战报', 348, 226, 32, '900', '#075985', 'center');
+
+        rrect(126, 256, 444, 186, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('满格卷王主管 周总', 348, 302, 25, '800', '#991B1B', 'center');
+        txt('100% → 0%', 348, 374, 52, '900', '#DC2626', 'center');
+        txt('仅撑 48 秒 · 999 弹窗反噬', 348, 420, 24, '800', '#B91C1C', 'center');
+
+        rrect(230, 460, 236, 46, 23);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('1% 反杀 100%', 348, 492, 26, '900', '#FFFFFF', 'center');
+
+        rrect(126, 524, 444, 186, 22);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('陆明（深度省电冻结）', 348, 570, 25, '800', '#065F46', 'center');
+        txt('1% → 1%', 348, 644, 56, '900', '#059669', 'center');
+        txt('心智耗电 0% · 全天候隐身', 348, 688, 24, '900', '#047857', 'center');
+
+        rrect(126, 734, 444, 96, 18);
+        ctx.fillStyle = '#F8FAFC'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#CBD5E1'; ctx.stroke();
+        txt('系统称号：反内卷隐身之神 SSS', 348, 792, 25, '900', '#0F766E', 'center');
+
+        // Right: 3 Counterattack Rules
+        rrect(640, 168, 1192, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#99F6E4'; ctx.stroke();
+
+        txt('陆明「省电冻结」三大反杀法则', 686, 226, 32, '900', '#0F766E');
+
+        RULES.forEach((tr, i) => {
+          if (t < tr.start) return;
+          const p = easeOutCubic((t - tr.start) / 0.45);
+          const y = 258 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - tr.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = i === 2 ? '#F59E0B' : '#2DD4BF'; ctx.stroke();
+
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = i === 2 ? '#D97706' : '#0D9488'; ctx.fill();
+          txt(tr.tag, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(tr.title, 886, y + 58, 32, '900', '#0F172A');
+          txt(tr.meta, 712, y + 124, 23, '600', '#475569');
+          txt(tr.stat, 1756, y + 100, 38, '900', i === 2 ? '#D97706' : '#059669', 'right');
+          ctx.restore();
+        });
+
+        // Slam Victory Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1236, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.07);
+          rrect(-360, -82, 720, 164, 24);
+          ctx.fillStyle = 'rgba(13, 148, 136, 0.96)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('1% 隐身反杀 100% · 准点下班封神！', 0, -4, 38, '900', '#FFFFFF', 'center');
+          txt('续航战绩：周总 48秒过热  |  陆明 稳睡到天亮', 0, 52, 27, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep044 Shot 02 — 工作群省电冻结系统 HUD</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0f9ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawSnowflake(cx, cy, r, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -r);
+          ctx.moveTo(0, -r * 0.58);
+          ctx.lineTo(-r * 0.28, -r * 0.80);
+          ctx.moveTo(0, -r * 0.58);
+          ctx.lineTo(r * 0.28, -r * 0.80);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawBell(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(0, -4, 10, Math.PI, 0, false);
+        ctx.lineTo(13, 8);
+        ctx.lineTo(-13, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 11, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0F9FF');
+        bg.addColorStop(0.5, '#F0FDFA');
+        bg.addColorStop(1, '#FEFCE8');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Crisp airy technical grid
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.065)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header Card
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 132, 199, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0EA5E9'; ctx.stroke();
+
+        rrect(118, 64, 348, 56, 16);
+        ctx.fillStyle = '#0284C7'; ctx.fill();
+        drawSnowflake(150, 92, 13, '#E0F2FE');
+        txt('工作群省电冻结 HUD', 306, 103, 28, '900', '#FFFFFF', 'center');
+        txt('凌晨 2 点 99+ 艾特轰炸 VS 1% 省电冻结隐身', 492, 104, 35, '900', '#0F172A');
+
+        rrect(1544, 66, 258, 52, 14);
+        ctx.fillStyle = '#FEF3C7'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('设计工作室 · 02:00', 1673, 101, 23, '800', '#B45309', 'center');
+
+        // Left Card: Boss Zhou 100% Overwork Spam Drain
+        rrect(88, 168, 848, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+
+        // Live battery plunges 100% -> 60% -> 25% -> 0%, spam popups climb 12 -> 99 -> 520 -> 999
+        let liveBat = 100;
+        let liveMsg = 12;
+        if (t >= 0.8) {
+          const p1 = easeOutCubic((t - 0.8) / 1.8);
+          liveBat = 100 - 40 * p1;
+          liveMsg = 12 + 87 * p1;
+        }
+        if (t >= 2.6) {
+          const p2 = easeOutCubic((t - 2.6) / 1.5);
+          liveBat = 60 - 35 * p2;
+          liveMsg = 99 + 421 * p2;
+        }
+        if (t >= 4.2) {
+          const p3 = easeOutCubic((t - 4.2) / 1.5);
+          liveBat = 25 - 25 * p3;
+          liveMsg = 520 + 479 * p3;
+        }
+        const dispBat = Math.max(0, Math.round(liveBat));
+        const dispMsg = Math.min(999, Math.round(liveMsg));
+        const isCritical = dispBat <= 25;
+
+        rrect(124, 198, 776, 68, 16);
+        ctx.fillStyle = isCritical ? '#FEE2E2' : '#FEF3C7'; ctx.fill();
+        drawBell(154, 232, 1.05, isCritical ? '#DC2626' : '#D97706');
+        txt('卷王主管周总 · 满格狂发艾特', 180, 242, 28, '900', '#991B1B');
+        txt(`电量 ${dispBat}%`, 872, 244, 34, '900', isCritical ? '#DC2626' : '#D97706', 'right');
+
+        // Battery Drain Meter with 20% overheat redline
+        const redLineX = 124 + Math.round(776 * 0.20); // x = 279
+        txt('0% 休眠', 128, 289, 19, '700', '#64748B');
+        txt('过热红线 20%', redLineX + 26, 289, 19, '900', '#DC2626', 'center');
+        txt('100% 满格', 896, 289, 19, '700', '#64748B', 'right');
+
+        rrect(124, 298, 776, 42, 21);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        const barW = Math.max(dispBat > 0 ? 38 : 0, Math.min(776, 776 * (liveBat / 100)));
+        if (barW > 0) {
+          rrect(124, 298, barW, 42, 21);
+          ctx.fillStyle = isCritical ? '#EF4444' : '#F59E0B'; ctx.fill();
+        }
+
+        // Dashed 20% critical line across gauge
+        ctx.save();
+        ctx.strokeStyle = '#991B1B';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(redLineX, 294);
+        ctx.lineTo(redLineX, 344);
+        ctx.stroke();
+        ctx.restore();
+
+        const pulse = isCritical ? 0.78 + 0.22 * Math.sin(t * 14) : 1.0;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        txt(`红点弹窗 ${dispMsg} 条`, 882, 327, 22, '900', barW > 520 ? '#FFFFFF' : '#B91C1C', 'right');
+        ctx.restore();
+
+        const drains = [
+          ['凌晨 2 点连发 99+ 艾特全员', '-40%', 1.0],
+          ['强开强提醒震动 + 语音方阵', '-35%', 2.6],
+          ['999 条已读回执弹窗反向轰炸', '-25%', 4.2],
+        ];
+        drains.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 358 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(124, y, 776, 78, 16);
+          ctx.fillStyle = '#FFF5F5'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#FECACA'; ctx.stroke();
+          txt(k, 152, y + 50, 27, '800', '#1E293B');
+          txt(v, 872, y + 50, 32, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        rrect(124, 646, 776, 110, 20);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        txt('满格主管过热倒计时', 152, 712, 28, '800', '#991B1B');
+        const tripText = t < 5.6 ? '弹窗反噬飙升中...' : '48 秒过热强制关机！';
+        txt(tripText, 872, 715, 36, '900', '#DC2626', 'right');
+
+        // Right Card: Lu Ming Deep App Power-Saving Freeze (1%)
+        rrect(968, 168, 864, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#14B8A6'; ctx.stroke();
+
+        rrect(1004, 198, 792, 68, 16);
+        ctx.fillStyle = '#CCFBF1'; ctx.fill();
+        drawSnowflake(1036, 232, 13, '#0D9488');
+        txt('陆明 · 工作群深度省电冻结', 1062, 242, 28, '900', '#115E59');
+        txt('锁死 1.0%', 1768, 244, 34, '900', '#0D9488', 'right');
+
+        txt('0%', 1008, 289, 19, '700', '#64748B');
+        txt('1% 玄学锁电安全区', 1170, 289, 19, '800', '#0F766E', 'center');
+        txt('100%', 1792, 289, 19, '700', '#64748B', 'right');
+
+        rrect(1004, 298, 792, 42, 21);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        rrect(1004, 298, 56, 42, 21);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('心智耗电 0.0% · 恒温 24°C', 1776, 327, 23, '900', '#0F766E', 'right');
+
+        const perks = [
+          ['工作群一键应用深度省电冻结', '免打扰 100%', 5.2],
+          ['自动礼貌已读「收到，明天办」', '耗电 0.0%', 6.6],
+          ['触发隐藏「1% 全天候隐身」', '全群查无此人', 8.0],
+        ];
+        perks.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 358 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(1004, y, 792, 78, 16);
+          ctx.fillStyle = '#F0FDFA'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#5EEAD4'; ctx.stroke();
+          txt(k, 1032, y + 50, 27, '800', '#0F172A');
+          txt(v, 1768, y + 50, 31, '900', '#0D9488', 'right');
+          ctx.restore();
+        });
+
+        rrect(1004, 646, 792, 110, 20);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('实测睡眠续航状态', 1032, 712, 28, '800', '#065F46');
+        txt('满血熟睡 · 稳撑一整周', 1768, 715, 36, '900', '#059669', 'right');
+
+        // High-virality danmaku CTA cleanly above y=890 subtitle safe zone
+        const ca = easeOutCubic((t - 2.2) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ca;
+        rrect(88, 804, 1744, 66, 20);
+        ctx.fillStyle = '#0F766E'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#5EEAD4'; ctx.stroke();
+        txt('弹幕报数：你工作群/班级群现在有多少未读红点？   99+ 扣 1   |   0 未读扣 2！', 960, 848, 29, '800', '#FEF08A', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>
