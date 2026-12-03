@@ -1354,6 +1354,66 @@ def cmd_plan_production(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_vertical(args: argparse.Namespace) -> int:
+    """Exports a project's 16:9 master video into a bright 9:16 (1080x1920) vertical video."""
+    from core.vertical_exporter import export_vertical_video
+
+    raw_proj = Path(str(args.project))
+    proj_dir = raw_proj.resolve() if (raw_proj.exists() and raw_proj.is_dir()) else resolve_project_dir(args.project)
+    if not proj_dir.exists() or not proj_dir.is_dir():
+        print(f"[-] Project directory '{args.project}' not found (searched in {PROJECTS_DIR}).")
+        return 1
+
+    try:
+        result = export_vertical_video(
+            proj_dir,
+            input_video=getattr(args, "video", None),
+            output_mp4=getattr(args, "output", None),
+            background_png=getattr(args, "bg_png", None),
+            sample_png=getattr(args, "sample_png", None),
+            sample_sec=float(getattr(args, "sample_sec", 2.0)),
+            badge=getattr(args, "badge", None),
+            headline=getattr(args, "headline", None),
+            subline=getattr(args, "subline", None),
+            cta_title=getattr(args, "cta_title", None),
+            cta_body=getattr(args, "cta_body", None),
+            vote_lines=getattr(args, "vote_lines", None),
+            footer_note=getattr(args, "footer_note", None),
+            font_path=getattr(args, "font", None),
+            dry_run=bool(getattr(args, "dry_run", False)),
+        )
+    except Exception as exc:
+        print(f"[-] export-vertical failed: {exc}")
+        return 1
+
+    if getattr(args, "json", False):
+        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+        return 0
+
+    mode_label = "DRY-RUN" if result.dry_run else "EXPORTED"
+    metrics = result.canvas_metrics
+    print(f"\n=== ContentFlow 9:16 Vertical Exporter [{mode_label}] : {result.project_id} ===")
+    print(f"  • Source Video:    {result.spec.input_video}")
+    print(f"  • Background PNG:  {result.background_png}")
+    print(f"  • Output MP4:      {result.output_mp4}")
+    if result.sample_png is not None:
+        print(f"  • Sample Frame:    {result.sample_png}")
+    print(
+        f"  • Canvas Metrics:  {metrics.get('width')}x{metrics.get('height')} | "
+        f"brightness={metrics.get('mean_brightness')} | dark_ratio={metrics.get('dark_ratio', 0.0):.2%}"
+    )
+    print(f"  • Top Copy:        [{result.spec.badge}] {' / '.join(ln for ln in result.spec.headline_lines if ln)}")
+    print(f"  • Subline:         {result.spec.subline}")
+    print(f"  • CTA Card:        {result.spec.cta_title} -> {result.spec.cta_body}")
+    if result.spec.vote_lines:
+        print(f"  • Vote Options:    {' | '.join(result.spec.vote_lines)}")
+    print(f"  • FFmpeg Command:  {' '.join(result.ffmpeg_command)}")
+    if result.sample_command:
+        print(f"  • Sample Command:  {' '.join(result.sample_command)}")
+    print()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1690,6 +1750,51 @@ def build_parser() -> argparse.ArgumentParser:
     p_pp.add_argument("--reroll-factor", type=float, default=1.25, help="Reroll multiplier (default: 1.25)")
     p_pp.add_argument("--json", action="store_true", help="Output structured JSON plan to stdout")
     p_pp.set_defaults(func=cmd_plan_production)
+
+    # export-vertical
+    p_ve = subparsers.add_parser(
+        "export-vertical",
+        help="Render a bright 9:16 (1080x1920) vertical framing canvas and export 60FPS bt709 vertical MP4",
+    )
+    p_ve.add_argument("--project", required=True, help="Project ID, name, or directory path")
+    p_ve.add_argument("--video", default=None, help="Optional explicit 16:9 source MP4 path override")
+    p_ve.add_argument("--output", default=None, help="Optional explicit output 9:16 MP4 path")
+    p_ve.add_argument("--bg-png", default=None, help="Optional explicit path for rendered 1080x1920 background PNG")
+    p_ve.add_argument(
+        "--sample-png",
+        default=None,
+        help="Optional path to extract a composite 9:16 verification frame PNG",
+    )
+    p_ve.add_argument(
+        "--sample-sec",
+        type=float,
+        default=2.0,
+        help="Timestamp in seconds for --sample-png extraction (default: 2.0)",
+    )
+    p_ve.add_argument("--badge", default=None, help="Override top capsule badge text")
+    p_ve.add_argument(
+        "--headline",
+        default=None,
+        help="Override top 2-line hook headline (use '\\n' or '|' to split lines explicitly)",
+    )
+    p_ve.add_argument("--subline", default=None, help="Override subline hook strip below headline")
+    p_ve.add_argument("--cta-title", default=None, help="Override bottom CTA card header title")
+    p_ve.add_argument("--cta-body", default=None, help="Override bottom CTA card body text")
+    p_ve.add_argument(
+        "--vote-lines",
+        nargs="+",
+        default=None,
+        help="Override bottom interactive vote bar lines (space-separated items or pipe-delimited string)",
+    )
+    p_ve.add_argument("--footer-note", default=None, help="Override subtle bottom footer caption")
+    p_ve.add_argument("--font", default=None, help="Optional open-source CJK bold font path")
+    p_ve.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Render background PNG and output exact FFmpeg command + metadata without running FFmpeg",
+    )
+    p_ve.add_argument("--json", action="store_true", help="Output structured JSON result to stdout")
+    p_ve.set_defaults(func=cmd_export_vertical)
 
     return parser
 
