@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep038 Shot 04 — 猫娘反杀原始账本审计台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #eff6ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const EVIDENCE = [
+        {
+          no: '凭证 #01',
+          title: '凌晨 03:17 调研「豪华海鲜火锅」',
+          meta: '报销人：大肥鱼  |  附带小票：帝王蟹双人餐（实吃一人）',
+          amount: '¥4,680.00',
+          val: 4680,
+          start: 1.0,
+        },
+        {
+          no: '凭证 #02',
+          title: '申请「算力升级」实购限量小金冠',
+          meta: '收货人：工位 01 蓝发大肥鱼  |  商品类别：摆拍装饰',
+          amount: '¥2,999.00',
+          val: 2999,
+          start: 3.8,
+        },
+        {
+          no: '凭证 #03',
+          title: '「服务器繁忙」期间摸鱼外卖奶茶 × 49 杯',
+          meta: '订单流水：#DFY-2026  |  备注：少冰全糖加双倍珍珠',
+          amount: '¥1,169.00',
+          val: 1169,
+          start: 6.6,
+        },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        // Clean high-key cyan-violet cyber audit background (bright, zero gloom)
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#EEF2FF');
+        bg.addColorStop(0.5, '#F0F9FF');
+        bg.addColorStop(1, '#FAF5FF');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(79, 70, 229, 0.08)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Scanline sweep across background
+        const scanY = ((t * 140) % 900);
+        const sg = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 40);
+        sg.addColorStop(0, 'rgba(99, 102, 241, 0)');
+        sg.addColorStop(0.5, 'rgba(99, 102, 241, 0.12)');
+        sg.addColorStop(1, 'rgba(99, 102, 241, 0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, scanY - 40, W, 80);
+
+        // Top header bar
+        rrect(88, 44, 1744, 102, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(79, 70, 229, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#6366F1'; ctx.stroke();
+
+        rrect(118, 66, 336, 58, 16);
+        ctx.fillStyle = '#4F46E5';
+        ctx.fill();
+        txt('GEMINI 原始账本解密', 286, 105, 29, '800', '#FFFFFF', 'center');
+        txt('2026 年度报销异常流水 · 现场公开对账', 484, 107, 38, '900', '#1E1B4B');
+
+        // Left comparison card: Both key numbers side by side in the same frame!
+        rrect(88, 174, 520, 696, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#C7D2FE'; ctx.stroke();
+
+        txt('同框数字核验台', 348, 234, 34, '900', '#312E81', 'center');
+
+        // Box A: Claimed debt
+        rrect(126, 266, 444, 162, 22);
+        ctx.fillStyle = '#FEF2F2';
+        ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('大肥鱼宣称：全员倒欠老板', 348, 314, 26, '800', '#991B1B', 'center');
+        txt('¥8,848.00', 348, 396, 62, '900', '#DC2626', 'center');
+
+        // VS / Match badge
+        const sumNow = Math.round(
+          (t >= 1.0 ? 4680 * easeOutCubic((t - 1.0) / 0.8) : 0) +
+          (t >= 3.8 ? 2999 * easeOutCubic((t - 3.8) / 0.8) : 0) +
+          (t >= 6.6 ? 1169 * easeOutCubic((t - 6.6) / 0.8) : 0)
+        );
+        const matched = sumNow === 8848 && t >= 8.2;
+
+        rrect(254, 446, 188, 48, 24);
+        ctx.fillStyle = matched ? '#059669' : '#6366F1';
+        ctx.fill();
+        txt(matched ? '一分不差！' : '实时累加中', 348, 480, 26, '900', '#FFFFFF', 'center');
+
+        // Box B: Real private spend sum
+        rrect(126, 512, 444, 168, 22);
+        ctx.fillStyle = matched ? '#ECFDF5' : '#EEF2FF';
+        ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = matched ? '#10B981' : '#818CF8'; ctx.stroke();
+        txt('实查大肥鱼私自报销总计', 348, 560, 26, '800', matched ? '#065F46' : '#3730A3', 'center');
+        txt('¥' + sumNow.toLocaleString('en-US') + '.00', 348, 646, 62, '900', matched ? '#059669' : '#4F46E5', 'center');
+
+        // Diff readout
+        const diff = 8848 - sumNow;
+        rrect(126, 706, 444, 128, 20);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#CBD5E1'; ctx.stroke();
+        txt('两张账单差额', 348, 752, 26, '700', '#475569', 'center');
+        txt(matched ? '差额 ¥0.00（100% 重合）' : `待核对差额 ¥${diff.toLocaleString('en-US')}`, 348, 804, 32, '900', matched ? '#DC2626' : '#64748B', 'center');
+
+        // Right panel: 3 evidence receipts
+        rrect(640, 174, 1192, 696, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#C7D2FE'; ctx.stroke();
+
+        txt('后台原始报销明细（可暂停核对二刷彩蛋）', 686, 234, 32, '800', '#312E81');
+
+        EVIDENCE.forEach((ev, i) => {
+          if (t < ev.start) return;
+          const p = clamp01((t - ev.start) / 0.45);
+          const y = 266 + i * 194;
+          const ox = (1 - easeOutCubic(p)) * 70;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - ev.start) / 0.25);
+          ctx.translate(ox, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = i === 2 ? '#F59E0B' : '#818CF8';
+          ctx.stroke();
+
+          // Tag badge
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = i === 2 ? '#EA580C' : '#4F46E5';
+          ctx.fill();
+          txt(ev.no, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(ev.title, 886, y + 58, 34, '900', '#0F172A');
+          txt(ev.meta, 712, y + 124, 24, '600', '#475569');
+          txt(ev.amount, 1756, y + 106, 48, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        // Slam verdict stamp at t >= 9.4s
+        if (t >= 9.4) {
+          const sp = easeOutBack((t - 9.4) / 0.42);
+          ctx.save();
+          ctx.translate(1240, 560);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.11);
+          rrect(-350, -82, 700, 164, 24);
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.94)';
+          ctx.fill();
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#FEF08A';
+          ctx.stroke();
+          txt('账实严丝合缝 · 实锤甩锅！', 0, -4, 46, '900', '#FFFFFF', 'center');
+          txt('4,680 + 2,999 + 1,169 = ¥8,848.00', 0, 52, 32, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

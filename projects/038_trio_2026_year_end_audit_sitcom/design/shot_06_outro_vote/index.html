@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep038 Shot 06 — 2026我的年度剧场结案投票卡</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff7ed; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0;
+
+      const OPTIONS = [
+        { key: 'A', title: '当场没收小金冠抵债', sub: '即刻拍卖，收益全员平分买烤肉', pct: 0.44, color: '#EA580C', bg: '#FFF7ED', stroke: '#FB923C', start: 0.9 },
+        { key: 'B', title: '下期罚大肥鱼穿围裙做奶茶', sub: '连续摇满 49 杯，少冰全糖双倍珍珠', pct: 0.41, color: '#4F46E5', bg: '#EEF2FF', stroke: '#818CF8', start: 2.3 },
+        { key: 'C', title: '算了，回赠他一张「明年一定」大饼', sub: '以魔法打败魔法，反向画饼大师', pct: 0.15, color: '#059669', bg: '#ECFDF5', stroke: '#34D399', start: 3.7 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBEB');
+        bg.addColorStop(0.55, '#FFF1F2');
+        bg.addColorStop(1, '#EEF2FF');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft floating sparkles
+        for (let i = 0; i < 20; i++) {
+          const x = (i * 197 + Math.sin(t + i) * 40 + W) % W;
+          const y = (i * 113 + Math.cos(t * 0.9 + i) * 30 + H) % H;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(245,158,11,0.22)' : 'rgba(99,102,241,0.18)';
+          ctx.beginPath(); ctx.arc(x, y, 8 + (i % 4) * 4, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Top banner
+        rrect(88, 44, 1744, 108, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(234, 88, 12, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FB923C'; ctx.stroke();
+
+        rrect(120, 68, 304, 60, 16);
+        ctx.fillStyle = '#EA580C';
+        ctx.fill();
+        txt('#我的年度剧场', 272, 109, 32, '900', '#FFFFFF', 'center');
+        txt('2026 年度结案公审 · 评论区投票决定下期惩罚！', 454, 110, 40, '900', '#1E293B');
+
+        // Left: 3 vote options
+        rrect(88, 180, 1126, 688, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FED7AA'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票选项下一集直接开拍', 132, 240, 32, '800', '#9A3412');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 276 + i * 192;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -50, 0);
+
+          rrect(130, y, 1042, 164, 22);
+          ctx.fillStyle = op.bg;
+          ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          // Key badge
+          rrect(158, y + 32, 92, 92, 22);
+          ctx.fillStyle = op.color;
+          ctx.fill();
+          txt(op.key, 204, y + 98, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 278, y + 68, 36, '900', '#0F172A');
+          txt(op.sub, 278, y + 112, 24, '600', '#475569');
+
+          // Animated vote preview bar
+          const barProg = easeOutCubic((t - op.start - 0.35) / 1.2) * op.pct;
+          rrect(278, y + 128, 740, 18, 9);
+          ctx.fillStyle = 'rgba(15,23,42,0.08)';
+          ctx.fill();
+          rrect(278, y + 128, Math.max(18, 740 * barProg), 18, 9);
+          ctx.fillStyle = op.color;
+          ctx.fill();
+          txt(Math.round(barProg * 100) + '%', 1142, y + 143, 28, '900', op.color, 'right');
+
+          ctx.restore();
+        });
+
+        // Right: Bonus Easter Egg + Series CTA Card
+        rrect(1246, 180, 586, 688, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 26; ctx.shadowOffsetY = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#C7D2FE'; ctx.stroke();
+
+        rrect(1284, 220, 510, 194, 22);
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('二刷细节核对（答对有梗）', 1539, 270, 30, '900', '#92400E', 'center');
+        txt('1. 凭证 #03 外卖奶茶共点了几杯？', 1316, 326, 26, '700', '#1E293B');
+        txt('2. 哪三笔花销凑出整整 ¥8,848？', 1316, 374, 26, '700', '#1E293B');
+
+        rrect(1284, 444, 510, 206, 22);
+        ctx.fillStyle = '#EEF2FF';
+        ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#6366F1'; ctx.stroke();
+        txt('评论区年度晒单', 1539, 496, 32, '900', '#312E81', 'center');
+        txt('写下你 2026 年最离谱的一笔开销', 1539, 550, 27, '700', '#1E293B', 'center');
+        txt('点赞最高那条直接写进下期账本！', 1539, 602, 27, '800', '#4F46E5', 'center');
+
+        // Series & support bar
+        const glow = 0.85 + 0.15 * Math.sin(t * 6);
+        rrect(1284, 680, 510, 152, 22);
+        ctx.fillStyle = `rgba(30, 41, 59, ${glow})`;
+        ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('点主页看《AI合租搞笑日常》全系列', 1539, 738, 28, '900', '#FEF08A', 'center');
+        txt('一键三连 / 随缘充电催更下一集', 1539, 792, 27, '700', '#FFFFFF', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

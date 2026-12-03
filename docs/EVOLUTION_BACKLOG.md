@@ -265,4 +265,9 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
 * ✅ **Ep037（`037_anti_imposter_captcha_sitcom`）零现金混合交付与频道增长基建升级（`BV1MZ1kzYE3t` @ `2026-12-06 18:30 CST`）**
   * **新作全流程闭环**：沿用「2K 可灵图生图主角锚点 + 4 段免费智谱 `CogVideoX-flash` 去角标 1080P 动态片段 + 5 幕确定性 60fps HTML5 Canvas 反伪人验证码审计场景 + Edge-TTS `-14 LUFS` 混音」零现金管线产出 `68.967s` 满帧成片，通过 `cli.py quality-check` **`98.0 / 100 [S / VIRAL_READY]`**，经官方网页表单完成提交并回读 `BV1MZ1kzYE3t`（`含AI生成内容`、`16:9` `mae=1.14` / `4:3` `mae=1.24` 双封面一致）。
   * **排期优化与个人空间转化**：完成 `027 / 029 / 030 / 031` 定时档期调优，使 `12-02..12-13` 保持 12 日零断档；同步升级空间个性签名、精选置顶（`BV1CqyhzWEhR`）及新建系列「AI合租搞笑日常」（`series_id=5200233` 已收录 5 部公开合租喜剧，`cli.py analytics` 全量零 PII 回读 `34` 稿 / `0` 退回）。
+* ✅ **Ep038（`038_trio_2026_year_end_audit_sitcom`）周末午间错峰高质加餐、基础充电计划开通与置顶同步（`BV1Btk6zeEu3` @ `2026-12-05 12:00 CST`）**
+  * **运营即时动作**：执行 `cli.py sync-pins` 补齐 `BV1Pc1EzsEUj` 公开置顶评论；在创作中心开启基础「自定义充电计划」（保留 100% 公域免费推流、未设包月充电专属付费墙）。
+  * **周末错峰免费加餐与官方活动绑定**：采用「可灵 `kling-image-v3_0_omni` 2K 定型立绘参考锁 + 可灵旗舰 `kling-video-v4_0` 1080p Pro 开场 5s 主镜 + 智谱 `CogVideoX-Flash` 去角标动态镜头 + 3 幕 60FPS HTML5 Canvas 2026 年终奖账单/同框反杀核验/投票卡 + 侧链无版权欢快 BGM (`BV1mL411478S`)」交付 `67.0s` 1080P 60FPS 成片，通过 `cli.py quality-check` **`98.0 / 100 [S / VIRAL_READY]`**，官网投稿直达 **`BV1Btk6zeEu3`** 并秒过审（`state=-40`，`2026-12-05 12:00 CST`，`16:9 mae=1.30 / 4:3 mae=1.49`，`含AI生成内容`），同时绑定官方活动话题 **`UP动画剧场`**（`topic_id=1186234`）。
+  * **待沉淀共性切片（K23 候选）**：在 `official_web_submit.cjs` 增加可选 `--topic` 参数以在首次提交时原生绑定活动话题，并在 `schedule_after_queue.py` 细化账号级基础充电开启后对同人/原创稿件 `open_elec` 的差异化校验。
+
 

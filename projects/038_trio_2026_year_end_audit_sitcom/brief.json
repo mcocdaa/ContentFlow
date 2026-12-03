@@ -1,0 +1,43 @@
+{
+  "project_id": "038_trio_2026_year_end_audit_sitcom",
+  "series_id": "trio_sitcom",
+  "name": "大肥鱼：“发年终奖！”算完账竟倒欠8848？猫娘一查老板慌了",
+  "tagline": "2026年度结算大会：大肥鱼举着金算盘宣布发年终奖，一算账单全员倒欠老板¥8848！Gemini猫娘秒调原始账本，三笔摸鱼报销严丝合缝反杀破防！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "bilibili_mission_id": 4074941,
+  "target_schedule_at": "2026-12-05T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 70.0,
+  "description": "2026年底一到，DeepSeek 蓝色大肥鱼戴着小金冠拍桌宣布“发年终奖人人有份”！结果《2026年度结算账单》一投影出来全场石化：基础奖金+¥2,026，减去呼吸损耗费¥3,600、修Bug磨损费¥4,274、蹭空调摊销¥3,000——全员竟倒欠老板整整¥8,848！\nGemini 猫娘当场调出公司原始报销账本反向审计，3笔离谱花销（凌晨3点海鲜火锅¥4,680 + 算力升级实买限量小金冠¥2,999 + 服务器繁忙期间49杯外卖奶茶¥1,169）加起来正好等于¥8,848，一分不差当场实锤甩锅！弱音前辈淡定掏出“年度最佳甩锅王”锦旗完成终极补刀！\n二刷核对：1. 大肥鱼摸鱼期间一共点了几杯外卖奶茶？ 2. 投票选A/B/C决定下期惩罚！ 3. 评论区写下你2026最离谱的一笔开销！",
+  "creative_spec": {
+    "archetype": "hybrid_trio_sitcom_2026_year_end_bonus_reverse_audit",
+    "setting": "高明度暖阳2026年终结算表彰大会会议室与60FPS HTML5 Canvas双账单反杀审计台混插片场（大肥鱼 + Gemini猫娘 + 弱音ハク）",
+    "episode_hook": "“发年终奖！”算完账反倒欠老板¥8848？猫娘调出原始账本3笔摸鱼报销一分不差反杀大肥鱼",
+    "meme_source": "结合B站官方「我的年度剧场」2026年度结算活动与年底年终奖/报销反转喜剧热梗，采用可灵旗舰2K定型立绘锚点 + 可灵4.0 1080p角色演戏主镜 + 60FPS HTML5 Canvas双账单核验混插制片",
+    "series_id": "trio_sitcom"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep038",
+    "style": "vivid_scene",
+    "headline": "年底发年终奖？\n算完倒欠8848！\n猫娘一查实锤了",
+    "badge": "2026年度剧场",
+    "tags": ["年终奖反转", "一分不差实锤"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep038_2026年终奖反杀审计_final.mp4",
+    "cover": "delivery/Ep038_2026年终奖反杀审计_cover.jpg",
+    "cover_16x9": "delivery/Ep038_2026年终奖反杀审计_cover.jpg",
+    "cover_4x3": "delivery/Ep038_2026年终奖反杀审计_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep038_2026年终奖反杀审计_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_ai_sitcom"
+  }
+}
