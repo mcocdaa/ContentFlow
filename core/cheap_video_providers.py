@@ -1,7 +1,8 @@
-"""Low-cost cloud video API adapters, pricing catalog, and async task helpers.
+"""Low-cost cloud video & image API adapters, pricing catalog, and async task helpers.
 
 Covers verified 2026 cost-optimized backends:
-- Zhipu BigModel (``cogvideox-flash`` free tier & ``cogvideox-3`` pay-per-call with first/last frame)
+- Zhipu BigModel Video (``cogvideox-flash`` free tier & ``cogvideox-3`` pay-per-call with first/last frame)
+- Zhipu BigModel Image (``glm-image`` ¥0.10/call, ``cogview-4-250304`` ¥0.06/call, ``cogview-3-flash`` ¥0 free)
 - Alibaba Cloud DashScope Wan (``wan2.2-i2v-flash``, ``wan2.2-kf2v-flash``, ``wan2.6-i2v-flash``, ``wan2.6-i2v``)
 - Vidu Open Platform (``viduq3-turbo``, ``viduq3``, ``vidu2.0`` with 50% off-peak queue discount)
 """
@@ -10,12 +11,15 @@ from __future__ import annotations
 
 import base64
 from dataclasses import asdict, dataclass
+import io
 import math
 import mimetypes
 from pathlib import Path
+import re
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
+from PIL import Image
 import requests
 
 DEFAULT_ZHIPU_BASE_URL = "https://open.bigmodel.cn/api/paas/v4"
@@ -611,3 +615,353 @@ def poll_async_video_task(
         if time.monotonic() >= deadline:
             raise RuntimeError(f"Timed out polling video task {task_id} after {poll_timeout}s")
         sleep_fn(poll_interval)
+
+
+@dataclass(frozen=True)
+class ImagePricingSpec:
+    """Verified pricing & dimension capability entry for one cloud image generation model."""
+
+    provider: str
+    model: str
+    display_name: str
+    tier: str
+    per_call_cny: float
+    min_recharge_cny: float = 0.0
+    failed_billed: bool = False
+    default_size: str = "1472x832"
+    size_multiple: int = 32
+    min_dim: int = 512
+    max_dim: int = 2048
+    max_pixels: int = 2**22
+    supports_quality: bool = True
+    notes: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serializes image pricing spec into plain dict for CLI/API status."""
+        return asdict(self)
+
+
+ZHIPU_IMAGE_PRICING: tuple[ImagePricingSpec, ...] = (
+    ImagePricingSpec(
+        provider="zhipu_image",
+        model="glm-image",
+        display_name="智谱 BigModel GLM-Image (旗舰文生图/中文排版)",
+        tier="flagship",
+        per_call_cny=0.10,
+        min_recharge_cny=0.0,
+        failed_billed=False,
+        default_size="1472x832",
+        size_multiple=32,
+        min_dim=512,
+        max_dim=2048,
+        max_pixels=2**22,
+        supports_quality=True,
+        notes="旗舰按次 ¥0.10/张；支持 32 倍数自定义分辨率（默认 1472x832 近似 16:9），支持 quality=hd/standard",
+    ),
+    ImagePricingSpec(
+        provider="zhipu_image",
+        model="cogview-4-250304",
+        display_name="智谱 BigModel CogView-4 (250304 高性价比高清)",
+        tier="balanced",
+        per_call_cny=0.06,
+        min_recharge_cny=0.0,
+        failed_billed=False,
+        default_size="1472x832",
+        size_multiple=16,
+        min_dim=512,
+        max_dim=2048,
+        max_pixels=2**21,
+        supports_quality=True,
+        notes="按次 ¥0.06/张；支持 16 倍数自定义尺寸（≤2^21 像素），支持 quality=hd/standard",
+    ),
+    ImagePricingSpec(
+        provider="zhipu_image",
+        model="cogview-3-flash",
+        display_name="智谱 BigModel CogView-3-Flash (免费快速生图)",
+        tier="free",
+        per_call_cny=0.0,
+        min_recharge_cny=0.0,
+        failed_billed=False,
+        default_size="1472x832",
+        size_multiple=16,
+        min_dim=512,
+        max_dim=2048,
+        max_pixels=2**21,
+        supports_quality=False,
+        notes="开放平台限免 (¥0/张)；零成本快速试稿，支持 16 倍数尺寸（如 1472x832 / 1344x768 / 1024x1024）",
+    ),
+)
+
+ZHIPU_IMAGE_MODELS: tuple[str, ...] = tuple(spec.model for spec in ZHIPU_IMAGE_PRICING)
+
+_IMAGE_PRICING_INDEX: Dict[tuple[str, str], ImagePricingSpec] = {
+    (spec.provider, spec.model): spec for spec in ZHIPU_IMAGE_PRICING
+}
+_IMAGE_MODEL_INDEX: Dict[str, ImagePricingSpec] = {spec.model: spec for spec in ZHIPU_IMAGE_PRICING}
+_SIZE_PATTERN = re.compile(r"^\s*(\d+)\s*[xX]\s*(\d+)\s*$")
+
+
+def _scrub_secret(text: str, secret: str) -> str:
+    """Replaces any accidental occurrences of a raw API key in error/log strings."""
+    cleaned = str(text or "")
+    token = str(secret or "").strip()
+    if token:
+        cleaned = cleaned.replace(token, "<REDACTED>")
+    return cleaned
+
+
+def get_image_pricing_spec(
+    provider: str = "zhipu_image",
+    model: Optional[str] = None,
+) -> Optional[ImagePricingSpec]:
+    """Looks up an image pricing spec by `(provider, model)` or direct model name."""
+    raw_first = str(provider or "").strip()
+    if model is None and raw_first in _IMAGE_MODEL_INDEX:
+        return _IMAGE_MODEL_INDEX[raw_first]
+
+    norm_prov = "zhipu_image" if raw_first.lower() in {"zhipu", "zhipu_image"} else raw_first.lower()
+    if model:
+        cleaned_model = str(model).strip()
+        if (norm_prov, cleaned_model) in _IMAGE_PRICING_INDEX:
+            return _IMAGE_PRICING_INDEX[(norm_prov, cleaned_model)]
+        if cleaned_model in _IMAGE_MODEL_INDEX and norm_prov == "zhipu_image":
+            return _IMAGE_MODEL_INDEX[cleaned_model]
+        return None
+
+    for spec in ZHIPU_IMAGE_PRICING:
+        if spec.provider == norm_prov:
+            return spec
+    return None
+
+
+def estimate_image_cost_cny(
+    model: str = "glm-image",
+    *,
+    provider: str = "zhipu_image",
+    count: int = 1,
+) -> float:
+    """Estimates the RMB (CNY) cost for generating `count` images under verified 2026 pricing."""
+    n = max(0, int(count))
+    if n == 0:
+        return 0.0
+    spec = get_image_pricing_spec(provider, model)
+    if spec is None:
+        return round(n * 0.10, 2)
+    return round(n * spec.per_call_cny, 2)
+
+
+def validate_zhipu_image_size(size: str, model: str = "glm-image") -> tuple[int, int]:
+    """Validates `WxH` dimensions against Zhipu BigModel image API constraints."""
+    selected_model = str(model or "glm-image").strip()
+    spec = _IMAGE_MODEL_INDEX.get(selected_model)
+    if spec is None:
+        raise ValueError(
+            f"Unsupported Zhipu image model '{selected_model}'. Supported: {', '.join(ZHIPU_IMAGE_MODELS)}"
+        )
+
+    match = _SIZE_PATTERN.match(str(size or ""))
+    if not match:
+        raise ValueError(f"Invalid image size '{size}'. Expected '<width>x<height>' (e.g. '{spec.default_size}').")
+
+    width = int(match.group(1))
+    height = int(match.group(2))
+    if not (spec.min_dim <= width <= spec.max_dim and spec.min_dim <= height <= spec.max_dim):
+        raise ValueError(
+            f"Image size '{width}x{height}' out of bounds for {spec.model}: "
+            f"width and height must be within [{spec.min_dim}, {spec.max_dim}]."
+        )
+    if width % spec.size_multiple != 0 or height % spec.size_multiple != 0:
+        raise ValueError(
+            f"Image size '{width}x{height}' invalid for {spec.model}: "
+            f"width and height must be multiples of {spec.size_multiple} "
+            f"(use e.g. '{spec.default_size}' with normalize_1080p=True for exact 1920x1080)."
+        )
+    if width * height > spec.max_pixels:
+        raise ValueError(
+            f"Image size '{width}x{height}' exceeds max pixel budget ({spec.max_pixels}) for {spec.model}."
+        )
+    return width, height
+
+
+def normalize_image_to_1080p(image: Image.Image) -> Image.Image:
+    """Center-crops an image to exact 16:9 aspect ratio and Lanczos-resizes to 1920x1080."""
+    target_w, target_h = 1920, 1080
+    src_w, src_h = image.size
+    if src_w <= 0 or src_h <= 0:
+        raise ValueError(f"Invalid image dimensions: {src_w}x{src_h}")
+
+    if src_w == target_w and src_h == target_h:
+        return image.copy()
+
+    target_ratio = target_w / target_h
+    src_ratio = src_w / src_h
+
+    if src_ratio > target_ratio:
+        crop_w = max(1, min(src_w, int(round(src_h * target_ratio))))
+        left = (src_w - crop_w) // 2
+        cropped = image.crop((left, 0, left + crop_w, src_h))
+    elif src_ratio < target_ratio:
+        crop_h = max(1, min(src_h, int(round(src_w / target_ratio))))
+        top = (src_h - crop_h) // 2
+        cropped = image.crop((0, top, src_w, top + crop_h))
+    else:
+        cropped = image
+
+    resampling = getattr(Image, "Resampling", Image).LANCZOS
+    result = cropped.resize((target_w, target_h), resampling)
+    if cropped is not image:
+        cropped.close()
+    return result
+
+
+def generate_zhipu_image(
+    *,
+    api_key: str = "",
+    prompt: str,
+    model: str = "glm-image",
+    size: str = "1472x832",
+    quality: str = "hd",
+    output_path: Optional[Path | str] = None,
+    normalize_1080p: bool = False,
+    watermark_enabled: Optional[bool] = None,
+    dry_run: bool = False,
+    base_url: str = DEFAULT_ZHIPU_BASE_URL,
+    http_timeout: float = 120.0,
+) -> Dict[str, Any]:
+    """Generates an image via Zhipu BigModel `POST /images/generations` and optionally saves it locally.
+
+    Returns sanitized metadata (`provider`, `model`, `size`, `image_url`, `output_path`, `estimated_cny`,
+    zero API keys/PII). When `dry_run=True`, validates inputs and estimates cost with zero HTTP calls.
+    """
+    selected_model = str(model or "glm-image").strip()
+    spec = _IMAGE_MODEL_INDEX.get(selected_model)
+    if spec is None:
+        raise ValueError(
+            f"Unsupported Zhipu image model '{selected_model}'. Supported: {', '.join(ZHIPU_IMAGE_MODELS)}"
+        )
+
+    cleaned_prompt = str(prompt or "").strip()
+    if not cleaned_prompt:
+        raise ValueError("prompt must be a non-empty string")
+
+    width, height = validate_zhipu_image_size(size, model=selected_model)
+    normalized_size = f"{width}x{height}"
+
+    normalized_quality = str(quality or "hd").strip().lower()
+    if normalized_quality not in {"hd", "standard"}:
+        raise ValueError(f"Unsupported Zhipu image quality '{quality}'. Supported: hd, standard")
+
+    estimated_cny = estimate_image_cost_cny(selected_model, provider=spec.provider, count=1)
+    payload: Dict[str, Any] = {
+        "model": selected_model,
+        "prompt": cleaned_prompt,
+        "size": normalized_size,
+    }
+    if spec.supports_quality:
+        payload["quality"] = normalized_quality
+    if watermark_enabled is not None:
+        payload["watermark_enabled"] = bool(watermark_enabled)
+
+    url = f"{base_url.rstrip('/')}/images/generations"
+
+    if dry_run:
+        return {
+            "provider": spec.provider,
+            "model": selected_model,
+            "size": normalized_size,
+            "quality": normalized_quality if spec.supports_quality else None,
+            "image_url": None,
+            "output_path": str(Path(output_path)) if output_path is not None else None,
+            "normalize_1080p": bool(normalize_1080p),
+            "normalized_1080p": False,
+            "output_dimensions": [1920, 1080] if normalize_1080p else [width, height],
+            "estimated_cny": estimated_cny,
+            "dry_run": True,
+            "status": "dry_run",
+            "endpoint": url,
+            "payload": payload,
+        }
+
+    cleaned_key = str(api_key or "").strip()
+    if not cleaned_key:
+        raise ValueError("Zhipu API key is required for image generation (set ZHIPU_API_KEY or pass --dry-run)")
+
+    try:
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {cleaned_key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=http_timeout,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Zhipu image request failed: {_scrub_secret(str(exc), cleaned_key)}") from None
+
+    if resp.status_code not in (200, 201):
+        raise RuntimeError(f"Zhipu image HTTP {resp.status_code}: {_scrub_secret(resp.text[:300], cleaned_key)}")
+
+    try:
+        body = resp.json()
+    except ValueError:
+        raise RuntimeError(
+            f"Zhipu image returned invalid JSON (HTTP {resp.status_code}): {_scrub_secret(resp.text[:300], cleaned_key)}"
+        ) from None
+
+    data = body.get("data") if isinstance(body, dict) else None
+    image_url = ""
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        image_url = str(data[0].get("url") or "").strip()
+    if not image_url or not image_url.startswith(("http://", "https://")):
+        raise RuntimeError("Zhipu image response missing valid data[0].url")
+
+    saved_path_str: Optional[str] = None
+    output_dimensions: Optional[List[int]] = None
+    did_normalize = False
+
+    if output_path is not None:
+        try:
+            dl_resp = requests.get(image_url, timeout=http_timeout)
+        except requests.RequestException as exc:
+            raise RuntimeError(f"Zhipu image download failed: {_scrub_secret(str(exc), cleaned_key)}") from None
+
+        if dl_resp.status_code != 200:
+            raise RuntimeError(
+                f"Zhipu image download HTTP {dl_resp.status_code}: {_scrub_secret(dl_resp.text[:300], cleaned_key)}"
+            )
+        if not dl_resp.content:
+            raise RuntimeError("Zhipu image download returned empty body")
+
+        out_p = Path(output_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(io.BytesIO(dl_resp.content)) as raw_img:
+            rgb_img = raw_img.convert("RGB")
+            final_img = normalize_image_to_1080p(rgb_img) if normalize_1080p else rgb_img
+            try:
+                ext = out_p.suffix.lower()
+                if ext in {".jpg", ".jpeg"}:
+                    final_img.save(out_p, format="JPEG", quality=95)
+                elif ext == ".webp":
+                    final_img.save(out_p, format="WEBP", quality=95)
+                else:
+                    final_img.save(out_p, format="PNG")
+                output_dimensions = [final_img.width, final_img.height]
+                did_normalize = bool(normalize_1080p)
+            finally:
+                if final_img is not rgb_img:
+                    final_img.close()
+                rgb_img.close()
+        saved_path_str = str(out_p)
+
+    return {
+        "provider": spec.provider,
+        "model": selected_model,
+        "size": normalized_size,
+        "quality": normalized_quality if spec.supports_quality else None,
+        "image_url": image_url,
+        "output_path": saved_path_str,
+        "normalize_1080p": bool(normalize_1080p),
+        "normalized_1080p": did_normalize,
+        "output_dimensions": output_dimensions,
+        "estimated_cny": estimated_cny,
+        "dry_run": False,
+        "status": "succeeded",
+    }

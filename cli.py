@@ -1414,6 +1414,85 @@ def cmd_export_vertical(args: argparse.Namespace) -> int:
     return 0
 
 
+_IMAGE_PLACEHOLDER_KEYS = {"", "dummy_zhipu_key", "your_api_key", "your_zhipu_api_key"}
+
+
+def _read_env_or_dotenv(key: str, dotenv_path: Path) -> str:
+    """Reads an environment variable, falling back to `dotenv_path` without mutating `os.environ`."""
+    import os
+
+    if key in os.environ:
+        return (os.environ.get(key) or "").strip()
+    if dotenv_path.exists():
+        with open(dotenv_path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                if k.strip() == key:
+                    return v.strip().strip("'\"")
+    return ""
+
+
+def cmd_generate_image(args: argparse.Namespace) -> int:
+    """Generates an image via cloud provider (e.g. Zhipu BigModel glm-image/cogview) with zero-PII output."""
+    from core.cheap_video_providers import DEFAULT_ZHIPU_BASE_URL, generate_zhipu_image
+
+    provider = str(getattr(args, "provider", "zhipu") or "zhipu").strip().lower()
+    if provider not in {"zhipu", "zhipu_image"}:
+        print(f"[-] Unsupported image provider '{provider}'. Supported: zhipu")
+        return 1
+
+    dry_run = bool(getattr(args, "dry_run", False))
+    dotenv_path = CONTENTFLOW_ROOT / ".env"
+    api_key = _read_env_or_dotenv("ZHIPU_API_KEY", dotenv_path)
+    if not dry_run and (not api_key or api_key in _IMAGE_PLACEHOLDER_KEYS):
+        print("[-] ZHIPU_API_KEY is not configured (or is a placeholder). Set ZHIPU_API_KEY or pass --dry-run.")
+        return 1
+
+    base_url = (
+        getattr(args, "base_url", None) or _read_env_or_dotenv("ZHIPU_BASE_URL", dotenv_path) or DEFAULT_ZHIPU_BASE_URL
+    )
+
+    try:
+        result = generate_zhipu_image(
+            api_key=api_key,
+            prompt=str(args.prompt),
+            model=str(getattr(args, "model", "glm-image") or "glm-image"),
+            size=str(getattr(args, "size", "1472x832") or "1472x832"),
+            quality=str(getattr(args, "quality", "hd") or "hd"),
+            output_path=getattr(args, "output", None),
+            normalize_1080p=bool(getattr(args, "normalize_1080p", False)),
+            dry_run=dry_run,
+            base_url=str(base_url),
+            http_timeout=float(getattr(args, "timeout", 120.0)),
+        )
+    except Exception as exc:
+        msg = str(exc).replace(api_key, "<REDACTED>") if api_key else str(exc)
+        print(f"[-] generate-image failed: {msg}")
+        return 1
+
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    mode_label = "DRY-RUN" if result.get("dry_run") else "GENERATED"
+    print(f"\n=== ContentFlow Image Generator [{mode_label}] : {result['provider']}/{result['model']} ===")
+    qual_str = f" (quality={result['quality']})" if result.get("quality") else ""
+    print(f"  • Size:          {result['size']}{qual_str}")
+    print(f"  • Est. Cost:     ¥{result['estimated_cny']:.2f} CNY")
+    if result.get("image_url"):
+        print(f"  • Image URL:     {result['image_url']}")
+    if result.get("output_path"):
+        dims = result.get("output_dimensions")
+        dim_str = f" ({dims[0]}x{dims[1]})" if isinstance(dims, list) and len(dims) == 2 else ""
+        norm_str = " [normalized 16:9 1080p]" if result.get("normalized_1080p") else ""
+        print(f"  • Output Path:   {result['output_path']}{dim_str}{norm_str}")
+    print()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1795,6 +1874,66 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ve.add_argument("--json", action="store_true", help="Output structured JSON result to stdout")
     p_ve.set_defaults(func=cmd_export_vertical)
+
+    # generate-image
+    from core.cheap_video_providers import ZHIPU_IMAGE_MODELS
+
+    p_gi = subparsers.add_parser(
+        "generate-image",
+        help="Generate an image via Zhipu BigModel (glm-image / cogview-4-250304 / cogview-3-flash)",
+    )
+    p_gi.add_argument(
+        "--provider",
+        default="zhipu",
+        choices=["zhipu", "zhipu_image"],
+        help="Cloud image provider backend (default: zhipu)",
+    )
+    p_gi.add_argument(
+        "--model",
+        default="glm-image",
+        choices=list(ZHIPU_IMAGE_MODELS),
+        help="Image model ID (default: glm-image)",
+    )
+    p_gi.add_argument("--prompt", required=True, help="Visual text prompt describing the image to generate")
+    p_gi.add_argument(
+        "--size",
+        default="1472x832",
+        help="Image dimensions WxH (default: 1472x832; multiples of 32 for glm-image, 16 for cogview)",
+    )
+    p_gi.add_argument(
+        "--quality",
+        default="hd",
+        choices=["hd", "standard"],
+        help="Rendering quality for glm-image / cogview-4-250304 (default: hd)",
+    )
+    p_gi.add_argument(
+        "--output",
+        default=None,
+        help="Optional local output path (e.g. anchor.png) to download and save the image",
+    )
+    p_gi.add_argument(
+        "--normalize-1080p",
+        action="store_true",
+        help="Center-crop to exact 16:9 and Lanczos-resize saved image to 1920x1080",
+    )
+    p_gi.add_argument(
+        "--base-url",
+        default=None,
+        help="Optional API base URL override (defaults to ZHIPU_BASE_URL or BigModel paas v4)",
+    )
+    p_gi.add_argument(
+        "--timeout",
+        type=float,
+        default=120.0,
+        help="HTTP timeout in seconds (default: 120.0)",
+    )
+    p_gi.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate inputs and estimate CNY cost without making HTTP calls",
+    )
+    p_gi.add_argument("--json", action="store_true", help="Output sanitized JSON metadata to stdout")
+    p_gi.set_defaults(func=cmd_generate_image)
 
     return parser
 

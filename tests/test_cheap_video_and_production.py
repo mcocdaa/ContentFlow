@@ -1,7 +1,8 @@
-"""Offline unit tests for cheap video API adapters (Zhipu/DashScope/Vidu) and universal production engine (K18)."""
+"""Offline unit tests for cheap video/image API adapters (Zhipu/DashScope/Vidu) and universal production engine (K18/K26)."""
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -12,13 +13,19 @@ from PIL import Image
 
 import cli
 from core.cheap_video_providers import (
+    ZHIPU_IMAGE_PRICING,
+    ImagePricingSpec,
     estimate_clip_cost_cny,
+    estimate_image_cost_cny,
+    generate_zhipu_image,
+    get_image_pricing_spec,
     query_dashscope_wan_task,
     query_vidu_video_task,
     query_zhipu_video_task,
     submit_dashscope_wan_task,
     submit_vidu_video_task,
     submit_zhipu_video_task,
+    validate_zhipu_image_size,
 )
 from core.production_studio import (
     PRODUCTION_MODES,
@@ -395,3 +402,331 @@ def test_cli_video_router_status_and_plan_production_smoke(
     assert parsed2["budget"]["production_mode"] == "photoreal_drama"
     assert (tmp_path / "my_drama" / "bible.json").exists()
     assert (tmp_path / "my_drama" / "storyboard.json").exists()
+
+
+def _make_png_bytes(width: int, height: int, *, crop_test_bands: bool = False) -> bytes:
+    """Builds an in-memory RGB PNG byte buffer for offline download/normalization tests."""
+    img = Image.new("RGB", (width, height), color=(40, 200, 90))
+    if crop_test_bands and width == 1024 and height == 1024:
+        # 16:9 center band for 1024x1024 is y in [224, 800); paint top/bottom bands bright red
+        px = img.load()
+        assert px is not None
+        for y in list(range(0, 224)) + list(range(800, 1024)):
+            for x in range(width):
+                px[x, y] = (230, 20, 20)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    img.close()
+    return buf.getvalue()
+
+
+def test_zhipu_image_pricing_catalog_and_size_validation() -> None:
+    models = {spec.model: spec for spec in ZHIPU_IMAGE_PRICING}
+    assert set(models) == {"glm-image", "cogview-4-250304", "cogview-3-flash"}
+    assert isinstance(models["glm-image"], ImagePricingSpec)
+    assert models["glm-image"].to_dict()["per_call_cny"] == 0.10
+    assert models["cogview-4-250304"].per_call_cny == 0.06
+    assert models["cogview-3-flash"].per_call_cny == 0.0
+
+    assert get_image_pricing_spec("zhipu", "glm-image") == models["glm-image"]
+    assert get_image_pricing_spec("zhipu_image", "cogview-4-250304") == models["cogview-4-250304"]
+    assert get_image_pricing_spec("cogview-3-flash") == models["cogview-3-flash"]
+
+    assert estimate_image_cost_cny("glm-image") == 0.10
+    assert estimate_image_cost_cny("cogview-4-250304") == 0.06
+    assert estimate_image_cost_cny("cogview-3-flash") == 0.0
+    assert estimate_image_cost_cny("glm-image", count=4) == 0.40
+
+    # Valid sizes per model rules
+    assert validate_zhipu_image_size("1472x832", model="glm-image") == (1472, 832)
+    assert validate_zhipu_image_size("2048x2048", model="glm-image") == (2048, 2048)
+    assert validate_zhipu_image_size("1008x1008", model="cogview-4-250304") == (1008, 1008)
+    assert validate_zhipu_image_size("1472x832", model="cogview-3-flash") == (1472, 832)
+
+    # Invalid sizes: non-multiple, out-of-bounds, pixel cap, bad format, unknown model
+    with pytest.raises(ValueError, match="multiples of 32"):
+        validate_zhipu_image_size("1920x1080", model="glm-image")
+    with pytest.raises(ValueError, match="multiples of 32"):
+        validate_zhipu_image_size("1008x1008", model="glm-image")
+    with pytest.raises(ValueError, match="multiples of 16"):
+        validate_zhipu_image_size("1920x1080", model="cogview-4-250304")
+    with pytest.raises(ValueError, match="max pixel budget"):
+        validate_zhipu_image_size("2048x2048", model="cogview-4-250304")
+    with pytest.raises(ValueError, match="out of bounds"):
+        validate_zhipu_image_size("256x256", model="glm-image")
+    with pytest.raises(ValueError, match="Invalid image size"):
+        validate_zhipu_image_size("16:9", model="glm-image")
+    with pytest.raises(ValueError, match="Unsupported Zhipu image model"):
+        validate_zhipu_image_size("1472x832", model="unknown-model")
+
+
+def test_generate_zhipu_image_dry_run_download_normalize_and_errors(tmp_path: Path) -> None:
+    # 1. Dry-run must make ZERO HTTP requests and return accurate cost + payload
+    with (
+        patch("core.cheap_video_providers.requests.post", side_effect=AssertionError("no POST in dry_run")),
+        patch("core.cheap_video_providers.requests.get", side_effect=AssertionError("no GET in dry_run")),
+    ):
+        dry_glm = generate_zhipu_image(
+            prompt="bright sunny anime library with warm daylight",
+            model="glm-image",
+            size="1472x832",
+            quality="hd",
+            output_path=tmp_path / "never_written.png",
+            normalize_1080p=True,
+            dry_run=True,
+        )
+        assert dry_glm["provider"] == "zhipu_image"
+        assert dry_glm["model"] == "glm-image"
+        assert dry_glm["size"] == "1472x832"
+        assert dry_glm["estimated_cny"] == 0.10
+        assert dry_glm["image_url"] is None
+        assert dry_glm["dry_run"] is True
+        assert dry_glm["payload"] == {
+            "model": "glm-image",
+            "prompt": "bright sunny anime library with warm daylight",
+            "size": "1472x832",
+            "quality": "hd",
+        }
+        assert not (tmp_path / "never_written.png").exists()
+
+        # cogview-3-flash omits unsupported `quality` and costs ¥0.00
+        dry_flash = generate_zhipu_image(
+            prompt="minimal sketch test",
+            model="cogview-3-flash",
+            size="1472x832",
+            dry_run=True,
+        )
+        assert dry_flash["estimated_cny"] == 0.0
+        assert dry_flash["quality"] is None
+        assert "quality" not in dry_flash["payload"]
+
+    # 2. Mocked live generation + download + exact 16:9 Lanczos center-crop to 1920x1080
+    secret_key = "zhipu_img_live_secret_do_not_leak_42"
+    square_png = _make_png_bytes(1024, 1024, crop_test_bands=True)
+    wide_png = _make_png_bytes(1472, 832)
+
+    posted: List[Dict[str, Any]] = []
+    fetched: List[Dict[str, Any]] = []
+
+    def fake_post(url: str, headers: Dict[str, str], json: Dict[str, Any], timeout: float) -> MagicMock:
+        posted.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {"created": 1730000000, "data": [{"url": "https://cdn.example/zhipu_out.png"}]}
+        return resp
+
+    def fake_get(url: str, **kwargs: Any) -> MagicMock:
+        fetched.append({"url": url, "kwargs": kwargs})
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.content = square_png if "square" in url else wide_png
+        return resp
+
+    out_1080 = tmp_path / "anchors" / "norm_1080p.png"
+    out_raw = tmp_path / "anchors" / "raw_1472.png"
+
+    with (
+        patch("core.cheap_video_providers.requests.post", side_effect=fake_post),
+        patch("core.cheap_video_providers.requests.get", side_effect=fake_get),
+    ):
+        # 2a. Keep native 1472x832 without 1080p normalization
+        res_raw = generate_zhipu_image(
+            api_key=secret_key,
+            prompt="high key classroom hero shot",
+            model="cogview-4-250304",
+            size="1472x832",
+            quality="standard",
+            output_path=out_raw,
+            normalize_1080p=False,
+        )
+        assert posted[-1]["url"].endswith("/images/generations")
+        assert posted[-1]["headers"]["Authorization"] == f"Bearer {secret_key}"
+        assert posted[-1]["json"] == {
+            "model": "cogview-4-250304",
+            "prompt": "high key classroom hero shot",
+            "size": "1472x832",
+            "quality": "standard",
+        }
+        assert "headers" not in fetched[-1]["kwargs"]  # never forward Bearer key to CDN
+        assert res_raw["estimated_cny"] == 0.06
+        assert res_raw["normalized_1080p"] is False
+        assert res_raw["output_dimensions"] == [1472, 832]
+        assert secret_key not in json.dumps(res_raw, ensure_ascii=False)
+        with Image.open(out_raw) as im_raw:
+            assert im_raw.size == (1472, 832)
+
+        # 2b. Square 1024x1024 center-cropped to exact 16:9 and Lanczos-resized to 1920x1080
+        def fake_post_square(url: str, headers: Dict[str, str], json: Dict[str, Any], timeout: float) -> MagicMock:
+            resp = MagicMock()
+            resp.status_code = 200
+            resp.json.return_value = {"data": [{"url": "https://cdn.example/square_out.png"}]}
+            return resp
+
+        with patch("core.cheap_video_providers.requests.post", side_effect=fake_post_square):
+            res_1080 = generate_zhipu_image(
+                api_key=secret_key,
+                prompt="square to widescreen crop verification",
+                model="glm-image",
+                size="1024x1024",
+                output_path=out_1080,
+                normalize_1080p=True,
+            )
+        assert res_1080["estimated_cny"] == 0.10
+        assert res_1080["normalized_1080p"] is True
+        assert res_1080["output_dimensions"] == [1920, 1080]
+        assert secret_key not in json.dumps(res_1080, ensure_ascii=False)
+        with Image.open(out_1080) as im_norm:
+            assert im_norm.size == (1920, 1080)
+            # Top/bottom red bars outside 16:9 center must be cropped out, leaving green interior
+            top_px = im_norm.getpixel((960, 10))
+            center_px = im_norm.getpixel((960, 540))
+            assert isinstance(top_px, tuple) and top_px[1] > 150 and top_px[0] < 100
+            assert isinstance(center_px, tuple) and center_px[1] > 150 and center_px[0] < 100
+
+    # 3. Error handling & secret scrubbing
+    err_resp = MagicMock()
+    err_resp.status_code = 429
+    err_resp.text = f"rate limited for key={secret_key}"
+    with patch("core.cheap_video_providers.requests.post", return_value=err_resp):
+        with pytest.raises(RuntimeError) as exc_info:
+            generate_zhipu_image(api_key=secret_key, prompt="boom")
+        assert "HTTP 429" in str(exc_info.value)
+        assert secret_key not in str(exc_info.value)
+        assert "<REDACTED>" in str(exc_info.value)
+
+    missing_url_resp = MagicMock()
+    missing_url_resp.status_code = 200
+    missing_url_resp.json.return_value = {"data": []}
+    with patch("core.cheap_video_providers.requests.post", return_value=missing_url_resp):
+        with pytest.raises(RuntimeError, match="missing valid data"):
+            generate_zhipu_image(api_key=secret_key, prompt="empty data")
+
+    ok_post = MagicMock()
+    ok_post.status_code = 200
+    ok_post.json.return_value = {"data": [{"url": "https://cdn.example/missing.png"}]}
+    bad_dl = MagicMock()
+    bad_dl.status_code = 404
+    bad_dl.text = "not found"
+    with (
+        patch("core.cheap_video_providers.requests.post", return_value=ok_post),
+        patch("core.cheap_video_providers.requests.get", return_value=bad_dl),
+    ):
+        with pytest.raises(RuntimeError, match="download HTTP 404"):
+            generate_zhipu_image(api_key=secret_key, prompt="dl fail", output_path=tmp_path / "dl_fail.png")
+
+
+def test_cli_generate_image_wiring_dry_run_live_and_zero_secret_leak(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _isolate_video_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli, "CONTENTFLOW_ROOT", tmp_path)
+
+    # 1. --dry-run succeeds with ZERO API key and ZERO HTTP calls
+    with (
+        patch("core.cheap_video_providers.requests.post", side_effect=AssertionError("no POST in dry-run")),
+        patch("core.cheap_video_providers.requests.get", side_effect=AssertionError("no GET in dry-run")),
+    ):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "cli.py",
+                "generate-image",
+                "--provider",
+                "zhipu",
+                "--model",
+                "glm-image",
+                "--prompt",
+                "bright rooftop keyframe",
+                "--size",
+                "1472x832",
+                "--dry-run",
+                "--json",
+            ],
+        )
+        assert cli.main() == 0
+        out_dry = capsys.readouterr().out
+        parsed_dry = json.loads(out_dry)
+        assert parsed_dry["provider"] == "zhipu_image"
+        assert parsed_dry["model"] == "glm-image"
+        assert parsed_dry["size"] == "1472x832"
+        assert parsed_dry["estimated_cny"] == 0.10
+        assert parsed_dry["dry_run"] is True
+
+    # 2. Missing / placeholder key fails cleanly in non-dry-run mode
+    monkeypatch.setenv("ZHIPU_API_KEY", "dummy_zhipu_key")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cli.py", "generate-image", "--provider", "zhipu", "--prompt", "needs real key"],
+    )
+    assert cli.main() == 1
+    assert "ZHIPU_API_KEY" in capsys.readouterr().out
+
+    # 3. Live mocked CLI call with --output and --normalize-1080p
+    cli_secret = "zhipu_cli_live_secret_888"
+    monkeypatch.setenv("ZHIPU_API_KEY", cli_secret)
+    out_file = tmp_path / "cli_out" / "hero_1080p.png"
+    png_bytes = _make_png_bytes(1472, 832)
+
+    post_resp = MagicMock()
+    post_resp.status_code = 200
+    post_resp.json.return_value = {"data": [{"url": "https://cdn.example/cli_hero.png"}]}
+    get_resp = MagicMock()
+    get_resp.status_code = 200
+    get_resp.content = png_bytes
+
+    with (
+        patch("core.cheap_video_providers.requests.post", return_value=post_resp),
+        patch("core.cheap_video_providers.requests.get", return_value=get_resp),
+    ):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "cli.py",
+                "generate-image",
+                "--provider",
+                "zhipu",
+                "--model",
+                "glm-image",
+                "--prompt",
+                "two anime roommates debating in sunlit room",
+                "--size",
+                "1472x832",
+                "--output",
+                str(out_file),
+                "--normalize-1080p",
+                "--json",
+            ],
+        )
+        assert cli.main() == 0
+        out_live = capsys.readouterr().out
+        assert cli_secret not in out_live
+        parsed_live = json.loads(out_live)
+        assert parsed_live["provider"] == "zhipu_image"
+        assert parsed_live["model"] == "glm-image"
+        assert parsed_live["output_path"] == str(out_file)
+        assert parsed_live["normalized_1080p"] is True
+        assert parsed_live["output_dimensions"] == [1920, 1080]
+        assert parsed_live["estimated_cny"] == 0.10
+        with Image.open(out_file) as im_cli:
+            assert im_cli.size == (1920, 1080)
+
+    # 4. Invalid size via CLI returns exit code 1 cleanly without leaking API key
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "cli.py",
+            "generate-image",
+            "--provider",
+            "zhipu",
+            "--model",
+            "glm-image",
+            "--prompt",
+            "bad size",
+            "--size",
+            "1920x1080",
+        ],
+    )
+    assert cli.main() == 1
+    err_out = capsys.readouterr().out
+    assert "multiples of 32" in err_out
+    assert cli_secret not in err_out
