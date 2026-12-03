@@ -1,0 +1,42 @@
+{
+  "project_id": "039_modern_cultivation_ep4",
+  "series_id": "modern_cultivation_discipline",
+  "name": "零元修仙第4集！999万雷劫轰顶？我用充电宝吸干天雷结金丹！",
+  "tagline": "《零元修仙》第4集季终大结局！氪金掌门祭出¥118万天价雷劫法宝？林渊靠宿舍晾衣杆避雷针给充电宝满电、暴雨喝凉白开稳经脉，原地¥0结出零元极品金丹！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "target_schedule_at": "2026-12-13T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "承接第3集破防踢馆！氪金宗门掌门亲自杀上天台，狂砸¥1,188,887天价避雷法球与雷抗丹，放话不买避雷符就让林渊在999万级金丹雷劫下灰飞烟灭！\n林渊丝毫不慌，直接激活第3集评论区高票三连组合：①拿宿舍免费不锈钢晾衣杆插成【自律避雷针】，反手把九天雷劫导进白色充电宝直接充到100%满电；②端起25℃凉白开暴雨中稳如泰山护住经脉；③发动【全民省钱大阵】再省¥20，累计储蓄从第3集的¥1,380突破至¥1,400，总花费¥0.00原地结出【零元极品金丹】！氪金掌门的百万彩虹护身球反而当场过载冒黑烟碎裂！\n这是100%原创现代修仙喜剧短番《零元极简自律修仙》第4集季终大结局，片尾开启第二季投票：A零元元婴篇、B宿舍电饭煲炼器篇、C戒奶茶开宗篇，评论区扣字母决定第二季开拍路线！",
+  "creative_spec": {
+    "archetype": "hybrid_modern_cultivation_discipline_ep4_zero_cost_golden_core_finale",
+    "setting": "高明度晴空校园天台雷劫对峙与60FPS HTML5 Canvas金丹雷劫电力蓄能/零元结丹双账单面板混插片场（100%原创主角林渊与氪金掌门）",
+    "episode_hook": "999万天价雷劫轰顶×宿舍晾衣杆避雷针给充电宝吸满电×总花费¥0原地结出零元极品金丹反杀氪金掌门",
+    "meme_source": "《零元极简自律修仙》第4集季终大结局（100%原创无第三方IP授权限制）：兑现第3集观众投票的自律避雷针/暴雨喝热水/全民省钱大阵三连渡劫，将储蓄从¥1,380延续至¥1,400并开启第二季投票",
+    "series_id": "modern_cultivation_discipline"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep039",
+    "style": "vivid_scene",
+    "headline": "999万雷劫轰顶？\n充电宝吸干天雷!\n¥0原地结金丹",
+    "badge": "零元修仙·季终",
+    "tags": ["100%原创连载", "总储蓄¥1,400"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep039_零元修仙第4集_final.mp4",
+    "cover": "delivery/Ep039_零元修仙第4集_cover.jpg",
+    "cover_16x9": "delivery/Ep039_零元修仙第4集_cover.jpg",
+    "cover_4x3": "delivery/Ep039_零元修仙第4集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep039_零元修仙第4集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_cultivation_comedy"
+  }
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep039 Shot 04 — 零元极品金丹结丹结算审计台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbeb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const STAGES = [
+        { tag: '阶段 01', title: '自律避雷针反向蓄能（高票当选）', meta: '雷劫电能 100% 转灵力 · 宿舍充电宝满电', gain: '+3,600 灵力', cost: '¥0.00', start: 0.9 },
+        { tag: '阶段 02', title: '暴雨端起 25℃ 凉白开稳住经脉', meta: '零糖零添加纯净灵液 · 零雷伤副作用', gain: '+2,800 灵力', cost: '¥0.00', start: 3.6 },
+        { tag: '阶段 03', title: '全民省钱大阵清零宗门天价账单', meta: '第1–4集累计储蓄：¥1,260 → ¥1,334 → ¥1,380 → ¥1,400', gain: '结丹 100%', cost: '¥0.00', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBEB');
+        bg.addColorStop(0.5, '#F0FDF4');
+        bg.addColorStop(1, '#EFF6FF');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(217, 119, 6, 0.14)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        rrect(118, 64, 326, 56, 16);
+        ctx.fillStyle = '#D97706'; ctx.fill();
+        txt('季终结丹结算审计', 281, 102, 30, '900', '#FFFFFF', 'center');
+        txt('氪金掌门 VS 林渊 · 金丹渡劫战果同框对比', 474, 104, 38, '900', '#0F172A');
+
+        // Left Comparison Column
+        rrect(88, 168, 520, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FDE68A'; ctx.stroke();
+
+        txt('同框成本与战果核验', 348, 226, 32, '900', '#92400E', 'center');
+
+        rrect(126, 256, 444, 178, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('氪金掌门总支出', 348, 304, 26, '800', '#991B1B', 'center');
+        txt('¥1,188,887', 348, 376, 54, '900', '#DC2626', 'center');
+        txt('法宝过载碎裂 · 结丹 0%', 348, 418, 24, '800', '#B91C1C', 'center');
+
+        rrect(254, 452, 188, 46, 23);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        txt('降维反杀', 348, 484, 26, '900', '#FFFFFF', 'center');
+
+        rrect(126, 516, 444, 178, 22);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('林渊渡劫总支出', 348, 564, 26, '800', '#065F46', 'center');
+        txt('¥0.00', 348, 636, 62, '900', '#059669', 'center');
+        txt('倒赚满电 + 总储蓄 ¥1,400', 348, 678, 25, '900', '#047857', 'center');
+
+        // Core progress bar
+        const prog = easeOutCubic((t - 1.0) / 7.8);
+        txt(`金丹纯度进度：${Math.round(prog * 100)}%`, 132, 746, 26, '900', '#0F172A');
+        rrect(126, 764, 444, 34, 17);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        rrect(126, 764, Math.max(34, 444 * prog), 34, 17);
+        const pg = ctx.createLinearGradient(126, 0, 570, 0);
+        pg.addColorStop(0, '#0EA5E9'); pg.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = pg; ctx.fill();
+        txt('100% 极品零元金丹（纯度 MAX）', 348, 834, 24, '800', '#B45309', 'center');
+
+        // Right Column: 3-Stage Tribulation Breakdown
+        rrect(640, 168, 1192, 690, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#A7F3D0'; ctx.stroke();
+
+        txt('第 3 集观众投票三连渡劫实时兑现', 686, 226, 32, '900', '#065F46');
+
+        STAGES.forEach((st, i) => {
+          if (t < st.start) return;
+          const p = easeOutCubic((t - st.start) / 0.45);
+          const y = 258 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = i === 2 ? '#FFFBEB' : '#F8FAFC'; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = i === 2 ? '#F59E0B' : '#34D399'; ctx.stroke();
+
+          rrect(712, y + 24, 146, 42, 12);
+          ctx.fillStyle = i === 2 ? '#D97706' : '#059669'; ctx.fill();
+          txt(st.tag, 785, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(st.title, 882, y + 58, 34, '900', '#0F172A');
+          txt(st.meta, 712, y + 124, 24, '600', '#475569');
+          txt(st.gain, 1756, y + 76, 40, '900', '#0284C7', 'right');
+          txt('花费 ' + st.cost, 1756, y + 128, 28, '900', '#059669', 'right');
+          ctx.restore();
+        });
+
+        // Slam Golden Core Breakthrough Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1240, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.08);
+          rrect(-350, -82, 700, 164, 24);
+          ctx.fillStyle = 'rgba(217, 119, 6, 0.95)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('零元极品金丹 · 凝成成功！', 0, -4, 46, '900', '#FFFFFF', 'center');
+          txt('渡劫总开销 ¥0.00  |  总储蓄 ¥1,400', 0, 52, 32, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

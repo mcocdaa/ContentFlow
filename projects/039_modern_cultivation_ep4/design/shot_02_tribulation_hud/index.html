@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep039 Shot 02 — 金丹雷劫实测面板</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #f0f9ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F0F9FF');
+        bg.addColorStop(0.55, '#ECFEFF');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.08)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 132, 199, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0EA5E9'; ctx.stroke();
+
+        rrect(118, 64, 340, 56, 16);
+        ctx.fillStyle = '#0284C7'; ctx.fill();
+        txt('零元极简自律系统', 288, 102, 30, '900', '#FFFFFF', 'center');
+        txt('999万级金丹雷劫 · 氪金套餐 VS 零元避雷实测', 488, 104, 38, '900', '#0F172A');
+
+        // Left Card: Sect Master's Expensive Package
+        rrect(88, 168, 790, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+
+        rrect(124, 200, 718, 64, 16);
+        ctx.fillStyle = '#FEE2E2'; ctx.fill();
+        txt('氪金宗门 · 豪华渡劫套餐（强制推销）', 483, 243, 30, '900', '#991B1B', 'center');
+
+        const sectRows = [
+          ['百万彩虹护身法球', '¥999,999', 0.8],
+          ['极品九转雷抗丹', '¥88,888', 2.2],
+          ['天台 VIP 阵法押金', '¥100,000', 3.6],
+        ];
+        sectRows.forEach(([name, price, st], idx) => {
+          if (t < st) return;
+          const y = 292 + idx * 116;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(124, y, 718, 94, 18);
+          ctx.fillStyle = '#FFF5F5'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#FECACA'; ctx.stroke();
+          txt(name, 156, y + 60, 32, '800', '#1E293B');
+          txt(price, 810, y + 62, 40, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        rrect(124, 650, 718, 104, 20);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        txt('氪金合计花费', 156, 715, 32, '800', '#991B1B');
+        txt('¥1,188,887', 810, 720, 52, '900', '#DC2626', 'right');
+
+        // Right Card: Lin Yuan's ¥0 Self-Discipline Setup
+        rrect(912, 168, 920, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#34D399'; ctx.stroke();
+
+        rrect(948, 200, 848, 64, 16);
+        ctx.fillStyle = '#DCFCE7'; ctx.fill();
+        txt('林渊 · 零元自律三连渡劫方案（总花费 ¥0.00）', 1372, 243, 30, '900', '#065F46', 'center');
+
+        // Animated Powerbank Charge Meter
+        const chargePct = clamp01((t - 4.4) / 4.2);
+        const pctNum = Math.round(chargePct * 100);
+        rrect(948, 292, 848, 186, 22);
+        ctx.fillStyle = '#F0FDF4'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#10B981'; ctx.stroke();
+
+        txt('晾衣杆避雷针 → 充电宝', 980, 344, 28, '800', '#0F172A');
+        txt(pctNum >= 100 ? '⚡ 100% 满电！吸干天雷' : `⚡ 吸雷快充：${pctNum}%`, 1764, 344, 28, '900', '#059669', 'right');
+
+        rrect(980, 376, 784, 58, 29);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        const barW = Math.max(58, 784 * chargePct);
+        rrect(980, 376, barW, 58, 29);
+        const cg = ctx.createLinearGradient(980, 0, 1764, 0);
+        cg.addColorStop(0, '#0EA5E9');
+        cg.addColorStop(1, '#10B981');
+        ctx.fillStyle = cg; ctx.fill();
+        txt(`${pctNum}%`, 980 + barW - 24, 416, 28, '900', '#FFFFFF', 'right');
+        txt('成本：¥0.00（顺手还给全楼宿舍备好了应急电）', 980, 464, 24, '700', '#047857');
+
+        // Savings & Stability Row
+        const savProg = easeOutCubic((t - 7.5) / 1.5);
+        const savNow = Math.round(1380 + 20 * savProg);
+        rrect(948, 502, 410, 252, 22);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('今日省买伞/打车费', 1153, 554, 27, '800', '#92400E', 'center');
+        txt('+¥20.00', 1153, 628, 54, '900', '#D97706', 'center');
+        txt(`累计储蓄 ¥${savNow.toLocaleString('en-US')}`, 1153, 710, 34, '900', '#059669', 'center');
+
+        rrect(1386, 502, 410, 252, 22);
+        ctx.fillStyle = '#EFF6FF'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#38BDF8'; ctx.stroke();
+        txt('25℃ 凉白开护体', 1591, 554, 27, '800', '#075985', 'center');
+        txt('心率 68 bpm', 1591, 628, 46, '900', '#0284C7', 'center');
+        txt('经脉稳定度 99.9%', 1591, 710, 32, '900', '#0369A1', 'center');
+
+        // Danmaku CTA cleanly above y=890 subtitle zone
+        const ctaAlpha = easeOutCubic((t - 3.0) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ctaAlpha;
+        rrect(88, 804, 1744, 66, 20);
+        ctx.fillStyle = '#0F172A'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#38BDF8'; ctx.stroke();
+        txt('弹幕押注：充电宝能扛住第几道天雷？  扣 1 直接满电   |   扣 2 反向把雷云吸干！', 960, 848, 31, '800', '#FDE047', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>
