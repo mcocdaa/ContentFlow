@@ -19,7 +19,7 @@ import re
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
-from PIL import Image
+from PIL import Image, ImageFilter
 import requests
 
 DEFAULT_ZHIPU_BASE_URL = "https://open.bigmodel.cn/api/paas/v4"
@@ -814,6 +814,237 @@ def normalize_image_to_1080p(image: Image.Image) -> Image.Image:
     return result
 
 
+CORNER_BADGE_PRESETS: Dict[str, tuple[int, int, int, int, int, int]] = {
+    # (ref_width, ref_height, x0, y0, x1, y1) — verified on live Zhipu glm-image 1920x1080 outputs
+    "zhipu": (1920, 1080, 1720, 986, 1916, 1076),
+}
+
+_RETRYABLE_DOWNLOAD_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
+
+
+def _import_cv2() -> Any:
+    """Lazily imports OpenCV (`cv2`) if installed; returns None when unavailable."""
+    try:
+        import cv2  # type: ignore[import-not-found]
+
+        return cv2
+    except ImportError:
+        return None
+
+
+def _resolve_corner_badge_region(
+    width: int,
+    height: int,
+    *,
+    preset: str = "zhipu",
+    region: Optional[tuple[int, int, int, int]] = None,
+) -> tuple[int, int, int, int]:
+    """Resolves clamped `(x0, y0, x1, y1)` corner badge coordinates for `(width, height)`."""
+    if width <= 0 or height <= 0:
+        raise ValueError(f"Invalid image dimensions: {width}x{height}")
+
+    if region is not None:
+        raw_x0, raw_y0, raw_x1, raw_y1 = (int(v) for v in region)
+    else:
+        preset_key = str(preset or "zhipu").strip().lower()
+        spec = CORNER_BADGE_PRESETS.get(preset_key)
+        if spec is None:
+            raise ValueError(
+                f"Unsupported corner badge preset '{preset}'. Supported: {', '.join(CORNER_BADGE_PRESETS)}"
+            )
+        ref_w, ref_h, rx0, ry0, rx1, ry1 = spec
+        raw_x0 = int(round(rx0 * width / ref_w))
+        raw_y0 = int(round(ry0 * height / ref_h))
+        raw_x1 = int(round(rx1 * width / ref_w))
+        raw_y1 = int(round(ry1 * height / ref_h))
+
+    x0 = max(0, min(width - 1, raw_x0))
+    y0 = max(0, min(height - 1, raw_y0))
+    x1 = max(x0 + 1, min(width, raw_x1))
+    y1 = max(y0 + 1, min(height, raw_y1))
+    return (x0, y0, x1, y1)
+
+
+def _inpaint_region_pillow_fallback(image: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
+    """Pure-Pillow border-patch fallback for removing a corner badge when OpenCV is unavailable."""
+    x0, y0, x1, y1 = box
+    w, h = image.size
+    bw = x1 - x0
+    bh = y1 - y0
+    result = image.copy()
+
+    resampling = getattr(Image, "Resampling", Image).BILINEAR
+    transpose = getattr(Image, "Transpose", Image)
+    patches: List[Image.Image] = []
+
+    if y0 > 0:
+        strip_h = min(y0, max(4, min(24, max(1, bh // 3))))
+        top_strip = image.crop((x0, y0 - strip_h, x1, y0)).transpose(transpose.FLIP_TOP_BOTTOM)
+        patches.append(top_strip.resize((bw, bh), resampling))
+        top_strip.close()
+
+    if x0 > 0:
+        strip_w = min(x0, max(4, min(24, max(1, bw // 3))))
+        left_strip = image.crop((x0 - strip_w, y0, x0, y1)).transpose(transpose.FLIP_LEFT_RIGHT)
+        patches.append(left_strip.resize((bw, bh), resampling))
+        left_strip.close()
+
+    if not patches and y1 < h:
+        strip_h = min(h - y1, max(4, min(24, max(1, bh // 3))))
+        bot_strip = image.crop((x0, y1, x1, y1 + strip_h)).transpose(transpose.FLIP_TOP_BOTTOM)
+        patches.append(bot_strip.resize((bw, bh), resampling))
+        bot_strip.close()
+
+    if not patches and x1 < w:
+        strip_w = min(w - x1, max(4, min(24, max(1, bw // 3))))
+        right_strip = image.crop((x1, y0, x1 + strip_w, y1)).transpose(transpose.FLIP_LEFT_RIGHT)
+        patches.append(right_strip.resize((bw, bh), resampling))
+        right_strip.close()
+
+    if not patches:
+        return result
+
+    try:
+        if len(patches) >= 2:
+            blended = Image.blend(patches[0], patches[1], 0.5)
+        else:
+            blended = patches[0].copy()
+        blur_radius = max(1.0, min(3.0, min(bw, bh) / 30.0))
+        smoothed = blended.filter(ImageFilter.GaussianBlur(radius=blur_radius))
+        result.paste(smoothed, (x0, y0))
+        smoothed.close()
+        blended.close()
+    finally:
+        for patch_img in patches:
+            patch_img.close()
+
+    return result
+
+
+def clean_corner_badge(
+    image_path: Path | str,
+    output_path: Optional[Path | str] = None,
+    preset: str = "zhipu",
+    *,
+    region: Optional[tuple[int, int, int, int]] = None,
+) -> Dict[str, Any]:
+    """Removes a corner AI watermark badge (e.g. Zhipu bottom-right 'AI生成') using `cv2.inpaint` or Pillow fallback.
+
+    At `1920x1080`, `preset="zhipu"` targets `(x=1720..1916, y=986..1076)` and scales proportionally for other sizes.
+    """
+    in_p = Path(image_path)
+    if not in_p.exists() or not in_p.is_file():
+        raise FileNotFoundError(f"Image file not found: {in_p}")
+    out_p = Path(output_path) if output_path is not None else in_p
+
+    preset_key = str(preset or "zhipu").strip().lower()
+    with Image.open(in_p) as raw_img:
+        rgb_img = raw_img.convert("RGB")
+
+    cleaned_img: Optional[Image.Image] = None
+    try:
+        w, h = rgb_img.size
+        box = _resolve_corner_badge_region(w, h, preset=preset_key, region=region)
+        x0, y0, x1, y1 = box
+
+        cv2_mod = _import_cv2()
+        method = "pillow_border_patch"
+        if cv2_mod is not None and hasattr(cv2_mod, "inpaint"):
+            try:
+                import numpy as np
+
+                arr_rgb = np.asarray(rgb_img, dtype=np.uint8)
+                arr_bgr = np.ascontiguousarray(arr_rgb[:, :, ::-1])
+                mask = np.zeros((h, w), dtype=np.uint8)
+                mask[y0:y1, x0:x1] = 255
+                inpaint_radius = float(max(3, min(9, min(x1 - x0, y1 - y0) // 12)))
+                inpaint_flag = int(getattr(cv2_mod, "INPAINT_TELEA", 1))
+                inpainted_bgr = cv2_mod.inpaint(arr_bgr, mask, inpaint_radius, inpaint_flag)
+                inpainted_rgb = np.ascontiguousarray(inpainted_bgr[:, :, ::-1])
+                cleaned_img = Image.fromarray(inpainted_rgb, mode="RGB")
+                method = "cv2_inpaint"
+            except Exception:
+                cleaned_img = None
+
+        if cleaned_img is None:
+            cleaned_img = _inpaint_region_pillow_fallback(rgb_img, box)
+            method = "pillow_border_patch"
+
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        ext = out_p.suffix.lower()
+        if ext in {".jpg", ".jpeg"}:
+            cleaned_img.save(out_p, format="JPEG", quality=95)
+        elif ext == ".webp":
+            cleaned_img.save(out_p, format="WEBP", quality=95)
+        else:
+            cleaned_img.save(out_p, format="PNG")
+    finally:
+        if cleaned_img is not None:
+            cleaned_img.close()
+        rgb_img.close()
+
+    return {
+        "input_path": str(in_p),
+        "output_path": str(out_p),
+        "preset": preset_key if region is None else "custom",
+        "method": method,
+        "region": [x0, y0, x1, y1],
+        "image_dimensions": [w, h],
+    }
+
+
+def _download_zhipu_image_bytes(
+    image_url: str,
+    *,
+    api_key: str = "",
+    timeout: float = 120.0,
+    max_attempts: int = 3,
+    backoff_sec: float = 1.0,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> bytes:
+    """Downloads image bytes from Zhipu CDN with exponential backoff retry and URL-preserving error reporting."""
+    attempts = max(1, int(max_attempts))
+    base_delay = max(0.0, float(backoff_sec))
+
+    for attempt in range(1, attempts + 1):
+        try:
+            dl_resp = requests.get(image_url, timeout=timeout)
+        except (requests.RequestException, OSError) as exc:
+            if attempt < attempts:
+                sleep_fn(base_delay * (2 ** (attempt - 1)))
+                continue
+            raise RuntimeError(
+                f"Zhipu image download failed after {attempts} attempts (image_url={image_url}): "
+                f"{_scrub_secret(str(exc), api_key)}"
+            ) from None
+
+        status_code = int(getattr(dl_resp, "status_code", 0))
+        if status_code in _RETRYABLE_DOWNLOAD_HTTP_CODES:
+            if attempt < attempts:
+                sleep_fn(base_delay * (2 ** (attempt - 1)))
+                continue
+            raise RuntimeError(
+                f"Zhipu image download HTTP {status_code} after {attempts} attempts (image_url={image_url}): "
+                f"{_scrub_secret(str(getattr(dl_resp, 'text', ''))[:300], api_key)}"
+            )
+        if status_code != 200:
+            raise RuntimeError(
+                f"Zhipu image download HTTP {status_code} (image_url={image_url}): "
+                f"{_scrub_secret(str(getattr(dl_resp, 'text', ''))[:300], api_key)}"
+            )
+        content = getattr(dl_resp, "content", b"")
+        if not content:
+            if attempt < attempts:
+                sleep_fn(base_delay * (2 ** (attempt - 1)))
+                continue
+            raise RuntimeError(
+                f"Zhipu image download returned empty body after {attempts} attempts (image_url={image_url})"
+            )
+        return bytes(content)
+
+    raise RuntimeError(f"Zhipu image download failed after {attempts} attempts (image_url={image_url})")
+
+
 def generate_zhipu_image(
     *,
     api_key: str = "",
@@ -823,10 +1054,14 @@ def generate_zhipu_image(
     quality: str = "hd",
     output_path: Optional[Path | str] = None,
     normalize_1080p: bool = False,
+    clean_badge: bool = False,
     watermark_enabled: Optional[bool] = None,
     dry_run: bool = False,
     base_url: str = DEFAULT_ZHIPU_BASE_URL,
     http_timeout: float = 120.0,
+    download_retries: int = 3,
+    download_backoff_sec: float = 1.0,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Dict[str, Any]:
     """Generates an image via Zhipu BigModel `POST /images/generations` and optionally saves it locally.
 
@@ -874,6 +1109,10 @@ def generate_zhipu_image(
             "output_path": str(Path(output_path)) if output_path is not None else None,
             "normalize_1080p": bool(normalize_1080p),
             "normalized_1080p": False,
+            "clean_badge": bool(clean_badge),
+            "badge_cleaned": False,
+            "badge_clean_method": None,
+            "badge_region": None,
             "output_dimensions": [1920, 1080] if normalize_1080p else [width, height],
             "estimated_cny": estimated_cny,
             "dry_run": True,
@@ -916,23 +1155,23 @@ def generate_zhipu_image(
     saved_path_str: Optional[str] = None
     output_dimensions: Optional[List[int]] = None
     did_normalize = False
+    did_clean_badge = False
+    badge_clean_method: Optional[str] = None
+    badge_region: Optional[List[int]] = None
 
     if output_path is not None:
-        try:
-            dl_resp = requests.get(image_url, timeout=http_timeout)
-        except requests.RequestException as exc:
-            raise RuntimeError(f"Zhipu image download failed: {_scrub_secret(str(exc), cleaned_key)}") from None
-
-        if dl_resp.status_code != 200:
-            raise RuntimeError(
-                f"Zhipu image download HTTP {dl_resp.status_code}: {_scrub_secret(dl_resp.text[:300], cleaned_key)}"
-            )
-        if not dl_resp.content:
-            raise RuntimeError("Zhipu image download returned empty body")
+        dl_bytes = _download_zhipu_image_bytes(
+            image_url,
+            api_key=cleaned_key,
+            timeout=http_timeout,
+            max_attempts=download_retries,
+            backoff_sec=download_backoff_sec,
+            sleep_fn=sleep_fn,
+        )
 
         out_p = Path(output_path)
         out_p.parent.mkdir(parents=True, exist_ok=True)
-        with Image.open(io.BytesIO(dl_resp.content)) as raw_img:
+        with Image.open(io.BytesIO(dl_bytes)) as raw_img:
             rgb_img = raw_img.convert("RGB")
             final_img = normalize_image_to_1080p(rgb_img) if normalize_1080p else rgb_img
             try:
@@ -949,6 +1188,13 @@ def generate_zhipu_image(
                 if final_img is not rgb_img:
                     final_img.close()
                 rgb_img.close()
+        if clean_badge:
+            badge_info = clean_corner_badge(out_p, out_p, preset="zhipu")
+            did_clean_badge = True
+            badge_clean_method = str(badge_info.get("method") or "")
+            raw_region = badge_info.get("region")
+            if isinstance(raw_region, list):
+                badge_region = [int(v) for v in raw_region]
         saved_path_str = str(out_p)
 
     return {
@@ -960,6 +1206,10 @@ def generate_zhipu_image(
         "output_path": saved_path_str,
         "normalize_1080p": bool(normalize_1080p),
         "normalized_1080p": did_normalize,
+        "clean_badge": bool(clean_badge),
+        "badge_cleaned": did_clean_badge,
+        "badge_clean_method": badge_clean_method,
+        "badge_region": badge_region,
         "output_dimensions": output_dimensions,
         "estimated_cny": estimated_cny,
         "dry_run": False,

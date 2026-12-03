@@ -283,6 +283,10 @@ B 站稿件详情的播放快照取于北京时间 2026-11-20 16:48。第一条�
   * **`K24`（Swarm 独立 worktree 落地）**：在 `core/analytics.py` 与 `core/publisher.py` 新增零 PII 的 `fetch_archive_pin_state` 与 `cli.py sync-pins --dry-run` 真实 `upper.top` 置顶核验（线上实测 `22/22` 公开项目稿 `already_pinned`）；在 `core/breakout_radar.py` 与 `cli.py breakout-radar` 新增 `--max-age-days` 新鲜度过滤与 `--preset anime_short` 动画短片黑马预设。
   * **`K25`（Swarm 独立 worktree 落地）**：新增通用数据驱动 9:16 竖屏引擎 `core/vertical_exporter.py` 与 `cli.py export-vertical`（零私有硬编码、自动解析 `brief.json`/`bilibili.md` 与 `Noto Sans CJK SC` 亮色排版 + `--dry-run`），彻底消除逐期手写竖屏导出脚本。
   * **Swarm 并行预生产与全量门禁**：同步通过 `Orchestrator (Neon)` Swarm 完成 `Ep043`（《零元修仙》S2 Ep1）、`Ep044`（《手机电量=寿命》Ep3）、`Ep045`（《手机电量=寿命》Ep4 季终大结局）三集完整剧本/Canvas/配音/封面脚本预生产及 `Ep042–045` 四平台推广与充电专属番外规划；全仓串行门禁通过（`ruff check` 全过、`ruff format --check .` `83` 文件、`mypy` `62` 文件、`node --check` 与 `pytest -q` **`227 passed in 282.79s`**）。
+* ✅ **`K26` / `K27` 智谱生图底座与竖屏排版加固 + `12-03` 晚间开播运营 & `Ep046` Swarm 预制**
+  * **`K26`（`core/cheap_video_providers.py` + `cli.py generate-image`）**：新增 `ImagePricingSpec` / `ZHIPU_IMAGE_PRICING`（`glm-image` `¥0.10`、`cogview-4-250304` `¥0.06`、`cogview-3-flash` `¥0`）、`generate_zhipu_image`（支持 `--dry-run` 零请求估价、`normalize_1080p` 精确 16:9 居中裁切与零密钥泄露清洗）及 `cli.py generate-image` 入口，并在 `Ep042` 实测跑通 `glm-image` `1728x960`（`anchor_01`/`anchor_02`）与 `cogvideox-flash`（`shot_01b`）。
+  * **`K27`（生产边界加固）**：在 `core/vertical_exporter.py` 修复带中文括号置顶文案的 `cta_body` 括号配对安全切分；在 `core/cheap_video_providers.py` 为智谱 CDN 图片下载加入 3 次指数退避重试（失败保留已付费 CDN URL）并落地 `clean_corner_badge` / `--clean-badge`（OpenCV inpaint + 纯 Pillow 兜底去除右下角 `AI生成` 角标）。
+  * **运营与续集预制**：Swarm `live-ops-1203` 于 `12-03` 晚间开播后完成 `Ep031 (BV1Ca1vzTED9)` 置顶首评（`23/23` 公开稿全覆盖）并收录入合集 `《AI合租搞笑日常》`（`series_id=5200233`，共 `6` 集）；Swarm `ep046-author` 完成 `Ep046`（《全球网速=身价》第 2 集）全套剧本/Canvas/配音/封面预生产；全仓串行门禁通过（`ruff` `83` 文件、`mypy` `62` 文件、`node --check` 与 `pytest -q` **`234 passed in 346.89s`**）。
 
 
 

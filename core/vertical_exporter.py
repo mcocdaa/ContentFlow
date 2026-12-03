@@ -163,19 +163,109 @@ def _strip_outer_brackets(title: str) -> str:
     return cleaned
 
 
+_PAREN_OPEN_TO_CLOSE: Dict[str, str] = {"（": "）", "(": ")"}
+_PAREN_CLOSE_TO_OPEN: Dict[str, str] = {"）": "（", ")": "("}
+
+_TRAILING_VOTE_PROMPT_RE = re.compile(
+    r"(?:[，,、；;：:\s]*)"
+    r"(?:"
+    r"(?:顺手|同时|顺便|并|再|评论区|弹幕|快来|欢迎|记得)?(?:再)?扣(?:字母|个字母|选项|下|选|个|[0-9A-Ca-c]|$)"
+    r"|(?:顺手|同时|顺便)(?:扣|投(?:票|出)|选出)"
+    r")"
+    r"[^\n。！？!?]{0,36}[。！？!?]*$"
+)
+
+
+def _find_balanced_paren_spans(text: str) -> List[Tuple[int, int]]:
+    """Returns `(open_idx, close_idx)` spans for all balanced `（...）` and `(...)` pairs."""
+    stacks: Dict[str, List[int]] = {"（": [], "(": []}
+    spans: List[Tuple[int, int]] = []
+    for idx, ch in enumerate(text):
+        if ch in _PAREN_OPEN_TO_CLOSE:
+            stacks[ch].append(idx)
+        elif ch in _PAREN_CLOSE_TO_OPEN:
+            opener = _PAREN_CLOSE_TO_OPEN[ch]
+            if stacks[opener]:
+                spans.append((stacks[opener].pop(), idx))
+    spans.sort()
+    return spans
+
+
+def _is_inside_balanced_parens(idx: int, spans: Sequence[Tuple[int, int]]) -> bool:
+    """Returns True when `idx` lies within `[open_idx, close_idx)` of any balanced pair."""
+    return any(open_idx <= idx < close_idx for open_idx, close_idx in spans)
+
+
+def _cut_splits_balanced_parens(cut: int, spans: Sequence[Tuple[int, int]]) -> bool:
+    """Returns True when slicing `text[:cut]` would split inside a balanced `（...）`/`(...)` pair."""
+    return any(open_idx < cut <= close_idx for open_idx, close_idx in spans)
+
+
 def _trim_at_clause(text: str, max_chars: int) -> str:
-    """Trims a string gracefully near punctuation without ugly mid-token breaks."""
+    """Trims a string gracefully near punctuation without splitting balanced `（...）`/`(...)` pairs."""
     cleaned = _normalize_single_line(text)
     if len(cleaned) <= max_chars:
         return cleaned
+
+    spans = _find_balanced_paren_spans(cleaned)
     window = cleaned[:max_chars]
-    for sep in ("！", "？", "。", "!", "?", "；", ";", "，", ",", "、", " "):
-        idx = window.rfind(sep)
-        if idx >= max(6, max_chars // 2):
+    min_cut = max(6, max_chars // 2)
+
+    # 1. Prefer top-level sentence-ending punctuation outside balanced parens.
+    for sep in ("！", "？", "。", "!", "?"):
+        for idx in range(len(window) - 1, min_cut - 1, -1):
+            if window[idx] != sep:
+                continue
+            if _is_inside_balanced_parens(idx, spans) or _cut_splits_balanced_parens(idx, spans):
+                continue
             candidate = window[:idx].rstrip("，,、；;：: ")
             if sep in ("！", "？", "!", "?"):
                 candidate += sep
             return candidate
+
+    # 2. Next prefer top-level clause punctuation outside balanced parens.
+    for sep in ("；", ";", "，", ",", "、"):
+        for idx in range(len(window) - 1, min_cut - 1, -1):
+            if window[idx] != sep:
+                continue
+            if _is_inside_balanced_parens(idx, spans) or _cut_splits_balanced_parens(idx, spans):
+                continue
+            candidate = window[:idx].rstrip("，,、；;：: ")
+            if candidate:
+                return candidate
+
+    # 3. Next prefer ending right after a top-level closing parenthesis (`）` / `)`), preserving it cleanly.
+    for idx in range(len(window) - 1, max(0, min_cut - 1) - 1, -1):
+        if window[idx] not in ("）", ")"):
+            continue
+        cut = idx + 1
+        if cut < min_cut:
+            continue
+        if _cut_splits_balanced_parens(cut, spans):
+            continue
+        candidate = window[:cut].rstrip("，,、；;：: ")
+        if candidate:
+            return candidate
+
+    # 4. Next prefer top-level whitespace outside balanced parens.
+    for idx in range(len(window) - 1, min_cut - 1, -1):
+        if window[idx] != " ":
+            continue
+        if _is_inside_balanced_parens(idx, spans) or _cut_splits_balanced_parens(idx, spans):
+            continue
+        candidate = window[:idx].rstrip("，,、；;：: ")
+        if candidate:
+            return candidate
+
+    # 5. If `max_chars` lands inside a balanced `（...）`/`(...)` pair, back out before its opening paren.
+    if _cut_splits_balanced_parens(max_chars, spans):
+        outer_open = min(open_idx for open_idx, close_idx in spans if open_idx < max_chars <= close_idx)
+        before_paren = cleaned[:outer_open].rstrip("，,、；;：: ")
+        if len(before_paren) >= 6:
+            if before_paren[-1] in "。！？!?）)":
+                return before_paren
+            return before_paren + "…"
+
     return window.rstrip("，,、；;：: ") + "…"
 
 
@@ -241,9 +331,14 @@ def extract_vote_options(text: str) -> List[str]:
         r"(?:(?:[、,，；;\s/|]+)(?<![A-Za-z0-9])C(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))([^\n。！？!?；;、,，]{2,42}?))?"
         r"(?=$|[\n。！？!?；;，,])"
     )
-    match = opt_pattern.search(cleaned)
-    if not match:
+    spans = _find_balanced_paren_spans(cleaned)
+    matches = list(opt_pattern.finditer(cleaned))
+    if not matches:
         return []
+    match = next(
+        (m for m in matches if not _is_inside_balanced_parens(m.start(), spans)),
+        matches[0],
+    )
 
     options: List[str] = []
     for label, group_val in zip(("A", "B", "C"), match.groups()):
@@ -416,18 +511,38 @@ def discover_project_video(project_dir: Path, brief: Optional[Dict[str, Any]] = 
 
 
 def _strip_vote_clause_for_cta_body(text: str) -> str:
-    """Removes inline A/B/C option lists from CTA body so they don't duplicate the vote bar."""
+    """Removes inline A/B/C option lists and trailing vote prompts from CTA body safely."""
     cleaned = _normalize_single_line(text)
     if not cleaned:
         return ""
-    cut_match = re.search(
-        r"(?:[：:]\s*)?(?<![A-Za-z0-9])A(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))[^\n。！？!?]{2,42}?[、,，；;\s/|]+(?<![A-Za-z0-9])B",
-        cleaned,
+    spans = _find_balanced_paren_spans(cleaned)
+    vote_list_re = re.compile(
+        r"(?:[：:]\s*)?(?<![A-Za-z0-9])A(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))[^\n。！？!?]{2,42}?[、,，；;\s/|]+(?<![A-Za-z0-9])B"
     )
+    matches = list(vote_list_re.finditer(cleaned))
+    cut_match: Optional[re.Match[str]] = None
+    for m in matches:
+        if not _is_inside_balanced_parens(m.start(), spans) and not _cut_splits_balanced_parens(m.start(), spans):
+            cut_match = m
+            break
+    if cut_match is None and matches:
+        cut_match = matches[0]
+
     if cut_match:
         prefix = cleaned[: cut_match.start()].rstrip("：:，,、；; ")
+        if prefix:
+            prefix_spans = _find_balanced_paren_spans(prefix)
+            prompt_match = _TRAILING_VOTE_PROMPT_RE.search(prefix)
+            if (
+                prompt_match
+                and not _is_inside_balanced_parens(prompt_match.start(), prefix_spans)
+                and not _cut_splits_balanced_parens(prompt_match.start(), prefix_spans)
+            ):
+                trimmed_prefix = prefix[: prompt_match.start()].rstrip("：:，,、；; ")
+                if len(trimmed_prefix) >= 6:
+                    prefix = trimmed_prefix
         if len(prefix) >= 8:
-            if prefix[-1] not in "。！？!?":
+            if prefix[-1] not in "。！？!?）)":
                 prefix += "！"
             return prefix
     return cleaned

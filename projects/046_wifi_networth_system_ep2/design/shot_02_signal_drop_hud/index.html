@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep046 Shot 02 — 地铁信号盲区暴跌与离线缓存监测面板</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbf5; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawSignalBars(cx, cy, activeLevel, activeColor, deadCross) {
+        // Pure Canvas 2D vector 5G signal bars (zero emoji glyph dependency)
+        const heights = [10, 17, 24, 31];
+        const barW = 7;
+        const gap = 5;
+        const totalW = heights.length * barW + (heights.length - 1) * gap;
+        const startX = cx - totalW / 2;
+        ctx.save();
+        for (let i = 0; i < heights.length; i++) {
+          const bh = heights[i];
+          const bx = startX + i * (barW + gap);
+          const by = cy - bh;
+          rrect(bx, by, barW, bh, 2.5);
+          ctx.fillStyle = i < activeLevel ? activeColor : '#CBD5E1';
+          ctx.fill();
+        }
+        if (deadCross) {
+          ctx.strokeStyle = '#DC2626';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(startX - 4, cy - 33);
+          ctx.lineTo(startX + totalW + 4, cy + 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawOverheatSpinner(cx, cy, r, angle, color) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(220, 38, 38, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, angle, angle + Math.PI * 1.25);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawAirplaneIcon(cx, cy, scale, color) {
+        // Crisp geometric airplane vector icon
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.rotate(-0.45);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(18, 0);
+        ctx.lineTo(4, -4);
+        ctx.lineTo(-4, -17);
+        ctx.lineTo(-9, -17);
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-14, -3);
+        ctx.lineTo(-18, -9);
+        ctx.lineTo(-21, -9);
+        ctx.lineTo(-19, 0);
+        ctx.lineTo(-21, 9);
+        ctx.lineTo(-18, 9);
+        ctx.lineTo(-14, 3);
+        ctx.lineTo(-4, 4);
+        ctx.lineTo(-9, 17);
+        ctx.lineTo(-4, 17);
+        ctx.lineTo(4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBF5');
+        bg.addColorStop(0.5, '#ECFEFF');
+        bg.addColorStop(1, '#FFF7ED');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle sunlit sky-train tech grid
+        ctx.strokeStyle = 'rgba(8, 145, 178, 0.065)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header Bar
+        rrect(88, 40, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(234, 88, 12, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F97316'; ctx.stroke();
+
+        rrect(118, 62, 326, 56, 16);
+        ctx.fillStyle = '#EA580C'; ctx.fill();
+        txt('地铁信号盲区监测', 281, 100, 30, '900', '#FFFFFF', 'center');
+        txt('实测暴跌：便携 5G 塔 -999Mbps 破产 VS 512GB 离线缓存反杀', 474, 102, 34, '900', '#0F172A');
+
+        // Left Card: Qian Kun's Portable 5G Tower crashing 1000Mbps -> -999Mbps
+        rrect(88, 166, 848, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FB7185'; ctx.stroke();
+
+        const crashProg = clamp01((t - 0.8) / 6.8);
+        const speedVal = Math.round(1000 - 1999 * Math.pow(crashProg, 1.45));
+        const speedLabel = `${speedVal} Mbps`;
+        const barsActive = crashProg < 0.2 ? 4 : (crashProg < 0.42 ? 2 : (crashProg < 0.62 ? 1 : 0));
+        const deadCross = crashProg >= 0.65;
+        const heatSec = Math.min(18, Math.round(18 * clamp01((t - 1.0) / 6.2)));
+
+        rrect(124, 194, 776, 68, 16);
+        ctx.fillStyle = '#FFF1F2'; ctx.fill();
+        drawSignalBars(156, 242, barsActive, crashProg > 0.45 ? '#E11D48' : '#0284C7', deadCross);
+        txt('千兆少爷钱坤（便携 5G 信号塔）', 194, 238, 26, '900', '#9F1239');
+        txt(speedLabel, 876, 240, 31, '900', speedVal <= 0 ? '#DC2626' : '#0284C7', 'right');
+
+        // Signal bar + 18s overheat brick badge
+        rrect(124, 282, 504, 44, 22);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        const meterW = Math.max(38, 504 * (1 - 0.92 * crashProg));
+        rrect(124, 282, meterW, 44, 22);
+        ctx.fillStyle = crashProg < 0.3 ? '#0284C7' : (crashProg < 0.6 ? '#F59E0B' : '#EF4444');
+        ctx.fill();
+
+        rrect(646, 282, 254, 44, 22);
+        ctx.fillStyle = '#FEE2E2'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        drawOverheatSpinner(672, 304, 11, t * 8.0, '#DC2626');
+        const heatLabel = heatSec >= 18 ? '18秒过热变砖' : `过热 ${heatSec}/18s`;
+        txt(heatLabel, 884, 313, 23, '900', '#DC2626', 'right');
+
+        const penalties = [
+          ['列车驶入隧道屏蔽盲区 · 信号归零', '-999Mbps', 1.0],
+          ['便携 5G 信号塔死搜基站 · 过热冒烟', '18秒变砖', 2.6],
+          ['全球网速身价判定 · 断连倒扣资产', '无服务破产', 4.2],
+        ];
+        penalties.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 350 + i * 96;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(124, y, 776, 80, 16);
+          ctx.fillStyle = '#FFF5F5'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#FECACA'; ctx.stroke();
+          txt(k, 152, y + 50, 26, '800', '#1E293B');
+          txt(v, 874, y + 50, 29, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        rrect(124, 650, 776, 100, 20);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        txt('实时身价状态', 156, 712, 29, '800', '#991B1B');
+        txt('-999Mbps 原地冻结！', 874, 716, 38, '900', '#DC2626', 'right');
+
+        // Right Card: Lin Zhou 512GB Offline Cache + Airplane Mode Immunity
+        rrect(968, 166, 864, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#06B6D4'; ctx.stroke();
+
+        rrect(1004, 194, 792, 68, 16);
+        ctx.fillStyle = '#ECFEFF'; ctx.fill();
+        const pulse = 1.0 + 0.08 * Math.sin(t * 6.0);
+        drawAirplaneIcon(1038, 228, pulse, '#EA580C');
+        txt('林舟 · 512GB 离线缓存 + 飞行模式', 1076, 238, 26, '900', '#155E75');
+        txt('0ms 免伤', 1770, 240, 31, '900', '#EA580C', 'right');
+
+        // Offline Cache immunity bar: locked at 0ms / 120FPS
+        rrect(1004, 282, 792, 44, 22);
+        ctx.fillStyle = '#E0F2FE'; ctx.fill();
+        const shieldW = 380 + 140 * easeOutCubic((t - 4.8) / 1.5);
+        rrect(1004, 282, shieldW, 44, 22);
+        const barGrad = ctx.createLinearGradient(1004, 282, 1004 + shieldW, 282);
+        barGrad.addColorStop(0, '#EA580C');
+        barGrad.addColorStop(1, '#06B6D4');
+        ctx.fillStyle = barGrad; ctx.fill();
+        txt('离线缓存 512GB · 延迟 0ms', 1030, 313, 23, '900', '#FFFFFF');
+        txt('本地满帧 120FPS', 1776, 313, 24, '900', '#0E7490', 'right');
+
+        const shields = [
+          ['预装 512GB 高清番剧 + 离线笔记', '0ms 零缓冲', 5.2],
+          ['飞行模式物理免伤 · 屏蔽无服务惩罚', '404 拒收', 6.6],
+          ['零搜网不发热 · 觉醒离线满级领域', '免伤 100%', 8.0],
+        ];
+        shields.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 350 + i * 96;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(1004, y, 792, 80, 16);
+          ctx.fillStyle = i === 0 ? '#ECFEFF' : '#FFF7ED'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = i === 0 ? '#67E8F9' : '#FDBA74'; ctx.stroke();
+          txt(k, 1032, y + 50, 26, '800', '#0F172A');
+          txt(v, 1770, y + 50, 29, '900', i === 0 ? '#0891B2' : '#EA580C', 'right');
+          ctx.restore();
+        });
+
+        rrect(1004, 650, 792, 100, 20);
+        ctx.fillStyle = '#FFF7ED'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F97316'; ctx.stroke();
+        txt('实测离线战力评估', 1036, 712, 29, '800', '#9A3412');
+        txt('离线满级领域 SSS', 1770, 716, 38, '900', '#EA580C', 'right');
+
+        // High-virality danmaku CTA cleanly above y=890 subtitle safe zone
+        const ca = easeOutCubic((t - 2.2) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ca;
+        rrect(88, 802, 1744, 66, 20);
+        ctx.fillStyle = '#0F172A'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#06B6D4'; ctx.stroke();
+        txt('弹幕报坐标：你遇到过最没信号的死角是哪？地铁隧道扣 1   |   电梯车库扣 2！', 960, 846, 29, '800', '#FDE047', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

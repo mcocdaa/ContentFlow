@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep046 Shot 04 — 512GB 离线缓存审计与地铁反杀结算台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #ecfeff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0;
+
+      const TRICKS = [
+        { tag: '缓存技 01', title: '512GB 本地离线缓存 · 彻底免疫断网', meta: '高清番剧、离线笔记全装机身 · 隧道盲区照样 0 缓冲', stat: '0ms 加载', accent: '#0891B2', border: '#22D3EE', bg: '#ECFEFF', start: 0.9 },
+        { tag: '免伤技 02', title: '飞行模式物理免伤 · 拒收无服务破产', meta: '零搜网零发热手机冰凉 · 负资产惩罚全部返回 404', stat: '免伤 100%', accent: '#EA580C', border: '#FB923C', bg: '#FFF7ED', start: 3.6 },
+        { tag: '隐藏领域', title: '觉醒「离线满级领域 SSS」绝对主场', meta: '全车信号越差我越稳 · 轻松赢下地铁竞速二连胜', stat: '2-0 连胜', accent: '#D97706', border: '#FBBF24', bg: '#FFFBEB', start: 6.3 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawDeadSignalIcon(cx, cy, r, pulse) {
+        // Pure Canvas 2D crossed-out signal alert vector icon
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = '#DC2626';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.65, cy - r * 0.65);
+        ctx.lineTo(cx + r * 0.65, cy + r * 0.65);
+        ctx.moveTo(cx + r * 0.65, cy - r * 0.65);
+        ctx.lineTo(cx - r * 0.65, cy + r * 0.65);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCacheChipIcon(cx, cy, scale, color) {
+        // Pure Canvas 2D offline-cache SSD chip vector icon
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.6;
+        rrect(-15, -15, 30, 30, 6);
+        ctx.stroke();
+        rrect(-8, -8, 16, 16, 3);
+        ctx.fill();
+        const pins = [-8, 0, 8];
+        pins.forEach((p) => {
+          ctx.beginPath();
+          ctx.moveTo(p, -21); ctx.lineTo(p, -15);
+          ctx.moveTo(p, 15); ctx.lineTo(p, 21);
+          ctx.moveTo(-21, p); ctx.lineTo(-15, p);
+          ctx.moveTo(15, p); ctx.lineTo(21, p);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#ECFEFF');
+        bg.addColorStop(0.5, '#FFFBF5');
+        bg.addColorStop(1, '#FFF7ED');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Header
+        rrect(88, 40, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(8, 145, 178, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#06B6D4'; ctx.stroke();
+
+        rrect(118, 62, 326, 56, 16);
+        ctx.fillStyle = '#0891B2'; ctx.fill();
+        txt('离线缓存审计结算', 281, 100, 30, '900', '#FFFFFF', 'center');
+        txt('便携 5G 塔 18 秒过热变砖 VS 林舟 512GB 离线满级领域', 474, 102, 35, '900', '#0F172A');
+
+        // Left: Same-frame comparison card (bottom at y=858 < 890)
+        rrect(88, 166, 520, 692, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        txt('地铁盲区同框实测结果', 348, 224, 31, '900', '#0E7490', 'center');
+
+        rrect(126, 252, 444, 186, 22);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+        txt('千兆少爷钱坤（便携 5G 塔）', 348, 298, 24, '800', '#991B1B', 'center');
+        drawDeadSignalIcon(166, 355, 15, 1.0 + 0.08 * Math.sin(t * 7.0));
+        txt('-999M 破产', 364, 372, 48, '900', '#DC2626', 'center');
+        txt('18 秒过热变砖 · 原地冻结动弹不得', 348, 418, 22, '800', '#B91C1C', 'center');
+
+        rrect(218, 456, 260, 46, 23);
+        ctx.fillStyle = '#EA580C'; ctx.fill();
+        txt('512GB 反杀 5G 塔', 348, 488, 25, '900', '#FFFFFF', 'center');
+
+        rrect(126, 520, 444, 186, 22);
+        ctx.fillStyle = '#ECFEFF'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#06B6D4'; ctx.stroke();
+        txt('林舟（512GB 缓存 + 飞行模式）', 348, 566, 23, '800', '#155E75', 'center');
+        drawCacheChipIcon(170, 624, 0.92 + 0.06 * Math.sin(t * 5.0), '#EA580C');
+        txt('0ms 满帧', 364, 642, 52, '900', '#0891B2', 'center');
+        txt('高清番剧 + 离线笔记 · 全程丝滑！', 348, 688, 22, '900', '#0E7490', 'center');
+
+        rrect(126, 730, 444, 96, 18);
+        ctx.fillStyle = '#FFF7ED'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#FDBA74'; ctx.stroke();
+        txt('系统评级：离线满级领域 SSS', 348, 788, 26, '900', '#C2410C', 'center');
+
+        // Right: 3 Offline Cache Reversal Tricks (bottom at y=858 < 890)
+        rrect(640, 166, 1192, 692, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FED7AA'; ctx.stroke();
+
+        txt('林舟「512GB 离线缓存反杀」三绝技拆解', 686, 224, 31, '900', '#C2410C');
+
+        TRICKS.forEach((tr, i) => {
+          if (t < tr.start) return;
+          const p = easeOutCubic((t - tr.start) / 0.45);
+          const y = 256 + i * 194;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - tr.start) / 0.25);
+          ctx.translate((1 - p) * 60, 0);
+
+          rrect(682, y, 1108, 166, 22);
+          ctx.fillStyle = tr.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = tr.border; ctx.stroke();
+
+          rrect(712, y + 24, 152, 42, 12);
+          ctx.fillStyle = tr.accent; ctx.fill();
+          txt(tr.tag, 788, y + 54, 24, '800', '#FFFFFF', 'center');
+
+          txt(tr.title, 886, y + 57, 32, '900', '#0F172A');
+          txt(tr.meta, 712, y + 124, 24, '600', '#475569');
+          txt(tr.stat, 1756, y + 100, 40, '900', tr.accent, 'right');
+          ctx.restore();
+        });
+
+        // Slam Victory Stamp at t >= 9.0
+        if (t >= 9.0) {
+          const sp = easeOutBack((t - 9.0) / 0.42);
+          ctx.save();
+          ctx.translate(1236, 550);
+          ctx.scale(Math.max(0.25, sp), Math.max(0.25, sp));
+          ctx.rotate(-0.07);
+          rrect(-372, -82, 744, 164, 24);
+          ctx.fillStyle = 'rgba(234, 88, 12, 0.96)'; ctx.fill();
+          ctx.lineWidth = 7; ctx.strokeStyle = '#FEF08A'; ctx.stroke();
+          txt('离线满级领域 SSS · 反杀信号塔！', 0, -4, 39, '900', '#FFFFFF', 'center');
+          txt('盲区实测：钱坤 -999M 变砖  |  林舟 0ms 满帧', 0, 52, 27, '800', '#FEF08A', 'center');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "project_id": "046_wifi_networth_system_ep2",
+  "series_id": "wifi_networth_system",
+  "name": "“地铁没信号？”千兆大佬秒变负资产，我靠512G离线缓存反杀信号塔！",
+  "tagline": "兑现第1集评论区高票A选项！全人类网速等于身价的世界里，千兆少爷钱坤背上便携5G迷你信号塔冲进高架云轨地铁站誓要维持1000Mbps满格碾压！谁料列车刚驶入短暂隧道信号盲区，钱坤千兆身价一秒暴跌成-999Mbps“无服务破产”，人原地冻结、信号塔18秒过热变砖！林舟淡定亮出提前装满的【512GB离线缓存+飞行模式免伤】，0ms丝滑追番看笔记，觉醒【离线满级领域SSS】赢下地铁竞速二连胜！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "schedule_at": "2026-12-18T18:30:00+08:00",
+  "target_schedule_at": "2026-12-18T18:30:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 67.0,
+  "description": "兑现第 1 集评论区高票 A 选项！全人类头顶浮现实时网速、网速直接等于身价的世界里，阳光通透的全景玻璃高铁地铁站台迎来一场「地铁通勤竞速赛」！\n身穿深蓝西装、背后悬浮四根发光蓝天线的千兆少爷钱坤卷土重来，这回干脆背上一台浮夸的便携 5G 迷你信号塔背包，嚣张放话：“哈哈地铁没信号？我背满格 5G 信号塔，千兆身价直接碾压你！”\n谁料高架云轨列车刚驶入短暂的隧道屏蔽盲区，钱坤头顶的 1000Mbps 一秒暴跌成刺眼红字 -999Mbps，当场触发「无服务破产」全身原地冻结！他背后的便携 5G 信号塔更因为疯狂死搜基站，短短 18 秒就过热冒白烟彻底变砖！反观头顶原本只有 1KB/s 的林舟面不改色，淡定亮出早已预装好的【512GB 离线缓存 + 飞行模式免伤】：高清缓存番剧、离线笔记本地 0ms 零缓冲丝滑播放，物理断网完全免疫无服务惩罚与发热掉电，在列车冲出晴空高架的瞬间觉醒【离线满级领域 SSS】，稳稳拿下地铁竞速 2-0 二连胜！\n\n本片为 100% 原创都市科幻喜剧系列《全球网速=身价》第 2 集。弹幕和评论区快报出你遇到过最没信号的死角（地铁隧道、电梯、地下车库还是宿舍床角），同时扣 A / B / C 投票决定第 3 集开拍剧情！",
+  "creative_spec": {
+    "archetype": "hybrid_original_wifi_networth_subway_offline_cache_ep2",
+    "setting": "高明度晴空玻璃全景高铁地铁站台、阳光通透的高架云轨观光车厢与 60FPS HTML5 Canvas 地铁盲区信号暴跌监测/512GB离线缓存审计台/第3集投票面板混插片场（100%原创主角林舟与背便携5G信号塔的千兆少爷钱坤，暖珊瑚橙×晴空青白昼色板，零暗黑隧道）",
+    "episode_hook": "“地铁没信号？”兑现第1集高票A选项：背便携5G信号塔的千兆少爷进地铁信号盲区秒跌-999Mbps无服务破产且18秒过热变砖，主角靠512GB离线缓存+飞行模式免伤0ms满帧反杀觉醒离线满级领域SSS",
+    "meme_source": "100%原创都市科幻喜剧系列《全球网速=身价》第2集（兑现Ep042高票A选项）：融合全民强共鸣「进地铁一秒没信号转圈」痛点与「提前下满512GB离线缓存+飞行模式零发热免伤」爽番反杀，配套最没信号死角点名与第3集A/B/C投票（零第三方IP限制）",
+    "series_id": "wifi_networth_system",
+    "visual_palette": "sunlit_glass_skytrain_warm_coral_orange_and_sky_cyan_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep046",
+    "style": "vivid_scene",
+    "headline": "地铁没信号？\n千兆秒变负资产!\n512G缓存反杀",
+    "badge": "脑洞热番 · 第2集",
+    "tags": ["100%原创番剧", "报最没信号死角"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep046_网速身价第2集_final.mp4",
+    "cover": "delivery/Ep046_网速身价第2集_cover.jpg",
+    "cover_16x9": "delivery/Ep046_网速身价第2集_cover.jpg",
+    "cover_4x3": "delivery/Ep046_网速身价第2集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep046_网速身价第2集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "content_rating": "wholesome_urban_comedy"
+  }
+}

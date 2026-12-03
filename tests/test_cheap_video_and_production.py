@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import io
 import json
+import ssl
 from pathlib import Path
 from typing import Any, Dict, List
 from unittest.mock import MagicMock, patch
 
 import pytest
 from PIL import Image
+import requests
 
 import cli
 from core.cheap_video_providers import (
     ZHIPU_IMAGE_PRICING,
     ImagePricingSpec,
+    clean_corner_badge,
     estimate_clip_cost_cny,
     estimate_image_cost_cny,
     generate_zhipu_image,
@@ -730,3 +733,243 @@ def test_cli_generate_image_wiring_dry_run_live_and_zero_secret_leak(
     err_out = capsys.readouterr().out
     assert "multiples of 32" in err_out
     assert cli_secret not in err_out
+
+
+def _make_badged_png_bytes(width: int, height: int) -> bytes:
+    """Builds a sky-blue PNG with a bright red synthetic bottom-right corner badge."""
+    img = Image.new("RGB", (width, height), color=(120, 190, 240))
+    px = img.load()
+    assert px is not None
+    x0 = int(round(1720 * width / 1920))
+    y0 = int(round(986 * height / 1080))
+    x1 = int(round(1916 * width / 1920))
+    y1 = int(round(1076 * height / 1080))
+    for y in range(y0 + 4, max(y0 + 5, y1 - 4)):
+        for x in range(x0 + 4, max(x0 + 5, x1 - 4)):
+            px[x, y] = (245, 30, 30)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    img.close()
+    return buf.getvalue()
+
+
+def test_generate_zhipu_image_cdn_download_retry_and_url_preservation(tmp_path: Path) -> None:
+    secret_key = "zhipu_retry_secret_token_777"
+    cdn_url = "https://maas-watermark-prod-new.cn-wlcb.ufileos.com/test_paid_image_001.png?sign=abc"
+    png_bytes = _make_png_bytes(1472, 832)
+
+    ok_post = MagicMock()
+    ok_post.status_code = 200
+    ok_post.json.return_value = {"data": [{"url": cdn_url}]}
+
+    # 1. Transient SSLEOFError on attempts 1 & 2, succeeds on attempt 3 with exponential backoff.
+    get_attempts: List[Dict[str, Any]] = []
+    sleeps: List[float] = []
+
+    def flaky_get(url: str, **kwargs: Any) -> MagicMock:
+        get_attempts.append({"url": url, "kwargs": kwargs})
+        if len(get_attempts) == 1:
+            raise requests.exceptions.SSLError(ssl.SSLEOFError("EOF occurred in violation of protocol"))
+        if len(get_attempts) == 2:
+            raise ssl.SSLEOFError("EOF occurred in violation of protocol")
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.content = png_bytes
+        return resp
+
+    out_ok = tmp_path / "retry_recovered.png"
+    with (
+        patch("core.cheap_video_providers.requests.post", return_value=ok_post),
+        patch("core.cheap_video_providers.requests.get", side_effect=flaky_get),
+    ):
+        res = generate_zhipu_image(
+            api_key=secret_key,
+            prompt="bright daylight classroom recovery test",
+            output_path=out_ok,
+            download_retries=3,
+            download_backoff_sec=0.5,
+            sleep_fn=sleeps.append,
+        )
+
+    assert len(get_attempts) == 3
+    assert sleeps == [0.5, 1.0]
+    assert all("headers" not in call["kwargs"] for call in get_attempts)
+    assert res["status"] == "succeeded"
+    assert res["image_url"] == cdn_url
+    assert out_ok.exists()
+    assert secret_key not in json.dumps(res, ensure_ascii=False)
+
+    # 2. Persistent SSLEOFError across all 3 attempts MUST surface the CDN URL & scrub the API key.
+    fail_sleeps: List[float] = []
+
+    def always_eof(url: str, **kwargs: Any) -> MagicMock:
+        raise requests.exceptions.SSLError(f"SSLEOFError while fetching with leaked={secret_key}")
+
+    with (
+        patch("core.cheap_video_providers.requests.post", return_value=ok_post),
+        patch("core.cheap_video_providers.requests.get", side_effect=always_eof),
+    ):
+        with pytest.raises(RuntimeError) as exc_info:
+            generate_zhipu_image(
+                api_key=secret_key,
+                prompt="persistent ssl failure test",
+                output_path=tmp_path / "never_saved.png",
+                download_retries=3,
+                download_backoff_sec=0.25,
+                sleep_fn=fail_sleeps.append,
+            )
+
+    err_msg = str(exc_info.value)
+    assert fail_sleeps == [0.25, 0.5]
+    assert "after 3 attempts" in err_msg
+    assert cdn_url in err_msg
+    assert secret_key not in err_msg
+    assert "<REDACTED>" in err_msg
+
+    # 3. Non-retryable HTTP 404 fails immediately without sleeping and still preserves CDN URL.
+    no_sleep: List[float] = []
+    not_found = MagicMock()
+    not_found.status_code = 404
+    not_found.text = "missing object"
+    with (
+        patch("core.cheap_video_providers.requests.post", return_value=ok_post),
+        patch("core.cheap_video_providers.requests.get", return_value=not_found),
+    ):
+        with pytest.raises(RuntimeError) as err_404:
+            generate_zhipu_image(
+                api_key=secret_key,
+                prompt="404 url preservation",
+                output_path=tmp_path / "missing.png",
+                sleep_fn=no_sleep.append,
+            )
+    assert no_sleep == []
+    assert "download HTTP 404" in str(err_404.value)
+    assert cdn_url in str(err_404.value)
+
+
+def test_clean_corner_badge_cv2_and_pillow_fallback(tmp_path: Path) -> None:
+    src_1080 = tmp_path / "badged_1080p.png"
+    src_1080.write_bytes(_make_badged_png_bytes(1920, 1080))
+
+    # 1. Default path (uses cv2.inpaint when OpenCV is installed, or Pillow fallback otherwise).
+    out_cv2 = tmp_path / "cleaned_cv2.png"
+    res_cv2 = clean_corner_badge(src_1080, out_cv2, preset="zhipu")
+    assert res_cv2["region"] == [1720, 986, 1916, 1076]
+    assert res_cv2["image_dimensions"] == [1920, 1080]
+    assert res_cv2["method"] in {"cv2_inpaint", "pillow_border_patch"}
+    with Image.open(out_cv2) as im_cv2:
+        assert im_cv2.size == (1920, 1080)
+        badge_center = im_cv2.getpixel((1818, 1030))
+        untouched_px = im_cv2.getpixel((100, 100))
+        assert isinstance(badge_center, tuple) and badge_center[2] > 200 and badge_center[0] < 160
+        assert untouched_px == (120, 190, 240)
+
+    # 2. Forced pure-Pillow border-patch fallback when cv2 is unavailable.
+    out_pil = tmp_path / "cleaned_pillow.png"
+    with patch("core.cheap_video_providers._import_cv2", return_value=None):
+        res_pil = clean_corner_badge(src_1080, out_pil, preset="zhipu")
+    assert res_pil["method"] == "pillow_border_patch"
+    assert res_pil["region"] == [1720, 986, 1916, 1076]
+    with Image.open(out_pil) as im_pil:
+        assert im_pil.size == (1920, 1080)
+        pil_center = im_pil.getpixel((1818, 1030))
+        assert isinstance(pil_center, tuple) and pil_center[2] > 200 and pil_center[0] < 160
+
+    # 3. Proportional scaling on native 1472x832 image + error guards.
+    src_native = tmp_path / "badged_1472.png"
+    src_native.write_bytes(_make_badged_png_bytes(1472, 832))
+    out_native = tmp_path / "cleaned_1472.png"
+    res_native = clean_corner_badge(src_native, out_native, preset="zhipu")
+    assert res_native["image_dimensions"] == [1472, 832]
+    rx0, ry0, rx1, ry1 = res_native["region"]
+    assert 0 <= rx0 < rx1 <= 1472 and 0 <= ry0 < ry1 <= 832
+    with Image.open(out_native) as im_nat:
+        nat_center = im_nat.getpixel(((rx0 + rx1) // 2, (ry0 + ry1) // 2))
+        assert isinstance(nat_center, tuple) and nat_center[2] > 200 and nat_center[0] < 160
+
+    with pytest.raises(ValueError, match="Unsupported corner badge preset"):
+        clean_corner_badge(src_1080, tmp_path / "bad.png", preset="unknown_vendor")
+    with pytest.raises(FileNotFoundError):
+        clean_corner_badge(tmp_path / "does_not_exist.png", tmp_path / "out.png")
+
+
+def test_cli_generate_image_clean_badge_wiring(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _isolate_video_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli, "CONTENTFLOW_ROOT", tmp_path)
+
+    # 1. --dry-run --clean-badge records clean_badge=True with ZERO HTTP calls.
+    with (
+        patch("core.cheap_video_providers.requests.post", side_effect=AssertionError("no POST in dry-run")),
+        patch("core.cheap_video_providers.requests.get", side_effect=AssertionError("no GET in dry-run")),
+    ):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "cli.py",
+                "generate-image",
+                "--prompt",
+                "bright rooftop anchor",
+                "--normalize-1080p",
+                "--clean-badge",
+                "--dry-run",
+                "--json",
+            ],
+        )
+        assert cli.main() == 0
+        dry_payload = json.loads(capsys.readouterr().out)
+        assert dry_payload["clean_badge"] is True
+        assert dry_payload["badge_cleaned"] is False
+        assert dry_payload["output_dimensions"] == [1920, 1080]
+
+    # 2. Live mocked CLI run with --normalize-1080p --clean-badge erases bottom-right badge cleanly.
+    cli_secret = "zhipu_badge_cli_secret_321"
+    monkeypatch.setenv("ZHIPU_API_KEY", cli_secret)
+    out_file = tmp_path / "clean_cli" / "hero_clean_1080p.png"
+    badged_bytes = _make_badged_png_bytes(1472, 832)
+
+    post_resp = MagicMock()
+    post_resp.status_code = 200
+    post_resp.json.return_value = {"data": [{"url": "https://maas-watermark-prod-new.cn-wlcb.ufileos.com/b.png"}]}
+    get_resp = MagicMock()
+    get_resp.status_code = 200
+    get_resp.content = badged_bytes
+
+    with (
+        patch("core.cheap_video_providers.requests.post", return_value=post_resp),
+        patch("core.cheap_video_providers.requests.get", return_value=get_resp),
+    ):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "cli.py",
+                "generate-image",
+                "--provider",
+                "zhipu",
+                "--model",
+                "glm-image",
+                "--prompt",
+                "sunlit metro station hero frame",
+                "--size",
+                "1472x832",
+                "--output",
+                str(out_file),
+                "--normalize-1080p",
+                "--clean-badge",
+                "--json",
+            ],
+        )
+        assert cli.main() == 0
+        out_str = capsys.readouterr().out
+        assert cli_secret not in out_str
+        parsed = json.loads(out_str)
+        assert parsed["normalized_1080p"] is True
+        assert parsed["clean_badge"] is True
+        assert parsed["badge_cleaned"] is True
+        assert parsed["badge_region"] == [1720, 986, 1916, 1076]
+        assert parsed["badge_clean_method"] in {"cv2_inpaint", "pillow_border_patch"}
+        with Image.open(out_file) as im_out:
+            assert im_out.size == (1920, 1080)
+            px_badge = im_out.getpixel((1818, 1030))
+            assert isinstance(px_badge, tuple) and px_badge[2] > 200 and px_badge[0] < 160

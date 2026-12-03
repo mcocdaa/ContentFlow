@@ -19,6 +19,8 @@ from core.vertical_exporter import (
     VIDEO_SLOT_WIDTH,
     VIDEO_SLOT_Y,
     VerticalExportSpec,
+    _strip_vote_clause_for_cta_body,
+    _trim_at_clause,
     build_vertical_ffmpeg_command,
     build_vertical_spec_from_project,
     export_vertical_video,
@@ -163,6 +165,93 @@ def test_split_headline_and_extract_vote_options_edge_cases() -> None:
     # Must parse compact CJK A/B/C without spaces as well as spaced A/B/C.
     compact = extract_vote_options("扣字母决定下一集：A宿舍节能篇、B图书馆静音篇、C天台反杀篇，高票开拍！")
     assert compact == ["A 宿舍节能篇", "B 图书馆静音篇", "C 天台反杀篇"]
+
+
+def test_parenthesis_safe_cta_extraction_and_clause_trimming(tmp_path: Path) -> None:
+    # 1. Balanced full-width （...！） before `顺手扣字母` must keep closing `）` cleanly.
+    pin_fullwidth = (
+        "测测你此刻的实时网速值多少身价？评论区报出你的真实数值"
+        "（比如家里千兆直接变豪门，电梯 1KB/s 直接负资产！）"
+        "顺手扣字母投票下集剧情：A 隧道断网反杀、B 校园限速危机、C 离线缓存满级！"
+    )
+    stripped_fw = _strip_vote_clause_for_cta_body(pin_fullwidth)
+    assert stripped_fw.endswith("！）")
+    assert stripped_fw.count("（") == stripped_fw.count("）") == 1
+    assert "顺手扣字母" not in stripped_fw
+    assert "隧道断网反杀" not in stripped_fw
+
+    # 2. Balanced full-width （...） before `，同时扣` (both with and without extra words) must keep `）`.
+    pin_tongshi_bare = (
+        "评论区报出你的实测网速（如 500M=500W，1KB/s=负资产），同时扣 A 地铁无信号、B 校园断网、C 机房停电！"
+    )
+    stripped_bare = _strip_vote_clause_for_cta_body(pin_tongshi_bare)
+    assert stripped_bare == "评论区报出你的实测网速（如 500M=500W，1KB/s=负资产）"
+    assert "同时扣" not in stripped_bare
+
+    # 3. Balanced ASCII (...) before `同时扣` must keep closing `)` cleanly.
+    pin_ascii = (
+        "评论区晒出你的最慢瞬间(比如宿舍 999ms, 地铁隧道直接无服务!)同时扣字母决定下集："
+        "A 地铁反杀、B 图书馆静音、C 天台逆袭！"
+    )
+    stripped_ascii = _strip_vote_clause_for_cta_body(pin_ascii)
+    assert stripped_ascii == "评论区晒出你的最慢瞬间(比如宿舍 999ms, 地铁隧道直接无服务!)"
+    assert stripped_ascii.count("(") == stripped_ascii.count(")") == 1
+
+    # 4. `_trim_at_clause` must NEVER split at `！`/`，` inside balanced （...） or (...) pairs.
+    long_fw = (
+        "评论区报出你的实时测速身价（比如家里千兆宽带直接变豪门，地铁地下二层 1KB/s 直接变负资产！）"
+        "顺手扣字母投出你最想看的下一集高燃剧情吧！"
+    )
+    trimmed_fw = _trim_at_clause(long_fw, 58)
+    assert trimmed_fw == "评论区报出你的实时测速身价（比如家里千兆宽带直接变豪门，地铁地下二层 1KB/s 直接变负资产！）"
+    assert trimmed_fw.endswith("）")
+    assert trimmed_fw.count("（") == trimmed_fw.count("）") == 1
+
+    long_ascii = (
+        "评论区报出你的实时测速身价(比如家里千兆宽带直接变豪门, 地铁地下二层 1KB/s 直接变负资产!)"
+        "同时扣字母投出你最想看的下一集高燃剧情吧!"
+    )
+    trimmed_ascii = _trim_at_clause(long_ascii, 58)
+    assert trimmed_ascii == "评论区报出你的实时测速身价(比如家里千兆宽带直接变豪门, 地铁地下二层 1KB/s 直接变负资产!)"
+    assert trimmed_ascii.endswith(")")
+    assert trimmed_ascii.count("(") == trimmed_ascii.count(")") == 1
+
+    # 5. When `max_chars` falls strictly inside a balanced （...） pair, back out before `（`.
+    mid_paren_text = (
+        "评论区报出你最怕断网的场景（比如宿舍打团关键时刻突然999ms、地铁地下二层刷不出码、电梯里直接变无服务）"
+    )
+    trimmed_mid = _trim_at_clause(mid_paren_text, 40)
+    assert trimmed_mid == "评论区报出你最怕断网的场景…"
+    assert "（" not in trimmed_mid
+    assert trimmed_mid.count("（") == trimmed_mid.count("）") == 0
+
+    # 6. End-to-end `build_vertical_spec_from_project` with parenthetical A/B example before real vote list.
+    proj = tmp_path / "102_paren_cta_demo"
+    (proj / "delivery").mkdir(parents=True)
+    (proj / "brief.json").write_text(
+        json.dumps(
+            {
+                "project_id": "102_paren_cta_demo",
+                "name": "如果睡眠能换算成身价？全员熬夜瞬间破产",
+                "category": "动画 → 短片·手书",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    (proj / "delivery" / "bilibili.md").write_text(
+        "# 如果睡眠能换算成身价？全员熬夜瞬间破产\n\n"
+        "* **主选分区**：动画 → 短片·手书 (tid=47)\n"
+        "* **主标题**：如果睡眠能换算成身价？全员熬夜瞬间破产\n"
+        "* **置顶评论**：\n"
+        "  评论区报出你此刻的档位（比如 A 档早睡首富、B 档熬夜负资产！），同时扣字母决定第2集："
+        "A 午休逆袭、B 通宵补觉、C 周末回血！\n",
+        encoding="utf-8",
+    )
+    spec = build_vertical_spec_from_project(proj)
+    assert spec.cta_body == "评论区报出你此刻的档位（比如 A 档早睡首富、B 档熬夜负资产！）"
+    assert spec.cta_body.count("（") == spec.cta_body.count("）") == 1
+    assert spec.vote_lines == ["A 午休逆袭", "B 通宵补觉", "C 周末回血"]
 
 
 def test_render_vertical_background_bright_1080x1920_and_auto_fit(tmp_path: Path) -> None:

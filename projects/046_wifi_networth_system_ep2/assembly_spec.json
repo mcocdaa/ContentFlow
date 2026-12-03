@@ -1,0 +1,22 @@
+{
+  "acts": [
+    {"video_path": "assets/kling/shot_01a_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_01b_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_02_signal_drop_hud.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_03a_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_03b_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_04_offline_cache_audit.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_05a_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_05b_clean.mp4", "transition_in": "none", "beat_punch_bpm": null},
+    {"video_path": "assets/kling/shot_06_ep3_vote.mp4", "transition_in": "none", "beat_punch_bpm": null}
+  ],
+  "audio_path": "assets/audio/ep046_audio_mix.wav",
+  "subtitle_srt_path": "delivery/Ep046_网速身价第2集_subtitle.srt",
+  "output_mp4_path": "delivery/Ep046_网速身价第2集_final.mp4",
+  "target_fps": 60.0,
+  "width": 1920,
+  "height": 1080,
+  "loudnorm_target_i": -14.0,
+  "hook_banner_text": "地铁没信号？离线反杀！",
+  "hook_banner_sec": 1.8
+}

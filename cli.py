@@ -1464,6 +1464,7 @@ def cmd_generate_image(args: argparse.Namespace) -> int:
             quality=str(getattr(args, "quality", "hd") or "hd"),
             output_path=getattr(args, "output", None),
             normalize_1080p=bool(getattr(args, "normalize_1080p", False)),
+            clean_badge=bool(getattr(args, "clean_badge", False)),
             dry_run=dry_run,
             base_url=str(base_url),
             http_timeout=float(getattr(args, "timeout", 120.0)),
@@ -1488,7 +1489,8 @@ def cmd_generate_image(args: argparse.Namespace) -> int:
         dims = result.get("output_dimensions")
         dim_str = f" ({dims[0]}x{dims[1]})" if isinstance(dims, list) and len(dims) == 2 else ""
         norm_str = " [normalized 16:9 1080p]" if result.get("normalized_1080p") else ""
-        print(f"  • Output Path:   {result['output_path']}{dim_str}{norm_str}")
+        badge_str = f" [badge cleaned: {result.get('badge_clean_method')}]" if result.get("badge_cleaned") else ""
+        print(f"  • Output Path:   {result['output_path']}{dim_str}{norm_str}{badge_str}")
     print()
     return 0
 
@@ -1915,6 +1917,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--normalize-1080p",
         action="store_true",
         help="Center-crop to exact 16:9 and Lanczos-resize saved image to 1920x1080",
+    )
+    p_gi.add_argument(
+        "--clean-badge",
+        action="store_true",
+        help="Clean the bottom-right Zhipu 'AI生成' corner badge on the saved image",
     )
     p_gi.add_argument(
         "--base-url",

@@ -77,7 +77,7 @@ SHOTS = [
             "千兆少爷钱坤",
             "zh-CN-YunjianNeural",
             "+18%",
-            "可恶！全广场都在蹭我热点，我怎么原地转圈动不了了？！",
+            "可恶！全广场都在蹭我热点，我怎么原地转圈动不了了？",
             "钱坤：可恶！全广场都在蹭我热点，我怎么999ms转圈卡死了？！",
         ),
         (
@@ -189,8 +189,18 @@ async def synth_all(bgm_path: Path, proxy: str | None) -> None:
         raw_items = []
         for lid, spk, voice, rate, spoken, sub_txt in lines:
             mp3 = LINES_DIR / f"{lid}.mp3"
-            comm = edge_tts.Communicate(spoken, voice=voice, rate=rate, proxy=proxy)
-            await comm.save(str(mp3))
+            last_err: Exception | None = None
+            for attempt in range(4):
+                try:
+                    comm = edge_tts.Communicate(spoken, voice=voice, rate=rate, proxy=proxy)
+                    await comm.save(str(mp3))
+                    last_err = None
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_err = exc
+                    await asyncio.sleep(1.5 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
             raw_dur = ffprobe_dur(mp3)
             raw_items.append((lid, spk, mp3, raw_dur, sub_txt))
 
