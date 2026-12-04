@@ -28,12 +28,29 @@ def resolve_anchor(proj: Path, explicit: str | None) -> Path:
             raise FileNotFoundError(f"Cover anchor not found: {p}")
         return p
     for cand in (
-        proj / "assets/keyframes/cover_anchor.png",
         proj / "assets/clean_anchors/cover_anchor_clean.png",
+        proj / "assets/keyframes/cover_anchor.png",
     ):
         if cand.exists():
             return cand
     raise FileNotFoundError(f"No cover anchor found in {proj / 'assets'}.")
+
+
+def center_crop_16x9_to_1080p(bgr: np.ndarray) -> np.ndarray:
+    h, w = bgr.shape[:2]
+    target_ratio = 16.0 / 9.0
+    cur_ratio = w / float(h)
+    if abs(cur_ratio - target_ratio) > 0.002:
+        if cur_ratio > target_ratio:
+            new_w = max(1, int(round(h * target_ratio)))
+            x0 = (w - new_w) // 2
+            bgr = bgr[:, x0 : x0 + new_w]
+        else:
+            new_h = max(1, int(round(w / target_ratio)))
+            y0 = (h - new_h) // 2
+            bgr = bgr[y0 : y0 + new_h, :]
+    interp = cv2.INTER_AREA if bgr.shape[1] >= 1920 else cv2.INTER_CUBIC
+    return cv2.resize(bgr, (1920, 1080), interpolation=interp)
 
 
 def main() -> None:
@@ -42,7 +59,7 @@ def main() -> None:
     parser.add_argument(
         "--skip-watermark-crop",
         action="store_true",
-        help="Set if anchor is already pre-cleaned (cover_anchor_clean.png).",
+        help="Skip corner badge inpaint when anchor is already watermark-free (e.g. glm-image --normalize-1080p --clean-badge).",
     )
     args = parser.parse_args()
 
@@ -55,22 +72,17 @@ def main() -> None:
     raw_bgr = cv2.imread(str(anchor_path))
     if raw_bgr is None:
         raise RuntimeError(f"Failed to read anchor image: {anchor_path}")
-    raw_1080 = cv2.resize(raw_bgr, (1920, 1080), interpolation=cv2.INTER_AREA)
+    raw_1080 = center_crop_16x9_to_1080p(raw_bgr)
 
     if args.skip_watermark_crop or anchor_path.name.endswith("_clean.png"):
         clean_rgb = cv2.cvtColor(raw_1080, cv2.COLOR_BGR2RGB)
         base = Image.fromarray(clean_rgb).convert("RGBA")
     else:
-        # Inpaint only tiny top-left AI tag on bright sunset sky; exact 16:9 crop removes bottom-right badge with zero blur.
-        tl_mask = np.zeros((1080, 1920), dtype=np.uint8)
-        tl_mask[10:80, 10:176] = 255
-        clean_tl = cv2.inpaint(raw_1080, tl_mask, 5, cv2.INPAINT_TELEA)
-        cropped = clean_tl[0:1008, 0:1792]
-        base = (
-            Image.fromarray(cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB))
-            .resize((1920, 1080), Image.Resampling.LANCZOS)
-            .convert("RGBA")
-        )
+        # Clean Zhipu glm-image bottom-right AI badge (y=984..1080, x=1716..1920) without cropping framing
+        br_mask = np.zeros((1080, 1920), dtype=np.uint8)
+        br_mask[984:1080, 1716:1920] = 255
+        clean_br = cv2.inpaint(raw_1080, br_mask, 5, cv2.INPAINT_TELEA)
+        base = Image.fromarray(cv2.cvtColor(clean_br, cv2.COLOR_BGR2RGB)).convert("RGBA")
 
     # Gentle translucent sunset-plum scrim on left edge for crisp typography while keeping dark_ratio < 15%
     scrim = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))

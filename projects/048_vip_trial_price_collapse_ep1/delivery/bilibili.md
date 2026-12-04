@@ -12,7 +12,7 @@
   【借物表 (Credits)】
   原创设定｜《全球物价贬值1万倍》第 1 集（主角陈默、拍卖行经理郝经理、28层海景写字楼沙盘、7名未缩水幸存者世界观档案）全剧本、角色外观、分镜及 4 幕 60FPS HTML5 Canvas 全球物价清单、资产套利账本、幸存者机密档案与投票面板均由 ContentFlow 100% 原创制作。
   视觉生成｜角色一致性关键帧锚点与双比例高明度封面底图使用智谱 BigModel 旗舰图像模型 `glm-image`（1728x960 等比归一化至 1080P）生成；6 段动态情景镜头使用智谱云端图生视频模型 `cogvideox-3` / `cogvideox-flash` 生成并等比去角标，搭配 4 幕确定性 60FPS HTML5 Canvas 系统面板混合装配。
-  背景音乐｜BGM/音频片段致谢：[待装配阶段通过 `./.venv/bin/python cli.py fetch-bgm` 抓取全新 >=98s 轻快明朗无版权 BGM（避开 BV1254y1V7cJ、BV1Cq4y1K7Ww、BV1NB4y1s7zN、BV1Zq4y1T7TN、BV1PT411E7EN 及 Ep043–Ep047 已用曲目）后补全真实 UP主 / 曲名 / BVID]。
+  背景音乐｜BGM/音频片段致谢：B站 UP主「无版权音乐口袋」作品《ZiMPL -《Seazide》（无版权音乐）放克风格律动感BGM》（BV1KCGZzpEHM）。
   配音与字体｜中文角色配音使用 Microsoft Edge TTS（zh-CN-YunjianNeural、zh-CN-YunxiNeural、zh-CN-XiaoyiNeural）自然语速合成；字幕、封面与系统面板字体使用 Noto Sans CJK SC（SIL OFL 1.1）。
 
   【AIGC 标识】依据 GB 45438-2025《人工智能生成合成内容标识办法》声明：本片包含人工智能生成的画面、合成语音与程序化动效，全部角色、物价数值与微经济悬疑剧情均为原创都市脑洞动画虚构。

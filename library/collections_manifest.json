@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "default_mode": "auto",
+  "collections": [
+    {
+      "key": "ai_flatshare_sitcom",
+      "name": "AI合租搞笑日常",
+      "description": "DeepSeek大肥鱼、Gemini猫娘与弱音的AI合租搞笑日常短剧！每集1分钟+高能反转，欢迎追更～",
+      "keywords": [],
+      "series_id": 5200807,
+      "season_id": null,
+      "skip_if_empty": false,
+      "bvids": [
+        "BV1PyyWzqE38",
+        "BV1VaytzcEp9",
+        "BV1CqyhzWEhR",
+        "BV1hsyHzrEzW",
+        "BV18vyUzUEdm",
+        "BV196yRzzELs",
+        "BV1Ca1vzTED9",
+        "BV1fJ1pzoEK1",
+        "BV1Btk6zeEu3",
+        "BV1MZ1kzYE3t",
+        "BV1gi1ez1E23"
+      ],
+      "series_ids": [
+        "trio_sitcom"
+      ],
+      "series_tiers": [],
+      "project_ids": []
+    },
+    {
+      "key": "ai_dance_meme_theater",
+      "name": "AI热舞与整活剧场",
+      "description": "DeepSeek大肥鱼、弱音与Gemini猫娘的60帧热舞舞台与高能热梗整活合集！",
+      "keywords": [],
+      "series_id": 5200804,
+      "season_id": null,
+      "skip_if_empty": false,
+      "bvids": [
+        "BV1Uy4j6hE1T",
+        "BV18AWC6YEPa",
+        "BV121sw62EGg",
+        "BV1hwWC6PEYu",
+        "BV198sw6oEHN",
+        "BV18AWC6YE3M",
+        "BV117sM6FEVL",
+        "BV12Fs36uECr",
+        "BV1AWsh6sEQF"
+      ],
+      "series_ids": [],
+      "series_tiers": [],
+      "project_ids": []
+    },
+    {
+      "key": "ai_scifi_experiments",
+      "name": "AI脑洞实验与科幻短片",
+      "description": "多AI博弈密室实验、科幻悬疑微电影、原创规则怪谈与开源整活工具实测！",
+      "keywords": [],
+      "series_id": 5200805,
+      "season_id": null,
+      "skip_if_empty": false,
+      "bvids": [
+        "BV1nuyZztEfY",
+        "BV1JGyZzxE2F",
+        "BV1zVyZzREEC",
+        "BV1y21azcEeq",
+        "BV1yb1YzhEud"
+      ],
+      "series_ids": [
+        "midnight_cat_bakery",
+        "roommate_rules_2am"
+      ],
+      "series_tiers": [],
+      "project_ids": []
+    },
+    {
+      "key": "ai_craft_tech_tutorials",
+      "name": "AI制片与硬核技术科普",
+      "description": "AI制片幕后拆解、封面裁切与60帧补帧实验、大模型与工程硬核科普教程！",
+      "keywords": [],
+      "series_id": 5200806,
+      "season_id": null,
+      "skip_if_empty": false,
+      "bvids": [
+        "BV18r4j6YEeu",
+        "BV1vKWb6NE9f",
+        "BV1nAWy6pEfZ",
+        "BV11NyUzuEAj",
+        "BV1Pc1EzsEUj",
+        "BV1no1ezwEU2",
+        "BV1Cw1EzXEF7"
+      ],
+      "series_ids": [],
+      "series_tiers": [],
+      "project_ids": []
+    },
+    {
+      "key": "modern_cultivation_discipline",
+      "name": "零元修仙自律系统",
+      "description": "原创都市脑洞连载：绑定零元极简自律修仙系统，喝白开水照样逆袭筑基结金丹！",
+      "keywords": [],
+      "series_id": null,
+      "season_id": null,
+      "skip_if_empty": true,
+      "bvids": [
+        "BV1i21vzoEe4",
+        "BV1eK1kzMEMM",
+        "BV1dF1kzGEe6",
+        "BV1WekzzrEzg"
+      ],
+      "series_ids": [
+        "modern_cultivation_discipline"
+      ],
+      "series_tiers": [],
+      "project_ids": [
+        "034_modern_cultivation_discipline_ep1",
+        "035_modern_cultivation_ep2",
+        "036_modern_cultivation_ep3",
+        "039_modern_cultivation_ep4",
+        "043_modern_cultivation_s2_ep1"
+      ]
+    },
+    {
+      "key": "battery_lifespan_system",
+      "name": "手机电量变寿命",
+      "description": "原创都市脑洞连载：全球手机电量变成寿命，1%红电锁死超级省电反杀满电大佬！",
+      "keywords": [],
+      "series_id": null,
+      "season_id": null,
+      "skip_if_empty": true,
+      "bvids": [
+        "BV1rskkz5EhH",
+        "BV1L5krzAEnz"
+      ],
+      "series_ids": [
+        "battery_lifespan_system"
+      ],
+      "series_tiers": [],
+      "project_ids": [
+        "040_battery_lifespan_system_ep1",
+        "041_battery_lifespan_system_ep2",
+        "044_battery_lifespan_system_ep3",
+        "045_battery_lifespan_system_ep4"
+      ]
+    },
+    {
+      "key": "wifi_networth_system",
+      "name": "全球网速变身价",
+      "description": "原创都市脑洞连载：全球网速变成身价，1KB断网飞行模式反杀千兆大佬！",
+      "keywords": [],
+      "series_id": null,
+      "season_id": null,
+      "skip_if_empty": true,
+      "bvids": [
+        "BV1YPkHzMEoY"
+      ],
+      "series_ids": [
+        "wifi_networth_system"
+      ],
+      "series_tiers": [],
+      "project_ids": [
+        "042_wifi_networth_system_ep1",
+        "046_wifi_networth_system_ep2"
+      ]
+    },
+    {
+      "key": "deep_original_pilots_95s",
+      "name": "95秒深度原创试播剧场",
+      "description": "95秒深度高概念原创试播剧场（全程免费公开，欢迎评论区投票决出正片连载）！",
+      "keywords": [],
+      "series_id": null,
+      "season_id": null,
+      "skip_if_empty": true,
+      "bvids": [
+        "BV1U5kHzhEAE",
+        "BV1KiknztE13"
+      ],
+      "series_ids": [
+        "time_bank_chronicles",
+        "price_collapse_10000x",
+        "memory_pawnshop_chronicles"
+      ],
+      "series_tiers": [
+        "charging_trial_free"
+      ],
+      "project_ids": [
+        "047_vip_trial_time_bank_ep1",
+        "048_vip_trial_price_collapse_ep1",
+        "049_vip_trial_memory_pawnshop_ep1"
+      ]
+    }
+  ]
+}

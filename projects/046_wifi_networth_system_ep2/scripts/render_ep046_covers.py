@@ -59,7 +59,7 @@ def main() -> None:
     parser.add_argument(
         "--skip-watermark-crop",
         action="store_true",
-        help="Skip corner badge inpaint/crop when anchor is already watermark-free (e.g. glm-image --normalize-1080p).",
+        help="Skip corner badge inpaint when anchor is already watermark-free (e.g. glm-image --normalize-1080p --clean-badge).",
     )
     args = parser.parse_args()
 

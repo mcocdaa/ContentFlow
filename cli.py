@@ -1590,6 +1590,174 @@ def cmd_generate_image(args: argparse.Namespace) -> int:
     return 0
 
 
+def _configure_sync_collections_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    from core.collection_manager import VALID_MODES
+
+    parser.add_argument(
+        "--inspect",
+        action="store_true",
+        help="Read-only live dump of Bilibili Official Seasons, Space Series, eligibility, and coverage (zero PII)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Compute idempotent sync diff without writing to Bilibili (default when no action flag is passed)",
+    )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Execute live collection sync via official Bilibili API and verify online readback",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=list(VALID_MODES),
+        default="auto",
+        help="Target mechanism: auto (prefer official Season if enabled, else Space Series), season, or series",
+    )
+    parser.add_argument(
+        "--manifest",
+        default=None,
+        help="Path to declarative collections manifest JSON (default: library/collections_manifest.json)",
+    )
+    parser.add_argument(
+        "--projects-dir",
+        default=None,
+        help="Optional projects root directory for dynamic series_id / series_tier matching",
+    )
+    parser.add_argument(
+        "--ledger",
+        default=None,
+        help="Optional creative_ledger.json path for project -> BVID resolution",
+    )
+    parser.add_argument(
+        "--analytics",
+        default=None,
+        help="Optional offline Bilibili analytics snapshot JSON path (used with --offline)",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Compute dry-run diff offline from --analytics snapshot without live HTTP calls",
+    )
+    parser.add_argument(
+        "--no-save-manifest",
+        action="store_true",
+        help="Do not persist newly created series_id / season_id back into the manifest on --apply",
+    )
+    parser.add_argument(
+        "--repair-drafts",
+        action="store_true",
+        help="Recreate invisible state=1 Space Series drafts via createAndAddArchives so they publish as state=2",
+    )
+    parser.add_argument("--json", action="store_true", help="Output zero-PII structured JSON report to stdout")
+    parser.add_argument("--save", default=None, help="Optional path to save zero-PII Markdown report")
+    return parser
+
+
+def cmd_sync_collections(args: argparse.Namespace) -> int:
+    """Inspects, previews, or idempotently synchronizes Bilibili Seasons / Space Series (K29)."""
+    from core.collection_manager import (
+        DEFAULT_LEDGER_PATH,
+        DEFAULT_MANIFEST_PATH,
+        DEFAULT_PROJECTS_DIR,
+        BilibiliCollectionManager,
+        CollectionManifest,
+        render_collection_report_markdown,
+    )
+
+    inspect_flag = bool(getattr(args, "inspect", False))
+    apply_flag = bool(getattr(args, "apply", False))
+    dry_run_flag = bool(getattr(args, "dry_run", False))
+    offline_flag = bool(getattr(args, "offline", False))
+
+    selected_actions = sum([inspect_flag, apply_flag, dry_run_flag])
+    if selected_actions > 1:
+        print("[-] Choose only one of --inspect, --dry-run, or --apply.")
+        return 1
+    if selected_actions == 0:
+        dry_run_flag = True
+
+    if offline_flag and (inspect_flag or apply_flag):
+        print("[-] --offline is supported only with --dry-run.")
+        return 1
+
+    manifest_path = Path(args.manifest) if getattr(args, "manifest", None) else DEFAULT_MANIFEST_PATH
+    projects_dir = Path(args.projects_dir) if getattr(args, "projects_dir", None) else DEFAULT_PROJECTS_DIR
+    ledger_path = Path(args.ledger) if getattr(args, "ledger", None) else DEFAULT_LEDGER_PATH
+
+    manifest: Any = None
+    if manifest_path.is_file():
+        try:
+            manifest = CollectionManifest.load(manifest_path)
+        except Exception as exc:
+            print(f"[-] Failed to load manifest {manifest_path}: {exc}")
+            return 1
+    elif not inspect_flag:
+        print(f"[-] Manifest not found: {manifest_path}")
+        return 1
+
+    manager = BilibiliCollectionManager()
+    mode = str(getattr(args, "mode", "auto") or "auto")
+
+    try:
+        if inspect_flag:
+            report = manager.inspect_live(
+                manifest=manifest,
+                projects_dir=projects_dir,
+                ledger_path=ledger_path,
+            )
+            exit_code = 0
+        elif dry_run_flag:
+            offline_path: Any = None
+            if offline_flag:
+                offline_path = (
+                    Path(args.analytics)
+                    if getattr(args, "analytics", None)
+                    else (Path.home() / ".contentflow" / "accounts" / "analytics" / "bilibili_latest.json")
+                )
+                if not offline_path.is_file():
+                    print(f"[-] Offline analytics snapshot not found: {offline_path}")
+                    return 1
+            report = manager.plan_sync(
+                manifest,
+                mode=mode,
+                projects_dir=projects_dir,
+                ledger_path=ledger_path,
+                offline_analytics=offline_path,
+                repair_drafts=bool(getattr(args, "repair_drafts", False)),
+            )
+            exit_code = 0
+        else:
+            report = manager.apply_sync(
+                manifest,
+                mode=mode,
+                projects_dir=projects_dir,
+                ledger_path=ledger_path,
+                manifest_path=manifest_path,
+                save_manifest=not bool(getattr(args, "no_save_manifest", False)),
+                repair_drafts=bool(getattr(args, "repair_drafts", False)),
+            )
+            exit_code = 0 if bool(report.get("all_verified", False)) else 1
+    except Exception as exc:
+        safe_msg = manager.sanitize(str(exc))
+        print(f"[-] sync-collections failed: {type(exc).__name__}: {safe_msg}")
+        return 1
+
+    markdown_text = render_collection_report_markdown(report)
+    save_path = getattr(args, "save", None)
+    if save_path:
+        target_md = Path(save_path)
+        target_md.parent.mkdir(parents=True, exist_ok=True)
+        target_md.write_text(markdown_text, encoding="utf-8")
+
+    if getattr(args, "json", False):
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(markdown_text)
+
+    return exit_code
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -2044,6 +2212,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_gi.add_argument("--json", action="store_true", help="Output sanitized JSON metadata to stdout")
     p_gi.set_defaults(func=cmd_generate_image)
+
+    # sync-collections
+    p_sc = subparsers.add_parser(
+        "sync-collections",
+        help="Inspect, dry-run, or idempotently sync Bilibili Official Seasons / Space Series (Zero-PII)",
+    )
+    _configure_sync_collections_parser(p_sc)
+    p_sc.set_defaults(func=cmd_sync_collections)
 
     return parser
 

@@ -25,7 +25,7 @@ SHOTS = [
             "金少",
             "zh-CN-YunjianNeural",
             "+16%",
-            "哈哈刚结金丹就敢来校医院？不买八十八万仙髓体检，经脉必炸！",
+            "哈哈刚结金丹就来校医院？不买八十八万体检必炸！",
             "金少：哈哈刚结金丹就敢来校医院？不买88万仙髓体检必爆丹！",
         ),
         (
@@ -33,7 +33,7 @@ SHOTS = [
             "林渊",
             "zh-CN-YunxiNeural",
             "+14%",
-            "少主别急，我刷张学生医保卡，顺手把挂号费也全免了。",
+            "别急，我刷学生医保卡，顺手挂号费都全免了。",
             "林渊：少主别急，我刷张学生医保卡，顺手挂号费都全免。",
         ),
     ]),
@@ -43,7 +43,7 @@ SHOTS = [
             "系统",
             "zh-CN-XiaoyiNeural",
             "+18%",
-            "账单核验：氪金丹阁套餐八十八万，全额自费零报销！",
+            "账单核验，氪金丹阁八十八万，全自费零报销！",
             "系统：账单核验：氪金丹阁套餐¥880,000，全额自费0%报销！",
         ),
         (
@@ -51,7 +51,7 @@ SHOTS = [
             "系统",
             "zh-CN-XiaoyiNeural",
             "+18%",
-            "林渊刷学生医保卡叠加免费体测，挂号复查实付零元！",
+            "林渊刷学生医保卡加免费体测，实付零元！",
             "系统：林渊刷学生医保卡叠加年度免费体测，挂号复查实付¥0！",
         ),
         (
@@ -59,7 +59,7 @@ SHOTS = [
             "林渊",
             "zh-CN-YunxiNeural",
             "+15%",
-            "顺手接杯免费温开水再省三十五，存款涨到一千四百三十五！",
+            "再接杯免费温开水省三十五，储蓄涨到一千四百三十五！",
             "林渊：顺手接杯免费温开水再省¥35，累计储蓄涨到¥1,435！",
         ),
     ]),
@@ -69,8 +69,8 @@ SHOTS = [
             "金少",
             "zh-CN-YunjianNeural",
             "+18%",
-            "不可能！八十八万仙髓体检咋测出虚火超标，还不给报销？！",
-            "金少：不可能！我88万仙髓体检咋测出虚火超标，还不给报销？！",
+            "不可能！八十八万体检咋测出虚火超标，还不给报销？",
+            "金少：不可能！我88万仙髓体检咋测出虚火超标，还不给报销？",
         ),
         (
             "L07",
@@ -200,8 +200,18 @@ async def synth_all(bgm_path: Path, proxy: str | None) -> None:
         raw_items = []
         for lid, spk, voice, rate, spoken, sub_txt in lines:
             mp3 = LINES_DIR / f"{lid}.mp3"
-            comm = edge_tts.Communicate(spoken, voice=voice, rate=rate, proxy=proxy)
-            await comm.save(str(mp3))
+            last_err: Exception | None = None
+            for attempt in range(4):
+                try:
+                    comm = edge_tts.Communicate(spoken, voice=voice, rate=rate, proxy=proxy)
+                    await comm.save(str(mp3))
+                    last_err = None
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_err = exc
+                    await asyncio.sleep(1.5 * (attempt + 1))
+            if last_err is not None:
+                raise last_err
             raw_dur = ffprobe_dur(mp3)
             raw_items.append((lid, spk, mp3, raw_dur, sub_txt))
 
@@ -289,6 +299,8 @@ async def synth_all(bgm_path: Path, proxy: str | None) -> None:
             "error",
             "-i",
             str(voice_out),
+            "-stream_loop",
+            "-1",
             "-i",
             str(bgm_path),
             "-filter_complex",

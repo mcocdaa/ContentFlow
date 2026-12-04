@@ -102,7 +102,7 @@ SHOTS = [
             "系统",
             "zh-CN-XiaoyiNeural",
             "+18%",
-            "绝技二，飞行模式物理免伤，零搜网不发热拒收负资产！",
+            "绝技二，飞行模式物理免伤，拒收无服务负资产！",
             "系统：绝技02，飞行模式物理免伤，拒收无服务破产惩罚！",
         ),
         (
@@ -306,6 +306,8 @@ async def synth_all(bgm_path: Path, proxy: str | None) -> None:
             "error",
             "-i",
             str(voice_out),
+            "-stream_loop",
+            "-1",
             "-i",
             str(bgm_path),
             "-filter_complex",

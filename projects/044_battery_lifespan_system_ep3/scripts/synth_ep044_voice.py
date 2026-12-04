@@ -299,6 +299,8 @@ async def synth_all(bgm_path: Path, proxy: str | None) -> None:
             "error",
             "-i",
             str(voice_out),
+            "-stream_loop",
+            "-1",
             "-i",
             str(bgm_path),
             "-filter_complex",
