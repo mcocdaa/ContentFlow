@@ -1758,6 +1758,108 @@ def cmd_sync_collections(args: argparse.Namespace) -> int:
     return exit_code
 
 
+def _configure_daily_ops_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    from core.collection_manager import VALID_MODES
+    from core.trial_evaluator import DEFAULT_TRIAL_TIER
+
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Execute live writes (save analytics snapshot, sync pins, apply collections). Default is read-only dry-run",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Run strictly offline using cached analytics snapshot with zero network calls (incompatible with --apply)",
+    )
+    parser.add_argument(
+        "--tier",
+        default=DEFAULT_TRIAL_TIER,
+        help=f"Series tier tag for free-trial A/B/C evaluation (default: {DEFAULT_TRIAL_TIER}; 'all' for any tier)",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=list(VALID_MODES),
+        default="auto",
+        help="Collection sync mode: auto (prefer Season if enabled, else Space Series), season, or series",
+    )
+    parser.add_argument(
+        "--skip-analytics", action="store_true", help="Skip step 1 (analytics refresh / cached summary)"
+    )
+    parser.add_argument("--skip-pins", action="store_true", help="Skip step 2 (pinned comments verification / sync)")
+    parser.add_argument("--skip-collections", action="store_true", help="Skip step 3 (collections / Space Series sync)")
+    parser.add_argument("--skip-trials", action="store_true", help="Skip step 4 (free-trial A/B/C race evaluation)")
+    parser.add_argument("--projects-dir", default=None, help="Optional override path for projects root directory")
+    parser.add_argument("--ledger", default=None, help="Optional override path for creative_ledger.json")
+    parser.add_argument("--manifest", default=None, help="Optional override path for collections_manifest.json")
+    parser.add_argument("--analytics", default=None, help="Optional override path for redacted analytics JSON snapshot")
+    parser.add_argument("--json", action="store_true", help="Output structured Zero-PII JSON report to stdout")
+    parser.add_argument(
+        "--save", default=None, help="Optional file path to save the rendered Zero-PII Markdown dashboard"
+    )
+    return parser
+
+
+def cmd_daily_ops(args: Any) -> int:
+    """Runs the unified Zero-PII daily post-publish ops pipeline (safe read-only dry-run by default)."""
+    from core.daily_ops import (
+        DailyOpsOptions,
+        render_daily_ops_markdown,
+        run_daily_ops,
+        scrub_text,
+    )
+    from core.trial_evaluator import DEFAULT_TRIAL_TIER
+
+    if isinstance(args, (list, tuple)):
+        parsed_args = _configure_daily_ops_parser(argparse.ArgumentParser(prog="daily-ops")).parse_args(list(args))
+    else:
+        parsed_args = args
+
+    options = DailyOpsOptions(
+        apply=bool(getattr(parsed_args, "apply", False)),
+        offline=bool(getattr(parsed_args, "offline", False)),
+        tier=str(getattr(parsed_args, "tier", DEFAULT_TRIAL_TIER) or DEFAULT_TRIAL_TIER).strip(),
+        collection_mode=str(getattr(parsed_args, "mode", "auto") or "auto").strip().lower(),
+        skip_analytics=bool(getattr(parsed_args, "skip_analytics", False)),
+        skip_pins=bool(getattr(parsed_args, "skip_pins", False)),
+        skip_collections=bool(getattr(parsed_args, "skip_collections", False)),
+        skip_trials=bool(getattr(parsed_args, "skip_trials", False)),
+    )
+
+    try:
+        options.validate()
+    except ValueError as exc:
+        print(f"[-] daily-ops invalid arguments: {scrub_text(str(exc))}")
+        return 1
+
+    projects_arg = getattr(parsed_args, "projects_dir", None)
+    ledger_arg = getattr(parsed_args, "ledger", None)
+    manifest_arg = getattr(parsed_args, "manifest", None)
+    analytics_arg = getattr(parsed_args, "analytics", None)
+
+    report = run_daily_ops(
+        options,
+        projects_dir=Path(projects_arg) if projects_arg else None,
+        ledger_path=Path(ledger_arg) if ledger_arg else None,
+        manifest_path=Path(manifest_arg) if manifest_arg else None,
+        analytics_path=Path(analytics_arg) if analytics_arg else None,
+    )
+
+    markdown_text = render_daily_ops_markdown(report)
+    save_arg = getattr(parsed_args, "save", None)
+    if save_arg:
+        target_md = Path(save_arg)
+        target_md.parent.mkdir(parents=True, exist_ok=True)
+        target_md.write_text(markdown_text, encoding="utf-8")
+
+    if bool(getattr(parsed_args, "json", False)):
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(markdown_text, end="")
+
+    return 0 if bool(report.get("ok", False)) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -2220,6 +2322,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _configure_sync_collections_parser(p_sc)
     p_sc.set_defaults(func=cmd_sync_collections)
+
+    # daily-ops
+    p_do = subparsers.add_parser(
+        "daily-ops",
+        help="Run unified Zero-PII daily post-publish ops (analytics, pins, collections, trials; safe dry-run by default)",
+    )
+    _configure_daily_ops_parser(p_do)
+    p_do.set_defaults(func=cmd_daily_ops)
 
     return parser
 

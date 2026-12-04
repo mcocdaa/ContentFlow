@@ -13,7 +13,7 @@
   【借物表 (Credits)】
   原创设定｜《云端记忆典当行》第 1 集（主角记忆估值师林惜、科技首富周总、云端记忆估值三条款与 00 号记忆碎片世界观）全剧本、角色造型、分镜及 4 幕 60FPS HTML5 Canvas 记忆估值天平、三条款伴生铁证账本、机密档案 01 与投票面板均由 ContentFlow 100% 原创制作。
   视觉生成｜角色一致性关键帧锚点与双比例高明度封面底图使用智谱 BigModel 图像模型 `glm-image`（1728x960 等比归一化至 1080P 并去角标）生成；6 段动态情景镜头使用智谱云端图生视频模型 `cogvideox-3` / `cogvideox-flash` 生成并等比去角标，搭配 4 幕确定性 60FPS HTML5 Canvas 面板混合装配。
-  背景音乐｜BGM/音频片段致谢：[待装配阶段通过 `./.venv/bin/python cli.py fetch-bgm` 抓取全新 >=98s 温暖明快无版权 BGM（避开 BV1254y1V7cJ、BV1Cq4y1K7Ww、BV1NB4y1s7zN、BV1Zq4y1T7TN、BV1PT411E7EN 及 Ep043–Ep048 已用曲目）后补全真实 UP主 / 曲名 / BVID]。
+  背景音乐｜BGM/音频片段致谢：B站 UP主「无版权BGM」作品《【中国风】无版权背景音乐，优雅舒缓的钢琴音乐，可商用，可用于YouTube/油管等；NoCopyrightSounds;》（BV13r4y1T7ka）。
   配音与字体｜中文角色配音使用 Microsoft Edge TTS（zh-CN-XiaoxiaoNeural、zh-CN-YunjianNeural、zh-CN-XiaoyiNeural）自然语速合成；字幕、封面与系统面板字体使用 Noto Sans CJK SC（SIL OFL 1.1）。
 
   【AIGC 标识】依据 GB 45438-2025《人工智能生成合成内容标识办法》声明：本片包含人工智能生成的画面、合成语音与程序化动效，全部角色、记忆估值机制与剧情均为原创都市奇幻动画虚构。

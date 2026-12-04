@@ -1509,13 +1509,14 @@ async function runSubmission(opts, meta) {
   if (opts.proxy) launchOpts.proxy = { server: opts.proxy };
 
   const browser = await chromium.launch(launchOpts);
+  let page = null;
   try {
     const context = await browser.newContext({
       storageState: opts.storageState,
       timezoneId: 'Asia/Shanghai',
       viewport: { width: 1440, height: 1400 },
     });
-    const page = await context.newPage();
+    page = await context.newPage();
     page.setDefaultTimeout(25000);
 
     let addRequestPayload = null;
@@ -2067,7 +2068,7 @@ async function runSubmission(opts, meta) {
     writeReceiptAtomic(receiptPath, receipt);
     console.log('OFFICIAL_FORM_SAVED:', receiptPath, 'bvid=' + receipt.bvid, 'aid=' + receipt.aid);
   } catch (err) {
-    await maybeScreenshot(page, opts.artifactsDir, 'fatal_error.png', { fullPage: true });
+    if (page) await maybeScreenshot(page, opts.artifactsDir, 'fatal_error.png', { fullPage: true });
     throw err;
   } finally {
     await browser.close().catch(() => {});
