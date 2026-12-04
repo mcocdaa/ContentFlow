@@ -12,7 +12,7 @@
   【借物表 (Credits)】
   原创设定｜《零元极简自律修仙》第 2 季第 1 集（主角林渊、新反派私立氪金丹阁少主金少、校医院零元医保修仙系统）全剧本、分镜、角色形象与 60FPS HTML5 Canvas 医保账单雷达、零元养丹审计台与互动投票面板均由 ContentFlow 100% 原创制作。
   视觉生成｜角色一致性关键帧锚点与双比例高明度封面底图使用智谱 BigModel 旗舰图像模型 `glm-image`（1728x960 等比归一化至 1080P 并去除角标）生成；6 段动态情景镜头使用智谱云端图生视频模型 `cogvideox-3` / `cogvideox-flash` 生成并等比去角标，搭配 3 幕确定性 60FPS HTML5 Canvas 系统面板混合装配。
-  背景音乐｜BGM/音频片段致谢：[待装配阶段通过 `./.venv/bin/python cli.py fetch-bgm` 抓取全新 >=68s 欢快无版权 BGM（避开 BV1254y1V7cJ、BV1Cq4y1K7Ww、BV1NB4y1s7zN、BV1Zq4y1T7TN、BV1PT411E7EN、BV1KCGZzpEHM）后补全真实 UP主 / 曲名 / BVID]。
+  背景音乐｜BGM/音频片段致谢：B站 UP主「无版权音乐口袋」作品《Roa -《Lollipop》（无版权音乐）像吃棒棒糖一样快乐的BGM》（BV12j411k7JG）。
   配音与字体｜中文角色配音使用 Microsoft Edge TTS（zh-CN-YunjianNeural、zh-CN-YunxiNeural、zh-CN-XiaoyiNeural）自然语速合成；字幕、封面与系统面板字体使用 Noto Sans CJK SC（SIL OFL 1.1）。
 
   【AIGC 标识】依据 GB 45438-2025《人工智能生成合成内容标识办法》声明：本片包含人工智能生成的画面、合成语音与程序化动效，全部角色、医保报销喜剧设定、数值与剧情均为原创虚构。

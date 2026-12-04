@@ -1108,6 +1108,240 @@ def test_cli_daily_ops_json_save_and_subprocess(tmp_path: Path, capsys: pytest.C
     assert sub_payload["steps"]["collections"]["coverage"]["ratio"] == "2/2"
 
 
+def test_dry_run_propagates_live_analytics_snapshot_to_trials_without_disk(tmp_path: Path) -> None:
+    now_ts = 1_800_000_000.0
+    projects_dir = tmp_path / "projects"
+    _write_brief(projects_dir, "pilot_live_a", series_id="series_a", title="Live Pilot A", bvid="BV_SYN_LIVE_A")
+    ledger_path = _write_ledger(
+        tmp_path / "library" / "creative_ledger.json",
+        [{"project_id": "pilot_live_a", "bvid": "BV_SYN_LIVE_A", "series_id": "series_a"}],
+    )
+
+    # Stale on-disk snapshot where pilot is still scheduled with 0 views
+    stale_ts = "2026-12-01T00:00:00+00:00"
+    stale_path = _write_analytics(
+        tmp_path / "analytics" / "stale_bilibili_latest.json",
+        [
+            {
+                "bvid": "BV_SYN_LIVE_A",
+                "aid": 4001,
+                "title": "Live Pilot A",
+                "state": -40,
+                "state_desc": "通过审核，等待发布",
+                "dtime": int(now_ts + 24 * 3600),
+                "stat": {"view": 0, "like": 0, "coin": 0, "favorite": 0, "danmaku": 0, "reply": 0, "share": 0},
+            }
+        ],
+        timestamp=stale_ts,
+    )
+    stale_text_before = stale_path.read_text(encoding="utf-8")
+
+    # Fresh live in-memory snapshot returned by Step 1 (T+80h, passing L2 with 4600 views + raw PII to scrub)
+    fresh_ts = "2026-12-15T18:45:00+00:00"
+    fresh_live_snapshot: Dict[str, Any] = {
+        "timestamp": fresh_ts,
+        "account": {
+            "uid": _SYNTHETIC_UID,
+            "uname": _SYNTHETIC_UNAME,
+            "logged_in": True,
+            "level": 5,
+            "follower": 95,
+        },
+        "archives_summary": {"pubed": 1, "is_pubing": 0, "not_pubed": 0, "total": 1},
+        "totals": {"view": 4600, "like": 410, "coin": 95, "favorite": 240, "danmaku": 50, "reply": 34, "share": 40},
+        "archives": [
+            {
+                "bvid": "BV_SYN_LIVE_A",
+                "aid": 4001,
+                "title": f"Live Pilot A @{_SYNTHETIC_VIEWER}",
+                "state": 0,
+                "state_desc": "开放浏览",
+                "ptime": int(now_ts - 80 * 3600),
+                "stat": {
+                    "view": 4600,
+                    "like": 410,
+                    "coin": 95,
+                    "favorite": 240,
+                    "danmaku": 50,
+                    "reply": 34,
+                    "share": 40,
+                },
+                "diagnose": {"tm_stars": 4.6, "crash_rate_pct": 20.5, "full_play_ratio_pct": 49.0},
+                "recent_comments": [{"uname": _SYNTHETIC_UNAME, "message": "creator pin", "is_upper": True}],
+            }
+        ],
+        "optimization_directives": [],
+    }
+
+    # Case 1: Stale on-disk snapshot exists — dry-run must NOT overwrite disk, yet Step 4 evaluates fresh live data
+    analytics_mock = _FakeAnalyticsClient(report=fresh_live_snapshot)
+    report = run_daily_ops(
+        DailyOpsOptions(apply=False, skip_pins=True, skip_collections=True),
+        projects_dir=projects_dir,
+        ledger_path=ledger_path,
+        analytics_path=stale_path,
+        analytics_client=analytics_mock,
+        now_ts=now_ts,
+    )
+    md = render_daily_ops_markdown(report)
+
+    assert analytics_mock.calls == [False]
+    assert stale_path.read_text(encoding="utf-8") == stale_text_before
+    assert report["ok"] is True
+    assert report["steps"]["analytics"]["source"] == "live"
+    assert report["steps"]["analytics"]["snapshot_saved"] is False
+    assert report["steps"]["trials"]["ok"] is True
+    assert report["steps"]["trials"]["analytics_available"] is True
+    assert report["steps"]["trials"]["snapshot_timestamp"] == fresh_ts
+    assert report["steps"]["trials"]["race_status"] == "l2_ready"
+    assert report["steps"]["trials"]["recommended_winner"] == "pilot_live_a"
+    assert report["steps"]["trials"]["pilots"][0]["views"] == 4600
+    assert report["steps"]["trials"]["pilots"][0]["verdict"] == VERDICT_L2_READY
+    _assert_zero_pii(report, md, extra_forbidden=[str(tmp_path)])
+
+    # Case 2: On-disk snapshot does not exist at all — dry-run still evaluates fresh live snapshot in memory
+    missing_path = tmp_path / "analytics" / "missing_bilibili_latest.json"
+    analytics_mock2 = _FakeAnalyticsClient(report=fresh_live_snapshot)
+    report_missing = run_daily_ops(
+        DailyOpsOptions(apply=False, skip_pins=True, skip_collections=True),
+        projects_dir=projects_dir,
+        ledger_path=ledger_path,
+        analytics_path=missing_path,
+        analytics_client=analytics_mock2,
+        now_ts=now_ts,
+    )
+    assert not missing_path.exists()
+    assert report_missing["ok"] is True
+    assert report_missing["steps"]["trials"]["analytics_available"] is True
+    assert report_missing["steps"]["trials"]["snapshot_timestamp"] == fresh_ts
+    assert report_missing["steps"]["trials"]["race_status"] == "l2_ready"
+    assert report_missing["steps"]["trials"]["recommended_winner"] == "pilot_live_a"
+
+
+def test_legacy_trial_evaluator_signature_backwards_compatibility(tmp_path: Path) -> None:
+    ws = _setup_workspace(tmp_path)
+    snap_data = json.loads(ws["analytics_path"].read_text(encoding="utf-8"))
+    captured_legacy: List[Dict[str, Any]] = []
+
+    def _legacy_eval(
+        projects_root: Path,
+        ledger_path: Path,
+        analytics_path: Path,
+        tier: str,
+        now_ts: Optional[float],
+    ) -> Dict[str, Any]:
+        captured_legacy.append(
+            {
+                "projects_root": projects_root,
+                "ledger_path": ledger_path,
+                "analytics_path": analytics_path,
+                "tier": tier,
+                "now_ts": now_ts,
+            }
+        )
+        return {
+            "tier": tier,
+            "analytics_available": True,
+            "snapshot_timestamp": snap_data["timestamp"],
+            "creator_tier": "<1k",
+            "race_status": "scheduled_pending",
+            "recommended_winner": None,
+            "recommendation": "legacy mock ok",
+            "summary": {"total_projects": 0, "active_count": 0, "completed_72h_count": 0},
+            "pilots": [],
+        }
+
+    report = run_daily_ops(
+        DailyOpsOptions(apply=False, skip_pins=True, skip_collections=True),
+        projects_dir=ws["projects_dir"],
+        ledger_path=ws["ledger_path"],
+        analytics_path=ws["analytics_path"],
+        analytics_client=_FakeAnalyticsClient(report=snap_data),
+        trial_evaluator=_legacy_eval,
+        now_ts=1_800_000_000.0,
+    )
+    assert report["ok"] is True
+    assert report["steps"]["trials"]["ok"] is True
+    assert report["steps"]["trials"]["recommendation"] == "legacy mock ok"
+    assert len(captured_legacy) == 1
+
+
+def test_cli_broken_pipe_exits_cleanly_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 1. In-process test: subcommand raises BrokenPipeError -> cli.main() catches and returns 0
+    class _FakeArgs:
+        @staticmethod
+        def func(_args: Any) -> int:
+            raise BrokenPipeError(32, "Broken pipe")
+
+    class _FakeParser:
+        @staticmethod
+        def parse_args() -> _FakeArgs:
+            return _FakeArgs()
+
+    monkeypatch.setattr(cli, "build_parser", lambda: _FakeParser())
+    assert cli.main() == 0
+
+    # 2. In-process test: SystemExit(0) (e.g. --help) with BrokenPipeError on stdout flush -> returns 0
+    class _HelpExitParser:
+        @staticmethod
+        def parse_args() -> Any:
+            raise SystemExit(0)
+
+    class _BrokenFlushStdout:
+        def flush(self) -> None:
+            raise BrokenPipeError(32, "Broken pipe")
+
+    monkeypatch.setattr(cli, "build_parser", lambda: _HelpExitParser())
+    monkeypatch.setattr(sys, "stdout", _BrokenFlushStdout())
+    assert cli.main() == 0
+    monkeypatch.undo()
+
+    # 3. Real OS pipe subprocess test: large daily-ops JSON (>128 KiB) closed early by reader (like `| head -n 1`)
+    ws = _setup_workspace(tmp_path)
+    large_collections = [
+        {
+            "key": f"bucket_{idx:04d}",
+            "name": f"Synthetic Large Collection Bucket {idx:04d}",
+            "skip_if_empty": True,
+            "bvids": [f"BV_SYN_ITEM_{idx:04d}"],
+        }
+        for idx in range(600)
+    ]
+    large_manifest = _write_manifest(tmp_path / "library" / "large_manifest.json", large_collections)
+
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            str(Path(cli.__file__).resolve()),
+            "daily-ops",
+            "--offline",
+            "--projects-dir",
+            str(ws["projects_dir"]),
+            "--ledger",
+            str(ws["ledger_path"]),
+            "--manifest",
+            str(large_manifest),
+            "--analytics",
+            str(ws["analytics_path"]),
+            "--json",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    first_line = proc.stdout.readline()
+    # Close the read end immediately while the child still has >100 KiB to write -> deterministic kernel EPIPE
+    proc.stdout.close()
+    stderr_out = proc.stderr.read()
+    proc.stderr.close()
+    rc = proc.wait(timeout=15)
+
+    assert first_line.strip() == "{"
+    assert rc == 0, f"Expected clean exit code 0 on BrokenPipeError, got {rc}; stderr={stderr_out!r}"
+    assert stderr_out == "", f"Expected zero stderr output on BrokenPipeError, got: {stderr_out!r}"
+
+
 def test_k21_open_source_cleanliness() -> None:
     module_src = Path("core/daily_ops.py").read_text(encoding="utf-8")
     assert re.search(r"BV1[0-9A-Za-z]{10}", module_src) is None

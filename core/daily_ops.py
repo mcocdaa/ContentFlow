@@ -25,6 +25,7 @@ Design Guarantees:
 from __future__ import annotations
 
 import datetime as dt
+import inspect
 import json
 import re
 import time
@@ -388,7 +389,7 @@ def _run_analytics_step(
     extra_secrets: Set[str],
     redact_uid_ints: Set[int],
     path_replacements: Sequence[Tuple[str, str]],
-) -> Tuple[Dict[str, Any], Path]:
+) -> Tuple[Dict[str, Any], Path, Optional[Dict[str, Any]]]:
     """Step 1: Refresh Bilibili analytics (or load redacted cached snapshot)."""
     if options.skip_analytics:
         return (
@@ -402,6 +403,7 @@ def _run_analytics_step(
                 "fallback_used": False,
             },
             analytics_path,
+            None,
         )
 
     if options.offline:
@@ -418,6 +420,7 @@ def _run_analytics_step(
                     "warning": "Cached analytics snapshot not found in offline mode.",
                 },
                 analytics_path,
+                None,
             )
         try:
             snap = _load_json_object(analytics_path)
@@ -432,6 +435,7 @@ def _run_analytics_step(
                     ok=True,
                 ),
                 analytics_path,
+                snap,
             )
         except Exception as exc:
             return (
@@ -448,6 +452,7 @@ def _run_analytics_step(
                     ),
                 },
                 analytics_path,
+                None,
             )
 
     # Online refresh path
@@ -484,6 +489,7 @@ def _run_analytics_step(
                 snapshot_saved=bool(options.apply and saved_json),
             ),
             effective_path,
+            report,
         )
     except Exception as exc:
         err_str = _format_scrubbed_error(exc, extra_secrets=extra_secrets, path_replacements=path_replacements)
@@ -503,6 +509,7 @@ def _run_analytics_step(
                         error=err_str,
                     ),
                     analytics_path,
+                    snap,
                 )
             except Exception:
                 pass
@@ -518,6 +525,7 @@ def _run_analytics_step(
                 "error": err_str,
             },
             analytics_path,
+            None,
         )
 
 
@@ -977,12 +985,30 @@ def _extract_trial_alerts(trial_report: Dict[str, Any]) -> List[Dict[str, Any]]:
     return alerts
 
 
+def _callable_accepts_kwarg(fn: Callable[..., Any], param_name: str) -> bool:
+    """Returns True if `fn` accepts `param_name` as a keyword argument (explicitly or via **kwargs)."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_KEYWORD:
+            return True
+        if param.name == param_name and param.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        ):
+            return True
+    return False
+
+
 def _run_trials_step(
     options: DailyOpsOptions,
     *,
     projects_dir: Path,
     ledger_path: Path,
     analytics_path: Path,
+    analytics_snapshot: Optional[Dict[str, Any]] = None,
     trial_evaluator: Optional[Callable[..., Dict[str, Any]]],
     now_ts: Optional[float],
     extra_secrets: Set[str],
@@ -999,14 +1025,17 @@ def _run_trials_step(
         }
 
     eval_fn = trial_evaluator if trial_evaluator is not None else evaluate_trial_projects
+    eval_kwargs: Dict[str, Any] = {
+        "projects_root": projects_dir,
+        "ledger_path": ledger_path,
+        "analytics_path": analytics_path,
+        "tier": options.tier,
+        "now_ts": now_ts,
+    }
+    if analytics_snapshot is not None and _callable_accepts_kwarg(eval_fn, "analytics_data"):
+        eval_kwargs["analytics_data"] = analytics_snapshot
     try:
-        report = eval_fn(
-            projects_root=projects_dir,
-            ledger_path=ledger_path,
-            analytics_path=analytics_path,
-            tier=options.tier,
-            now_ts=now_ts,
-        )
+        report = eval_fn(**eval_kwargs)
         if not isinstance(report, dict):
             raise ValueError("trial_evaluator returned non-dict payload")
     except Exception as exc:
@@ -1098,7 +1127,7 @@ def run_daily_ops(
     )
 
     # Step 1: Analytics refresh / cached redacted snapshot
-    analytics_step, active_analytics_path = _run_analytics_step(
+    analytics_step, active_analytics_path, active_analytics_snapshot = _run_analytics_step(
         eff_options,
         analytics_path=eff_analytics_path,
         analytics_path_explicit=analytics_path is not None,
@@ -1131,12 +1160,13 @@ def run_daily_ops(
         path_replacements=path_replacements,
     )
 
-    # Step 4: Free-Trial A/B/C race evaluation
+    # Step 4: Free-Trial A/B/C race evaluation (reuses Step 1's live in-memory snapshot when available)
     trials_step = _run_trials_step(
         eff_options,
         projects_dir=eff_projects_dir,
         ledger_path=eff_ledger_path,
         analytics_path=active_analytics_path,
+        analytics_snapshot=active_analytics_snapshot,
         trial_evaluator=trial_evaluator,
         now_ts=eff_now,
         extra_secrets=extra_secrets,

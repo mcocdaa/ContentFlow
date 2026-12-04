@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep050 Shot 06 — 晒宿舍电饭煲神菜与第2季第3集开拍投票</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbeb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 11.0; // 660 frames @ 60fps
+
+      const OPTIONS = [
+        { key: 'A', title: '二手共享单车脚蹬破音障，硬刚百万宗门飞舟', sub: '月卡零额外支出，反超豪门飞舟顺手省交通费', pct: 0.46, color: '#0284C7', bg: '#F0F9FF', stroke: '#38BDF8', start: 0.8 },
+        { key: 'B', title: '操场免费跑道夜跑十圈，原地觉醒零元元婴相', sub: '不报万元私教班，纯靠免费步数拉满元婴 100%', pct: 0.34, color: '#059669', bg: '#F0FDF4', stroke: '#34D399', start: 2.2 },
+        { key: 'C', title: '图书馆免费空调蹭满八小时，零元悟出化神心法', sub: '拒绝十万闭关密室，免费自习室空调吹成大能', pct: 0.20, color: '#D97706', bg: '#FFFBEB', stroke: '#FBBF24', start: 3.6 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawCookerBadgeIcon(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.arc(0, -4, 15, Math.PI, 0);
+        ctx.fillStyle = color;
+        ctx.fill();
+        rrect(-17, -4, 34, 20, 6);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 6, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#F59E0B';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBEB');
+        bg.addColorStop(0.55, '#FAF7F2');
+        bg.addColorStop(1, '#E0F2FE');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle bright grid
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Banner
+        rrect(88, 42, 1744, 104, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(217, 119, 6, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        rrect(120, 66, 344, 56, 16);
+        ctx.fillStyle = '#D97706'; ctx.fill();
+        txt('零元修仙 · 第2季Ep2', 292, 105, 29, '900', '#FFFFFF', 'center');
+        txt('晒出你用宿舍电饭煲整过最狠的活！再扣 A / B / C 投下集', 492, 106, 34, '900', '#0F172A');
+
+        // Left: Vote Options (stops cleanly at y=858 above y=900 subtitle safe zone)
+        rrect(88, 174, 1126, 684, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FDE68A'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票选项直接拍进第 2 季第 3 集', 132, 232, 30, '800', '#92400E');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 266 + i * 190;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -45, 0);
+
+          rrect(130, y, 1042, 162, 22);
+          ctx.fillStyle = op.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          rrect(158, y + 32, 92, 92, 22);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(op.key, 204, y + 98, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 278, y + 66, 30, '900', '#0F172A');
+          txt(op.sub, 278, y + 108, 23, '600', '#475569');
+
+          const bp = easeOutCubic((t - op.start - 0.35) / 1.2) * op.pct;
+          rrect(278, y + 126, 740, 18, 9);
+          ctx.fillStyle = 'rgba(15,23,42,0.08)'; ctx.fill();
+          rrect(278, y + 126, Math.max(18, 740 * bp), 18, 9);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(Math.round(bp * 100) + '%', 1142, y + 142, 28, '900', op.color, 'right');
+          ctx.restore();
+        });
+
+        // Right: Cross-Season Savings Milestone + High-Brightness Amber CTA (stops cleanly at y=858)
+        rrect(1246, 174, 586, 684, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#BAE6FD'; ctx.stroke();
+
+        rrect(1284, 214, 510, 344, 22);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        drawCookerBadgeIcon(1352, 256, 0.95, '#D97706');
+        txt('跨季零元储蓄里程碑', 1564, 266, 31, '900', '#92400E', 'center');
+        txt('S1 第1–4集 · 筑基到结丹：¥1,400', 1312, 336, 23, '700', '#1E293B');
+        txt('S2 第1集 · 医保复查接水：¥1,435', 1312, 392, 23, '700', '#1E293B');
+        txt('S2 第2集 · 电饭煲省外卖：+¥50', 1312, 448, 24, '900', '#0284C7');
+        txt('当前总储蓄：¥1,485（元婴 50%）', 1312, 508, 27, '900', '#059669');
+
+        const glow = 0.90 + 0.10 * Math.sin(t * 6);
+        rrect(1284, 588, 510, 232, 22);
+        ctx.fillStyle = `rgba(180, 83, 9, ${glow})`; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FDE68A'; ctx.stroke();
+        txt('100% 原创都市修仙 · S2 第 2 集', 1539, 648, 30, '900', '#FEF9C3', 'center');
+        txt('高赞电饭煲神评写进 S2 第 3 集', 1539, 712, 28, '900', '#FFFFFF', 'center');
+        txt('三连 / 投币催更马上冲元婴境', 1539, 774, 26, '700', '#FEF08A', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

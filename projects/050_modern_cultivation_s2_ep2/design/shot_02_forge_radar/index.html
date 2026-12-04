@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep050 Shot 02 — 宿舍电饭煲炼器功法对比雷达</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbeb; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 13.0; // 780 frames @ 60fps
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawRiceCookerIcon(cx, cy, s, t, bodyColor, accentColor) {
+        const steamShift = Math.sin(t * 6) * 2.2;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        // Steam wisps
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        [-6, 0, 6].forEach((ox, idx) => {
+          ctx.beginPath();
+          ctx.moveTo(ox, -13);
+          ctx.quadraticCurveTo(ox + (idx === 1 ? 2 : -2), -19 + steamShift * 0.5, ox, -24 + steamShift);
+          ctx.stroke();
+        });
+        // Lid
+        ctx.beginPath();
+        ctx.arc(0, -4, 15, Math.PI, 0);
+        ctx.fillStyle = accentColor;
+        ctx.fill();
+        // Cooker body
+        rrect(-17, -4, 34, 21, 7);
+        ctx.fillStyle = bodyColor;
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = accentColor;
+        ctx.stroke();
+        // Cook button LED
+        ctx.beginPath();
+        ctx.arc(0, 7, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#F97316';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBreakerAlert(cx, cy, s, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.moveTo(0, -17);
+        ctx.lineTo(17, 14);
+        ctx.lineTo(-17, 14);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(2, -9);
+        ctx.lineTo(-5, 2);
+        ctx.lineTo(0, 2);
+        ctx.lineTo(-2, 11);
+        ctx.lineTo(6, -1);
+        ctx.lineTo(1, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBEB');
+        bg.addColorStop(0.52, '#FAF7F2');
+        bg.addColorStop(1, '#E0F2FE');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Bright sunlit maker-lab ceramic grid
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.07)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 72) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header Card
+        rrect(88, 42, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(217, 119, 6, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        rrect(118, 64, 356, 56, 16);
+        ctx.fillStyle = '#D97706'; ctx.fill();
+        drawRiceCookerIcon(154, 96, 0.72, t, '#FFFFFF', '#FEF08A');
+        txt('宿舍炼器功法雷达', 316, 103, 28, '900', '#FFFFFF', 'center');
+        txt('百万水晶炼器炉 VS 0元二手电饭煲', 502, 104, 35, '900', '#0F172A');
+
+        rrect(1558, 66, 244, 52, 14);
+        ctx.fillStyle = '#E0F2FE'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#0284C7'; ctx.stroke();
+        txt('第2季 · 炼器篇', 1680, 101, 23, '800', '#0369A1', 'center');
+
+        // Left Card: Rival ¥1,000,000 Luxury Crystal Furnace
+        rrect(88, 168, 848, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCA5A5'; ctx.stroke();
+
+        let billVal = 0;
+        if (t >= 0.8) billVal = 680000 * easeOutCubic((t - 0.8) / 1.3);
+        if (t >= 2.1) billVal = 680000 + 220000 * easeOutCubic((t - 2.1) / 1.3);
+        if (t >= 3.4) billVal = 900000 + 100000 * easeOutCubic((t - 3.4) / 1.3);
+        const dispBill = Math.round(billVal);
+
+        rrect(124, 198, 776, 68, 16);
+        ctx.fillStyle = '#FEE2E2'; ctx.fill();
+        drawBreakerAlert(156, 232, 0.85, '#DC2626');
+        txt('炼器阁少爷 · 百万水晶炉', 186, 242, 28, '900', '#991B1B');
+        txt(`¥${dispBill.toLocaleString('en-US')}`, 872, 244, 34, '900', '#DC2626', 'right');
+
+        // Power Overload Bar (3,800W vs Dorm 800W Limit!)
+        txt('宿舍 800W 智能空开负载', 128, 290, 21, '800', '#64748B');
+        txt('3,800W · 超载 475%（即刻跳闸）', 896, 290, 21, '900', '#DC2626', 'right');
+        rrect(124, 300, 776, 38, 19);
+        ctx.fillStyle = '#FEE2E2'; ctx.fill();
+        const overW = Math.max(48, 776 * easeOutCubic((t - 0.6) / 3.8));
+        rrect(124, 300, overW, 38, 19);
+        ctx.fillStyle = '#EF4444'; ctx.fill();
+        txt('触发 800W 断电保护', 882, 327, 21, '900', '#FFFFFF', 'right');
+
+        const items = [
+          ['拍卖级九转水晶炉体', '¥680,000', 0.8],
+          ['炫光灵石强火温控阵', '¥220,000', 2.1],
+          ['宗门拍卖定制铭牌费', '¥100,000', 3.4],
+        ];
+        items.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 358 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(124, y, 776, 78, 16);
+          ctx.fillStyle = '#FFF5F5'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#FECACA'; ctx.stroke();
+          txt(k, 152, y + 50, 28, '800', '#1E293B');
+          txt(v, 872, y + 50, 32, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        rrect(124, 646, 776, 110, 20);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        txt('总花费 / 实测成品', 152, 712, 28, '800', '#991B1B');
+        txt('¥1,000,000（爆米花）', 872, 716, 36, '900', '#DC2626', 'right');
+
+        // Right Card: Lin Yuan ¥0 Second-hand Dorm Rice Cooker
+        rrect(968, 168, 864, 616, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+
+        rrect(1004, 198, 792, 68, 16);
+        ctx.fillStyle = '#FEF3C7'; ctx.fill();
+        drawRiceCookerIcon(1038, 236, 0.8, t, '#FFFFFF', '#D97706');
+        txt('林渊 · 二手宿舍电饭煲', 1072, 242, 28, '900', '#92400E');
+        txt('实付 ¥0.00', 1768, 244, 34, '900', '#059669', 'right');
+
+        // Safe 400W / 800W Green-Zone Power Bar
+        const safeProg = easeOutCubic((t - 4.4) / 2.2);
+        const wattsNow = Math.round(safeProg * 400);
+        txt('宿舍 800W 限流安全功率', 1008, 290, 21, '800', '#0F766E');
+        txt(`${wattsNow}W / 800W · 绿区零跳闸`, 1792, 290, 21, '900', '#059669', 'right');
+        rrect(1004, 300, 792, 38, 19);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        const greenW = Math.max(48, 792 * 0.50 * safeProg);
+        rrect(1004, 300, greenW, 38, 19);
+        const gg = ctx.createLinearGradient(1004, 0, 1420, 0);
+        gg.addColorStop(0, '#0D9488');
+        gg.addColorStop(1, '#10B981');
+        ctx.fillStyle = gg; ctx.fill();
+        txt('400W 24h 恒温慢炖 · 0 跳闸', 1776, 327, 21, '900', '#065F46', 'right');
+
+        const perks = [
+          ['24小时恒温慢炖温养模式', '灵纹 0 裂痕', 5.0],
+          ['剩糙米免费蒸汽零杂质熏陶', '纯度 99.98%', 6.5],
+          ['顺手焖熟一锅糙米杂粮饭', '省外卖 ¥50', 8.0],
+        ];
+        perks.forEach(([k, v, st], i) => {
+          if (t < st) return;
+          const y = 358 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.35);
+          rrect(1004, y, 792, 78, 16);
+          ctx.fillStyle = '#F0FDF4'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#6EE7B7'; ctx.stroke();
+          txt(k, 1032, y + 50, 28, '800', '#0F172A');
+          txt(v, 1768, y + 50, 32, '900', '#059669', 'right');
+          ctx.restore();
+        });
+
+        const savProg = easeOutCubic((t - 7.6) / 1.8);
+        const savNow = Math.round(1435 + 50 * savProg);
+        rrect(1004, 646, 792, 110, 20);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+        txt('跨季自律累计储蓄（S2 Ep2）', 1032, 712, 27, '800', '#065F46');
+        txt(`¥${savNow.toLocaleString('en-US')} (+¥50)`, 1768, 716, 39, '900', '#059669', 'right');
+
+        // Danmaku CTA cleanly above y=900 subtitle safe zone (y=804..870)
+        const ca = easeOutCubic((t - 2.0) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ca;
+        rrect(88, 804, 1744, 66, 20);
+        ctx.fillStyle = '#B45309'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FDE68A'; ctx.stroke();
+        txt('弹幕报数：你用宿舍电饭煲做过最离谱的神菜是什么？   煮饭键炼器扣 1   |   800W跳闸扣 2！', 960, 848, 30, '800', '#FEF9C3', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIdx) => draw(frameIdx / 60);
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

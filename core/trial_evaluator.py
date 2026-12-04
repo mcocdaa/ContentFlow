@@ -698,8 +698,13 @@ def evaluate_trial_projects(
     tier: str = DEFAULT_TRIAL_TIER,
     rubric: Optional[TrialRubric] = None,
     now_ts: Optional[float] = None,
+    analytics_data: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Evaluates all discovered trial pilots for `tier` and returns a Zero-PII summary report."""
+    """Evaluates all discovered trial pilots for `tier` and returns a Zero-PII summary report.
+
+    When `analytics_data` is provided, it is evaluated directly in memory without reading
+    `analytics_path` from disk (e.g., fresh live snapshots fetched during read-only dry runs).
+    """
     eff_rubric = rubric if rubric is not None else TrialRubric()
     eff_now = float(now_ts) if now_ts is not None else time.time()
     proj_root_path = Path(projects_root)
@@ -707,18 +712,24 @@ def evaluate_trial_projects(
     eff_ledger_path = (
         Path(ledger_path) if ledger_path is not None else (proj_root_path.parent / "library" / "creative_ledger.json")
     )
-    eff_analytics_path = Path(analytics_path) if analytics_path is not None else DEFAULT_ANALYTICS_SNAPSHOT
 
     discovered = discover_trial_projects(proj_root_path, tier=tier)
     ledger_map = _load_ledger_project_map(eff_ledger_path)
 
     analytics_available = False
     snapshot: Dict[str, Any] = {}
-    if eff_analytics_path.is_file():
-        snapshot = json.loads(eff_analytics_path.read_text(encoding="utf-8"))
-        if not isinstance(snapshot, dict):
-            raise ValueError(f"Invalid analytics snapshot format (expected JSON object): {eff_analytics_path.name}")
+    if analytics_data is not None:
+        if not isinstance(analytics_data, dict):
+            raise ValueError("Invalid analytics_data format (expected dict)")
+        snapshot = analytics_data
         analytics_available = True
+    else:
+        eff_analytics_path = Path(analytics_path) if analytics_path is not None else DEFAULT_ANALYTICS_SNAPSHOT
+        if eff_analytics_path.is_file():
+            snapshot = json.loads(eff_analytics_path.read_text(encoding="utf-8"))
+            if not isinstance(snapshot, dict):
+                raise ValueError(f"Invalid analytics snapshot format (expected JSON object): {eff_analytics_path.name}")
+            analytics_available = True
 
     sensitive_tokens, raw_account_uname = _extract_sensitive_tokens(snapshot)
     raw_acc = snapshot.get("account")

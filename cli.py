@@ -7,7 +7,9 @@ videos powered by MoneyPrinterTurbo.
 
 import argparse
 import json
+import os
 import shutil
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -2334,10 +2336,39 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main():
-    parser = build_parser()
-    args = parser.parse_args()
-    return args.func(args)
+def _silence_broken_stdout() -> None:
+    """Redirects a broken stdout pipe/socket to os.devnull so shutdown flush stays silent."""
+    try:
+        fd = sys.stdout.fileno()
+        mode = os.fstat(fd).st_mode
+        if stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode):
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            try:
+                os.dup2(devnull, fd)
+            finally:
+                os.close(devnull)
+            sys.stdout.flush()
+    except (AttributeError, OSError, ValueError):
+        pass
+
+
+def main() -> int:
+    try:
+        parser = build_parser()
+        args = parser.parse_args()
+        rc = args.func(args)
+        sys.stdout.flush()
+        return rc if isinstance(rc, int) and not isinstance(rc, bool) else 0
+    except BrokenPipeError:
+        _silence_broken_stdout()
+        return 0
+    except SystemExit:
+        try:
+            sys.stdout.flush()
+        except BrokenPipeError:
+            _silence_broken_stdout()
+            return 0
+        raise
 
 
 if __name__ == "__main__":

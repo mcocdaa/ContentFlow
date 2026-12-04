@@ -654,6 +654,86 @@ def test_cli_evaluate_trials_json_and_save_markdown(tmp_path: Path, capsys: pyte
     assert sub_payload["pilots"][0]["project_id"] == "701_cli_pilot"
 
 
+def test_evaluate_with_in_memory_analytics_data_skips_disk(tmp_path: Path) -> None:
+    now_ts = 1_800_000_000.0
+    projects_root = tmp_path / "projects"
+    _write_brief(projects_root, "801_live_mem_pilot", series_id="s_mem", title="In-Memory Pilot", bvid="BV1TESTMEM0001")
+    ledger_path = _write_ledger(
+        tmp_path / "library" / "creative_ledger.json",
+        [{"project_id": "801_live_mem_pilot", "bvid": "BV1TESTMEM0001"}],
+    )
+
+    live_snapshot: Dict[str, Any] = {
+        "timestamp": "2026-12-20T09:30:00+00:00",
+        "account": {
+            "uid": "9876543210",
+            "uname": "SecretCreatorName",
+            "follower": 120,
+        },
+        "archives": [
+            {
+                "bvid": "BV1TESTMEM0001",
+                "title": "In-Memory Pilot @ViewerTag",
+                "state": 0,
+                "state_desc": "开放浏览",
+                "ptime": int(now_ts - 80 * 3600),
+                "stat": {"view": 4500, "like": 420, "coin": 90, "favorite": 230, "reply": 32},
+                "diagnose": {"tm_stars": 4.5, "crash_rate_pct": 21.0, "full_play_ratio_pct": 48.0},
+                "recent_comments": [
+                    {"uname": "SecretCreatorName", "message": "creator pin"},
+                    {"uname": "ViewerBob777", "message": "awesome"},
+                ],
+            }
+        ],
+    }
+
+    # 1. Works when analytics_path does not exist at all
+    missing_path = tmp_path / "nonexistent_analytics.json"
+    report = evaluate_trial_projects(
+        projects_root=projects_root,
+        ledger_path=ledger_path,
+        analytics_path=missing_path,
+        now_ts=now_ts,
+        analytics_data=live_snapshot,
+    )
+    assert not missing_path.exists()
+    assert report["analytics_available"] is True
+    assert report["snapshot_timestamp"] == "2026-12-20T09:30:00+00:00"
+    assert report["race_status"] == "l2_ready"
+    assert report["recommended_winner"] == "801_live_mem_pilot"
+    assert report["pilots"][0]["metrics"]["views"] == 4500
+    assert report["pilots"][0]["metrics"]["effective_replies"] == 31
+    assert report["pilots"][0]["verdict"] == VERDICT_L2_READY
+
+    md = render_trial_report_markdown(report)
+    _assert_zero_pii(
+        report,
+        md,
+        forbidden_values=["9876543210", "SecretCreatorName", "ViewerBob777", "@ViewerTag", str(tmp_path)],
+    )
+
+    # 2. Even if analytics_path points to corrupted JSON on disk, analytics_data takes precedence and disk is untouched
+    corrupt_path = tmp_path / "corrupt_analytics.json"
+    corrupt_path.write_text("{corrupt json that would fail if read", encoding="utf-8")
+    report_corrupt = evaluate_trial_projects(
+        projects_root=projects_root,
+        ledger_path=ledger_path,
+        analytics_path=corrupt_path,
+        now_ts=now_ts,
+        analytics_data=live_snapshot,
+    )
+    assert report_corrupt["analytics_available"] is True
+    assert report_corrupt["pilots"][0]["verdict"] == VERDICT_L2_READY
+
+    # 3. Non-dict analytics_data raises ValueError cleanly
+    with pytest.raises(ValueError, match="Invalid analytics_data"):
+        evaluate_trial_projects(
+            projects_root=projects_root,
+            ledger_path=ledger_path,
+            analytics_data=["not", "a", "dict"],  # type: ignore[arg-type]
+        )
+
+
 def test_k21_open_source_cleanliness() -> None:
     import re
 
