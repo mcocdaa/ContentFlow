@@ -1,0 +1,47 @@
+{
+  "project_id": "048_vip_trial_price_collapse_ep1",
+  "series_id": "price_collapse_10000x",
+  "series_tier": "charging_trial_free",
+  "name": "“1万块买下整栋楼？”全球物价贬值1万倍，只有我余额没缩水！",
+  "tagline": "一觉醒来全球物价与薪资同步除以10000，奶茶2厘、超跑80元、海景28层地标写字楼起拍只要9800元！全人类账户跟着缩水成零头，唯独省钱程序员陈默的12800元定存1:1毫发无损！他不只全款买下整栋海景楼、把工位月租降到5毛钱扶持独立创作者，更在手机里收到一封加密警告：全球80亿人里只有7个人逃过了1万倍缩水，而30天后物价将迎来二次回调！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "schedule_at": "2026-12-09T12:00:00+08:00",
+  "target_schedule_at": "2026-12-09T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 95.0,
+  "description": "一觉醒来，全球所有商品物价与人类薪资存款同时除以 10000：一杯招牌珍珠奶茶只卖 0.002 元，旗舰电动超跑只要 80 元，市中心 28 层全景海景写字楼起拍价仅仅 9800 元！\n碧海晴空下的现代玻璃海景拍卖展厅里，戴着金边单片眼镜、身穿酒红马甲的拍卖行经理郝经理满脸震惊：“一万块买整栋楼？先生，这可是海景地标写字楼！”而 23 岁省钱极客程序员陈默淡定亮出手机余额——全人类的账户都缩水了一万倍，唯有他那笔 12800 元定期存款 1:1 完好无损！\n陈默没有盲目炫富，而是用真实微经济学套利：9800 元全款锁死海景地标永久产权，80 元配齐通勤电动超跑，20 元请全楼喝一万杯奶茶，留存 2900 元现金护城河（折合旧时代 2900 万），再把整栋 28 层海景工位月租降至 0.50 元，打造全城独立创作者灯塔！就在郝经理连连称奇时，陈默突然收到来自 02 号神秘人物「白鸦」的加密私信——原来全球 80 亿人里只有 7 名账户逃过了 10000 倍重置，对方已在凌晨买断三座跨海物流港，更留下惊人预警：30 天后物价将迎来二次回调，千万别把现金花光！\n\n本片为全新 95 秒深世界观 100% 原创番剧《全球物价贬值1万倍》第 1 集（现阶段全程免费公域试播，零付费门槛！）。快掏出手机看一眼你现在的余额，在弹幕和评论区写下“物价缩水一万倍后你第一件最想买什么”，再扣 A / B / C 投票决定第 2 集开拍剧情！",
+  "creative_spec": {
+    "archetype": "hybrid_original_price_collapse_10000x_mystery_pilot_ep1",
+    "setting": "高明度晴空海景玻璃现代拍卖展厅与豪华地产沙盘展馆（俯瞰蔚蓝大海与洁白云朵，象牙白×翡翠绿×香槟金白昼色板，dark_ratio<15%）搭配 4 幕 60FPS HTML5 Canvas 全球物价一万倍清单/12800元资产套利账本/7人幸存者机密档案/评论采购清单与第2集投票面板混插片场（100%原创主角陈默与郝经理）",
+    "episode_hook": "“1万块买下整栋楼？”全球物价与薪资同步除以10000，仅陈默12800元定存1:1未缩水；全款9800元买下海景地标楼降至5毛月租扶持独立创作者，顺势揭开「全球仅7人未缩水+30天二次回调」第一季主线悬念",
+    "meme_source": "100%原创95秒深世界观都市脑洞番剧试播集《全球物价贬值1万倍》第1集（充电企划免费公域试播B轨）：融合全民强代入感「物价贬值一万倍我有1万块怎么花」爽番脑洞、硬核微经济学资产配置逻辑与「全球7名幸存者」长线悬疑档案（零第三方IP限制，零付费门槛）",
+    "series_id": "price_collapse_10000x",
+    "series_tier": "charging_trial_free",
+    "visual_palette": "sunlit_ocean_ivory_emerald_champagne_gold_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep048",
+    "style": "vivid_scene",
+    "headline": "物价缩水1万倍？\n1万买下整栋楼!\n仅7人余额没变",
+    "badge": "深度新番 · 第1集",
+    "tags": ["95秒原创番剧", "晒余额你想买啥"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep048_物价贬值第1集_final.mp4",
+    "cover": "delivery/Ep048_物价贬值第1集_cover.jpg",
+    "cover_16x9": "delivery/Ep048_物价贬值第1集_cover.jpg",
+    "cover_4x3": "delivery/Ep048_物价贬值第1集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep048_物价贬值第1集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "paywall_enabled": false,
+    "content_rating": "wholesome_urban_scifi_mystery"
+  }
+}

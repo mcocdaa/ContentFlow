@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep047 Shot 06 — 世界观机密档案 #01：第 0 号清算金库</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.5;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawVaultDoor(cx, cy, r, rotAngle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Outer ivory-gold rim
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#EFF6FF';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#1D4ED8';
+        ctx.stroke();
+
+        // Inner dashed sapphire ring
+        ctx.save();
+        ctx.rotate(rotAngle);
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 18, 0, Math.PI * 2);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#D97706';
+        ctx.stroke();
+        ctx.restore();
+
+        // 4 Spokes
+        ctx.save();
+        ctx.rotate(-rotAngle * 0.6);
+        ctx.strokeStyle = '#1E3A8A';
+        ctx.lineWidth = 5;
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
+          ctx.lineTo(Math.cos(a) * (r - 28), Math.sin(a) * (r - 28));
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Center hub "00"
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.fillStyle = '#D97706';
+        ctx.fill();
+        txt('00', 0, 10, 26, '900', '#FFFFFF', 'center');
+        ctx.restore();
+      }
+
+      function drawDossierFolder(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-20, -14);
+        ctx.lineTo(-4, -14);
+        ctx.lineTo(2, -8);
+        ctx.lineTo(20, -8);
+        ctx.lineTo(20, 16);
+        ctx.lineTo(-20, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-11, 2); ctx.lineTo(11, 2);
+        ctx.moveTo(-11, 8); ctx.lineTo(5, 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+
+        // Bright sunlit ivory-sapphire archival paper background (dark_ratio < 8%)
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#F8FAFC');
+        bg.addColorStop(0.5, '#EFF6FF');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle sapphire architectural ledger grid
+        ctx.strokeStyle = 'rgba(30, 64, 175, 0.055)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 64) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // Top Archival Header (y=36..134)
+        rrect(84, 36, 1752, 98, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(29, 78, 216, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#1D4ED8'; ctx.stroke();
+
+        drawDossierFolder(138, 85, '#1D4ED8');
+        rrect(176, 56, 300, 58, 16);
+        ctx.fillStyle = '#1E3A8A'; ctx.fill();
+        txt('世界观机密档案 #01', 326, 95, 25, '900', '#FEF08A', 'center');
+
+        txt('审计异常触发：这并非巧合，有人故意留下了「3分钟复利缺口」', 504, 98, 33, '900', '#0F172A');
+
+        // Left Visual Panel: Vault #00 + 3 Sample Slots (x=84..620, y=158..752)
+        rrect(84, 158, 536, 594, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#93C5FD'; ctx.stroke();
+
+        txt('第 0 号清算金库 · 流向追踪', 352, 210, 27, '900', '#1E3A8A', 'center');
+        drawVaultDoor(352, 344, 98, t * 0.45);
+
+        // Flow badge under Vault #00
+        rrect(120, 468, 464, 62, 16);
+        ctx.fillStyle = '#FEF3C7'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('暗中抽走：100 年时间储备', 352, 509, 26, '900', '#B45309', 'center');
+
+        // 3 Audit Samples Tracker
+        const samples = [
+          ['01号样本', '已失联', '#DC2626', '#FEE2E2'],
+          ['02号样本', '行踪成谜', '#D97706', '#FEF3C7'],
+          ['03号·顾沉', '刚被激活', '#1D4ED8', '#DBEAFE'],
+        ];
+        samples.forEach(([name, st, col, bgc], i) => {
+          const sx = 120 + i * 158;
+          rrect(sx, 554, 148, 166, 18);
+          ctx.fillStyle = bgc; ctx.fill();
+          ctx.lineWidth = i === 2 ? 3 : 2;
+          ctx.strokeStyle = col; ctx.stroke();
+          txt(name, sx + 74, 608, 22, '900', '#0F172A', 'center');
+          txt('00:03:00', sx + 74, 650, 21, '800', col, 'center');
+          rrect(sx + 16, 668, 116, 36, 10);
+          ctx.fillStyle = col; ctx.fill();
+          txt(st, sx + 74, 694, 19, '900', '#FFFFFF', 'center');
+        });
+
+        // Right Panel: 3 Sequential World-Lore Clues (x=652..1836, y=158..752)
+        const clues = [
+          {
+            tag: '异常记录 A · 账目去向',
+            title: '盛爷被划转的 999 年里，有 100 年被底层协议无声抽走',
+            desc: '这 100 年没有进入总行国库，而是直接流入无主匿名账户「第 0 号清算金库」',
+            start: 0.6,
+            accent: '#D97706',
+            bgTint: '#FFFBEB',
+            border: '#FCD34D',
+          },
+          {
+            tag: '异常记录 B · 三位短命审计师',
+            title: '全球只有 3 名开户人初始余额精确锁定为 00:03:00',
+            desc: '顾沉是「第 3 号样本」——前两位发现复利缺口的人，全部在 48 小时内人间蒸发',
+            start: 5.0,
+            accent: '#1D4ED8',
+            bgTint: '#EFF6FF',
+            border: '#93C5FD',
+          },
+          {
+            tag: '异常记录 C · 匿名加密金字回执',
+            title: '“欢迎入局，第 3 号审计师。今晚 24:00 全球时间汇率将首次清零重算。”',
+            desc: '留给顾沉查清幕后行长身份的时间，只剩下最后不到 12 小时',
+            start: 9.8,
+            accent: '#DC2626',
+            bgTint: '#FEF2F2',
+            border: '#FCA5A5',
+          },
+        ];
+
+        clues.forEach((item, idx) => {
+          const p = easeOutCubic((t - item.start) / 0.7);
+          if (p <= 0) return;
+          const y = 158 + idx * 204;
+          ctx.save();
+          ctx.globalAlpha = p;
+          ctx.translate((1 - p) * 34, 0);
+
+          rrect(652, y, 1184, 184, 24);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.07)';
+          ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+          ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.lineWidth = 3; ctx.strokeStyle = item.border; ctx.stroke();
+
+          rrect(682, y + 22, 336, 44, 12);
+          ctx.fillStyle = item.bgTint; ctx.fill();
+          txt(item.tag, 850, y + 52, 22, '900', item.accent, 'center');
+
+          txt(item.title, 682, y + 108, 29, '900', '#0F172A');
+          txt(item.desc, 682, y + 154, 23, '700', '#334155');
+          ctx.restore();
+        });
+
+        // Bottom Season Cliffhanger Strip strictly above y=890 (y=778..864)
+        const cAlpha = easeOutCubic((t - 11.6) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = cAlpha;
+        const pulseBorder = 0.5 + 0.5 * Math.sin(t * 5.0);
+        rrect(84, 778, 1752, 84, 22);
+        ctx.fillStyle = '#1E3A8A'; ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = pulseBorder > 0.5 ? '#F59E0B' : '#38BDF8';
+        ctx.stroke();
+
+        const secLeft = Math.max(0, 43199 - Math.floor(t * 3));
+        const hh = String(Math.floor(secLeft / 3600)).padStart(2, '0');
+        const mm = String(Math.floor((secLeft % 3600) / 60)).padStart(2, '0');
+        const ss = String(secLeft % 60).padStart(2, '0');
+
+        txt(`距离 24:00 全球时间汇率清零重算仅剩  ${hh}:${mm}:${ss}`, 132, 832, 31, '900', '#FEF08A');
+        txt('第一季 · 主线序幕正式开启', 1788, 832, 28, '900', '#FFFFFF', 'right');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

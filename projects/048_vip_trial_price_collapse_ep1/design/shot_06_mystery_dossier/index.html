@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep048 Shot 06 — 第一季主线机密档案：全球仅存7名未缩水幸存者</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.5;
+
+      const SURVIVOR_FILES = [
+        {
+          code: '01 号 · 陈默（已觉醒）',
+          city: '东海市 · 程序员',
+          balance: '¥12,800',
+          detail: '00:00 离线定存锁定豁免 · 已全款买下 28 层海景地标楼',
+          accent: '#059669',
+          bg: '#ECFDF5',
+          border: '#34D399',
+          start: 1.2,
+        },
+        {
+          code: '02 号 · 代号「白鸦」（活跃）',
+          city: '位置加密 · 身份未知',
+          balance: '¥88,000',
+          detail: '凌晨 00:03 已匿名买断三座跨海物流港与冷链枢纽！',
+          accent: '#D97706',
+          bg: '#FFFBEB',
+          border: '#FBBF24',
+          start: 4.2,
+        },
+        {
+          code: '03–07 号 · 其余 5 名席位（待解锁）',
+          city: '散落全球五大洲',
+          balance: '金额加密',
+          detail: '正在暗中收购老式纸质账本与实物票据，疑似掌握重置源头',
+          accent: '#0284C7',
+          bg: '#F0F9FF',
+          border: '#38BDF8',
+          start: 7.2,
+        },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawEnvelopeIcon(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.5;
+        ctx.lineJoin = 'round';
+        rrect(-18, -12, 36, 24, 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-16, -10);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(16, -10);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawSevenNodeRadar(cx, cy, radius, t) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Bright architectural radar rings
+        const ringRadii = [radius * 0.36, radius * 0.68, radius];
+        ringRadii.forEach((rr, idx) => {
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.strokeStyle = idx === 2 ? 'rgba(5, 150, 105, 0.36)' : 'rgba(2, 132, 199, 0.22)';
+          ctx.lineWidth = idx === 2 ? 3 : 2;
+          ctx.stroke();
+        });
+
+        // Crosshair axes
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.10)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-radius - 16, 0); ctx.lineTo(radius + 16, 0);
+        ctx.moveTo(0, -radius - 16); ctx.lineTo(0, radius + 16);
+        ctx.stroke();
+
+        // Rotating sweep wedge
+        const sweep = (t * 1.15) % (Math.PI * 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, sweep - 0.55, sweep);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+        ctx.fill();
+
+        // 7 Survivor Nodes arranged cleanly around orbit
+        const labels = ['01', '02', '03', '04', '05', '06', '07'];
+        const orbitR = radius * 0.78;
+        const pts = [];
+        for (let i = 0; i < 7; i++) {
+          const ang = -Math.PI / 2 + (i * Math.PI * 2) / 7;
+          pts.push([Math.cos(ang) * orbitR, Math.sin(ang) * orbitR]);
+        }
+
+        // Subtle connecting polygon
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => {
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.32)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Draw nodes
+        pts.forEach(([px, py], i) => {
+          const is01 = i === 0;
+          const is02 = i === 1;
+          const pulse = 1 + 0.18 * Math.sin(t * 4.5 - i * 0.9);
+          const col = is01 ? '#059669' : (is02 ? '#D97706' : '#0284C7');
+
+          ctx.beginPath();
+          ctx.arc(px, py, (is01 || is02 ? 25 : 20) * pulse, 0, Math.PI * 2);
+          ctx.fillStyle = is01 ? 'rgba(5, 150, 105, 0.16)' : (is02 ? 'rgba(217, 119, 6, 0.16)' : 'rgba(2, 132, 199, 0.12)');
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(px, py, is01 || is02 ? 22 : 18, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '900 18px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labels[i], px, py + 1);
+        });
+
+        // Center badge
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#059669';
+        ctx.stroke();
+        ctx.fillStyle = '#065F46';
+        ctx.font = '900 30px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('7 / 80亿', 0, -4);
+        ctx.fillStyle = '#D97706';
+        ctx.font = '800 16px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+        ctx.fillText('未缩水名单', 0, 22);
+
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFDF7');
+        bg.addColorStop(0.5, '#F0F9FF');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Clean drafting grid
+        ctx.strokeStyle = 'rgba(2, 132, 199, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header Bar
+        rrect(88, 36, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 132, 199, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0284C7'; ctx.stroke();
+
+        rrect(116, 58, 376, 56, 16);
+        ctx.fillStyle = '#0284C7'; ctx.fill();
+        txt('世界观机密档案 #01', 304, 96, 30, '900', '#FFFFFF', 'center');
+        txt('为什么全球 80 亿人里，只有 7 个人逃过了一万倍缩水？', 520, 98, 34, '900', '#0F172A');
+
+        // Left Card: 7-Survivor Radar Map
+        rrect(88, 162, 610, 706, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#7DD3FC'; ctx.stroke();
+
+        txt('全球 1:1 豁免账户雷达矩阵', 393, 218, 29, '900', '#0369A1', 'center');
+        drawSevenNodeRadar(393, 470, 206, t);
+
+        rrect(126, 720, 534, 118, 20);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('异常共同特征（已锁定）', 393, 762, 24, '900', '#B45309', 'center');
+        txt('7 人均在 00:00:00 触发离线资产锁死！', 393, 808, 25, '800', '#0F172A', 'center');
+
+        // Right Card: Dossier Entries + Encrypted Cliffhanger Message
+        rrect(730, 162, 1102, 706, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+
+        txt('第一季主线悬念 · 幸存者卷宗摘要', 770, 218, 29, '900', '#0F172A');
+        txt('档案密级：S-01', 1790, 218, 24, '900', '#D97706', 'right');
+
+        SURVIVOR_FILES.forEach((f, idx) => {
+          if (t < f.start) return;
+          const p = easeOutCubic((t - f.start) / 0.45);
+          const y = 246 + idx * 144;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - f.start) / 0.25);
+          ctx.translate((1 - p) * 44, 0);
+
+          rrect(768, y, 1026, 126, 20);
+          ctx.fillStyle = f.bg; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = f.border; ctx.stroke();
+
+          txt(f.code, 798, y + 46, 28, '900', f.accent);
+          txt(f.city, 798, y + 82, 21, '700', '#475569');
+          txt(f.detail, 798, y + 112, 22, '800', '#0F172A');
+
+          rrect(1602, y + 20, 166, 44, 14);
+          ctx.fillStyle = '#FFFFFF'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = f.border; ctx.stroke();
+          txt(f.balance, 1685, y + 51, 25, '900', f.accent, 'center');
+          ctx.restore();
+        });
+
+        // Encrypted Cliffhanger Toast (y=684..840, well above y=890 safe zone!)
+        if (t >= 9.8) {
+          const mp = easeOutCubic((t - 9.8) / 0.55);
+          ctx.save();
+          ctx.globalAlpha = mp;
+          ctx.translate(0, (1 - mp) * 24);
+          rrect(768, 684, 1026, 154, 22);
+          ctx.fillStyle = '#0F172A'; ctx.fill();
+          ctx.lineWidth = 4; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+          drawEnvelopeIcon(818, 732, '#FBBF24');
+          txt('手机突发加密私信 · 发件人：02 号「白鸦」', 854, 742, 26, '900', '#FDE047');
+          txt('“欢迎加入 7 人名单。30 天后物价将迎来二次回调，', 798, 788, 27, '800', '#FFFFFF');
+          txt(' 千万别把现金花光——我们在东海港见。”', 798, 824, 27, '900', '#34D399');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+{
+  "project_id": "047_vip_trial_time_bank_ep1",
+  "series_id": "time_bank_chronicles",
+  "series_tier": "charging_trial_free",
+  "name": "“你只剩3分钟寿命？”全球时间变存款，我靠复利漏洞买断首富一辈子！",
+  "tagline": "一觉醒来全人类时间变成银行存款，阳光玻璃穹顶的全球时间储备银行大厅里，拥有999年08月余额的时间首富盛爷嘲讽金融分析师顾沉手腕只剩00:03:00！顾沉淡定启动180份高频微秒复利定存协议，叠加大额囤积负利率保管费与对赌抵押冻结条款，一口气将2分钟滚存至1280年并反手买断首富账户，更在片尾机密档案01中揭开「第0号清算金库」与3号审计师赛季悬念！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "schedule_at": "2026-12-08T12:00:00+08:00",
+  "target_schedule_at": "2026-12-08T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 95.0,
+  "description": "如果全人类的时间都变成银行存款，开局只剩 3 分钟怎么翻盘？\n阳光洒满大理石穹顶的全球时间储备银行总行大厅里，身穿银蓝西装、背后悬浮两枚金色怀表、手握 999 年 08 月巨额存款的时间首富盛爷当众嘲笑 24 岁金融分析师顾沉：“哈哈你手腕只剩 3 分钟寿命？全球时间变存款，你连大堂旋转门都走不出去吧！”\n顾沉面不改色抬起发着暖金光的数字沙漏手环，当场调出银行底层三大套利铁律：第一，把仅存的 2 分钟拆成 180 份极速微秒复利定存，绕过十年起存门槛，按每秒 1% 指数滚存飙升至 1,280 年；第二，触发央行防囤积负利率附则，盛爷闲置超过 500 年的巨额金库每小时倒扣 5% 保管费；第三，激活盛爷亲口签下的对赌保函自动清算，999 年抵押存款一键冻结并划转给顾沉！盛爷瞬间领回 00:03:00 体验装，顾沉晋升新任时间首富！\n更令人细思极恐的是片尾弹出的《机密档案 #01》：被划转的 999 年里竟有 100 年悄然流向神秘的「第 0 号清算金库」，而全球像顾沉这样初始余额恰好为 00:03:00 的人一共有三位——今晚 24:00 全球时间汇率将首次清零重算！\n\n本片为 ContentFlow 全新 95 秒深度剧情原创长番《时间银行纪事》第 1 集（现阶段 100% 免费公域试播，所有试播正片永久免费，绝不回锁）。评论区晒出如果你开局只剩 3 分钟会怎么逆袭，同时扣 A / B / C 投票决定第 2 集开拍剧情！",
+  "creative_spec": {
+    "archetype": "hybrid_original_time_bank_financial_arbitrage_pilot_95s",
+    "setting": "高明度晴空新古典玻璃穹顶全球时间储备银行总行大厅（象牙白大理石×暖金立柱×蓝宝石日光全息账台）与 4 幕 60FPS HTML5 Canvas 复利滚存演算大屏 / 三条款套利铁证 / 机密档案01悬念揭晓 / 第2集分支投票面板混插片场（100%原创主角顾沉与时间首富盛爷，暗部占比<15%）",
+    "episode_hook": "“你只剩3分钟寿命？”95秒高密度深度原创试播：手腕仅剩00:03:00的金融分析师顾沉用180份高频微秒复利定存+豪奢负利率+对赌抵押冻结反手买断999年时间首富盛爷，并揭开第0号清算金库与三位3分钟审计师的赛季暗线",
+    "meme_source": "100%原创深度剧情智斗新番《时间银行纪事》第1集（午间12:00错峰免费公域试播 A 轨，与 Ep048 赛马验证 95 秒深度剧情留存与追更意愿，零商业IP依赖）",
+    "series_id": "time_bank_chronicles",
+    "series_tier": "charging_trial_free",
+    "visual_palette": "sunlit_marble_ivory_warm_gold_sapphire_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep047",
+    "style": "vivid_scene",
+    "headline": "时间变存款？\n只剩3分钟!\n复利买断首富",
+    "badge": "深度长番 · 免费试播",
+    "tags": ["95秒原创剧情", "全片免费公播"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep047_时间银行第1集_final.mp4",
+    "cover": "delivery/Ep047_时间银行第1集_cover.jpg",
+    "cover_16x9": "delivery/Ep047_时间银行第1集_cover.jpg",
+    "cover_4x3": "delivery/Ep047_时间银行第1集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep047_时间银行第1集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "charging_paywall_locked": false,
+    "trial_free_forever": true,
+    "content_rating": "wholesome_urban_scifi_thriller"
+  }
+}

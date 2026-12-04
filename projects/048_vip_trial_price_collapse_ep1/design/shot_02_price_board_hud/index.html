@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep048 Shot 02 — 全球物价一万倍缩水实时看板</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.0;
+
+      const PRICE_ROWS = [
+        { name: '招牌珍珠奶茶', oldStr: '¥20.00', newVal: 0.002, oldVal: 20.0, fmt: (v) => (v < 0.05 ? '¥0.002' : '¥' + v.toFixed(2)), tag: '2厘钱', start: 0.9 },
+        { name: '旗舰电动超跑', oldStr: '¥800,000', newVal: 80, oldVal: 800000, fmt: (v) => '¥' + Math.round(v).toLocaleString('en-US'), tag: '一顿饭钱', start: 2.3 },
+        { name: '市中心28层海景写字楼', oldStr: '¥98,000,000', newVal: 9800, oldVal: 98000000, fmt: (v) => '¥' + Math.round(v).toLocaleString('en-US'), tag: '不到1万', start: 3.7 },
+        { name: '全城打工人平均月薪', oldStr: '¥8,000', newVal: 0.80, oldVal: 8000, fmt: (v) => (v < 10 ? '¥' + v.toFixed(2) : '¥' + Math.round(v).toLocaleString('en-US')), tag: '8毛钱', start: 5.1 },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutExpo(x) { const t = clamp01(x); return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawDownTrendIcon(cx, cy, r, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r, -r * 0.55);
+        ctx.lineTo(-r * 0.15, r * 0.1);
+        ctx.lineTo(r * 0.25, -r * 0.2);
+        ctx.lineTo(r * 0.95, r * 0.65);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(r * 0.45, r * 0.65);
+        ctx.lineTo(r * 0.95, r * 0.65);
+        ctx.lineTo(r * 0.95, r * 0.15);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawVaultShieldIcon(cx, cy, scale, color, accent) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.beginPath();
+        ctx.moveTo(0, -24);
+        ctx.lineTo(20, -14);
+        ctx.lineTo(20, 4);
+        ctx.quadraticCurveTo(20, 20, 0, 27);
+        ctx.quadraticCurveTo(-20, 20, -20, 4);
+        ctx.lineTo(-20, -14);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Checkmark inside shield
+        ctx.beginPath();
+        ctx.moveTo(-8, 1);
+        ctx.lineTo(-2, 8);
+        ctx.lineTo(10, -7);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawTowerIcon(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = color;
+        rrect(-15, -24, 30, 46, 4);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 2; c++) {
+            ctx.fillRect(-9 + c * 11, -18 + r * 9, 7, 5);
+          }
+        }
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect(-3, -31, 6, 7);
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFDF7');
+        bg.addColorStop(0.5, '#ECFDF5');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle sunny emerald-gold architectural grid with gentle drift
+        const drift = (t * 14) % 72;
+        ctx.strokeStyle = 'rgba(5, 150, 105, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = -72 + drift; x <= W; x += 72) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 72) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // Top Header Bar
+        rrect(88, 36, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(5, 150, 105, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#10B981'; ctx.stroke();
+
+        rrect(116, 58, 344, 56, 16);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        txt('全球物价重置看板', 288, 96, 30, '900', '#FFFFFF', 'center');
+        txt('凌晨 00:00 全球价格 ÷10,000，仅 1 笔定存余额 1:1 未缩水', 488, 98, 34, '900', '#0F172A');
+
+        // Left Card: Global 10,000x Price Collapse Dashboard
+        rrect(88, 160, 932, 622, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        rrect(122, 188, 864, 68, 16);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        drawDownTrendIcon(158, 222, 17, '#D97706');
+        txt('全球商品与薪资同步 ÷ 10,000', 194, 232, 28, '900', '#92400E');
+        const ratioProg = easeOutCubic((t - 0.5) / 2.2);
+        const divNum = Math.round(1 + 9999 * ratioProg);
+        txt(`缩放系数 ÷${divNum.toLocaleString('en-US')}`, 964, 233, 28, '900', '#D97706', 'right');
+
+        PRICE_ROWS.forEach((row, i) => {
+          const y = 278 + i * 118;
+          const appear = clamp01((t - row.start) / 0.35);
+          if (appear <= 0) return;
+          const dropP = easeOutExpo((t - row.start - 0.2) / 1.4);
+          const curVal = row.oldVal * Math.pow(row.newVal / row.oldVal, dropP);
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          rrect(122, y, 864, 100, 18);
+          ctx.fillStyle = i === 2 ? '#ECFDF5' : (i === 3 ? '#FEF2F2' : '#FFFDF7');
+          ctx.fill();
+          ctx.lineWidth = i === 2 ? 3 : 2;
+          ctx.strokeStyle = i === 2 ? '#10B981' : (i === 3 ? '#FCA5A5' : '#FDE68A');
+          ctx.stroke();
+
+          if (i === 2) {
+            drawTowerIcon(154, y + 52, '#059669');
+            txt(row.name, 184, y + 44, 28, '900', '#064E3B');
+          } else {
+            txt(row.name, 150, y + 44, 28, '900', '#0F172A');
+          }
+          txt(`原价 ${row.oldStr}`, i === 2 ? 184 : 150, y + 80, 22, '700', '#64748B');
+
+          // Animated progress pill
+          rrect(510, y + 36, 154, 34, 17);
+          ctx.fillStyle = i === 3 ? '#FEE2E2' : '#FEF3C7'; ctx.fill();
+          txt(row.tag, 587, y + 61, 21, '800', i === 3 ? '#DC2626' : '#B45309', 'center');
+
+          txt(row.fmt(curVal), 962, y + 64, 38, '900', i === 3 ? '#DC2626' : (i === 2 ? '#059669' : '#D97706'), 'right');
+          ctx.restore();
+        });
+
+        // Right Card: Chen Mo's 1:1 Intact Balance
+        rrect(1050, 160, 782, 622, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(5, 150, 105, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#059669'; ctx.stroke();
+
+        rrect(1084, 188, 714, 68, 16);
+        ctx.fillStyle = '#ECFDF5'; ctx.fill();
+        const shieldPulse = 1.0 + 0.06 * Math.sin(t * 5.2);
+        drawVaultShieldIcon(1120, 222, shieldPulse, '#059669', '#F59E0B');
+        txt('陈默 · 银行定期存款账户', 1158, 232, 28, '900', '#065F46');
+        txt('1:1 未缩水', 1776, 233, 28, '900', '#059669', 'right');
+
+        // Giant Intact Balance Display
+        rrect(1084, 278, 714, 152, 22);
+        const balGrad = ctx.createLinearGradient(1084, 278, 1798, 430);
+        balGrad.addColorStop(0, '#059669');
+        balGrad.addColorStop(1, '#0284C7');
+        ctx.fillStyle = balGrad; ctx.fill();
+        txt('当前可用定期余额（零变动）', 1441, 322, 24, '700', '#D1FAE5', 'center');
+        txt('¥12,800.00', 1441, 402, 72, '900', '#FFFFFF', 'center');
+
+        // Purchasing power multiplier bar
+        const mulP = easeOutCubic((t - 6.8) / 2.2);
+        const eqYi = (0.000128 + 1.279872 * mulP).toFixed(2);
+        rrect(1084, 454, 714, 118, 20);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('真实购买力等效旧时代资产', 1114, 496, 24, '800', '#92400E');
+        txt(`约 ¥${eqYi} 亿`, 1772, 502, 38, '900', '#D97706', 'right');
+
+        rrect(1114, 520, 654, 28, 14);
+        ctx.fillStyle = '#FDE68A'; ctx.fill();
+        const barW = Math.max(40, 654 * mulP);
+        rrect(1114, 520, barW, 28, 14);
+        const pGrad = ctx.createLinearGradient(1114, 520, 1114 + barW, 520);
+        pGrad.addColorStop(0, '#F59E0B');
+        pGrad.addColorStop(1, '#10B981');
+        ctx.fillStyle = pGrad; ctx.fill();
+
+        // Bottom equivalence highlight rows
+        const perks = [
+          ['28层海景写字楼（¥9,800）', '直接全款拿下！', 8.8],
+          ['购楼后结余现金（¥3,000）', '仍可买37辆超跑', 10.6],
+        ];
+        perks.forEach(([k, v, st], idx) => {
+          const y = 592 + idx * 82;
+          const a = clamp01((t - st) / 0.4);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.18, a);
+          rrect(1084, y, 714, 68, 16);
+          ctx.fillStyle = idx === 0 ? '#ECFDF5' : '#E0F2FE'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = idx === 0 ? '#6EE7B7' : '#7DD3FC'; ctx.stroke();
+          txt(k, 1114, y + 43, 25, '800', '#0F172A');
+          txt(v, 1772, y + 43, 27, '900', idx === 0 ? '#059669' : '#0284C7', 'right');
+          ctx.restore();
+        });
+
+        // Bottom Danmaku CTA Bar strictly above y=890 safe zone (y=802..868)
+        const ctaAlpha = easeOutCubic((t - 2.0) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ctaAlpha;
+        rrect(88, 802, 1744, 66, 20);
+        ctx.fillStyle = '#064E3B'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('弹幕速算：物价除以一万后，你手机现在余额能买下几栋写字楼？', 960, 846, 30, '900', '#FEF08A', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

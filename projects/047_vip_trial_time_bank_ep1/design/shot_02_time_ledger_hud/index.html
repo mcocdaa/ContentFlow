@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep047 Shot 02 — 时间储备银行复利滚存演算大屏</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeInOutQuad(x) {
+        const t = clamp01(x);
+        return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawHourglass(cx, cy, size, sandProg, frameColor, sandColor) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const hw = size * 0.44;
+        const hh = size * 0.50;
+
+        // Top & bottom ornate caps
+        ctx.fillStyle = frameColor;
+        rrect(-hw - 4, -hh - 5, (hw + 4) * 2, 7, 3);
+        ctx.fill();
+        rrect(-hw - 4, hh - 2, (hw + 4) * 2, 7, 3);
+        ctx.fill();
+
+        // Glass bulbs
+        ctx.beginPath();
+        ctx.moveTo(-hw, -hh + 2);
+        ctx.lineTo(hw, -hh + 2);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(hw, hh - 2);
+        ctx.lineTo(-hw, hh - 2);
+        ctx.lineTo(-3, 0);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = frameColor;
+        ctx.stroke();
+
+        // Top sand level
+        const topRatio = clamp01(1 - sandProg);
+        if (topRatio > 0.04) {
+          const ty = -hh * 0.82 * topRatio;
+          const tw = hw * 0.82 * topRatio;
+          ctx.beginPath();
+          ctx.moveTo(-tw, ty);
+          ctx.lineTo(tw, ty);
+          ctx.lineTo(0, -2);
+          ctx.closePath();
+          ctx.fillStyle = sandColor;
+          ctx.fill();
+        }
+
+        // Bottom sand mound
+        const botRatio = clamp01(sandProg);
+        if (botRatio > 0.04) {
+          const by = hh - 3;
+          const mh = hh * 0.78 * botRatio;
+          const bw = hw * 0.86;
+          ctx.beginPath();
+          ctx.moveTo(-bw, by);
+          ctx.lineTo(bw, by);
+          ctx.lineTo(0, by - mh);
+          ctx.closePath();
+          ctx.fillStyle = sandColor;
+          ctx.fill();
+        }
+
+        // Falling stream
+        if (topRatio > 0.05) {
+          ctx.strokeStyle = sandColor;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(0, -1);
+          ctx.lineTo(0, hh - 5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPocketWatch(cx, cy, r, handAngle, ringColor, accentColor) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Crown & loop
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, -r - 7, 6, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Outer gold case
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFBEB';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = ringColor;
+        ctx.stroke();
+
+        // 12 tick marks
+        for (let i = 0; i < 12; i++) {
+          const a = (i * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (r - 6), Math.sin(a) * (r - 6));
+          ctx.lineTo(Math.cos(a) * (r - 2.5), Math.sin(a) * (r - 2.5));
+          ctx.strokeStyle = '#B45309';
+          ctx.lineWidth = i % 3 === 0 ? 2.5 : 1.5;
+          ctx.stroke();
+        }
+
+        // Reversing hands
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(handAngle) * (r * 0.62), Math.sin(handAngle) * (r * 0.62));
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1E3A8A';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(handAngle * 0.25) * (r * 0.42), Math.sin(handAngle * 0.25) * (r * 0.42));
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = ringColor;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+
+        // Bright sunlit ivory-marble + sapphire daylight gradient
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFDF7');
+        bg.addColorStop(0.52, '#EFF6FF');
+        bg.addColorStop(1, '#FEF9EC');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Neo-classical architectural grid lines
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.055)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 80) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 80) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // Top sunlit header bar (y=36..134)
+        rrect(84, 36, 1752, 98, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(29, 78, 216, 0.10)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#D97706'; ctx.stroke();
+
+        rrect(112, 56, 364, 58, 16);
+        const tagGrad = ctx.createLinearGradient(112, 56, 476, 56);
+        tagGrad.addColorStop(0, '#1D4ED8');
+        tagGrad.addColorStop(1, '#0284C7');
+        ctx.fillStyle = tagGrad; ctx.fill();
+        txt('全球时间储备银行 · 总行演算', 294, 95, 25, '900', '#FFFFFF', 'center');
+
+        txt('实时复利清算：00:03:00 极速滚存 VS 999年闲置金库', 504, 98, 35, '900', '#0F172A');
+
+        // LEFT CARD: Gu Chen's 00:03:00 -> 180 micro-accounts compound interest surge (x=84..986, y=156..776)
+        rrect(84, 156, 902, 620, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.07)';
+        ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#2563EB'; ctx.stroke();
+
+        // Left Card Title Band
+        rrect(118, 184, 834, 72, 18);
+        ctx.fillStyle = '#EFF6FF'; ctx.fill();
+        drawHourglass(158, 220, 48, (t * 0.16) % 1, '#D97706', '#F59E0B');
+
+        const compProg = clamp01((t - 2.2) / 10.5);
+        const curveVal = Math.pow(compProg, 2.35);
+        const guYears = Math.round(1280 * curveVal);
+        const countdownSec = Math.max(59, Math.round(180 - Math.min(t, 2.2) * 55));
+        const initMin = Math.floor(countdownSec / 60);
+        const initSec = countdownSec % 60;
+        const guBalanceText = t < 2.4
+          ? `00:${String(initMin).padStart(2, '0')}:${String(initSec).padStart(2, '0')}`
+          : `${guYears.toLocaleString('en-US')} 年 04 月`;
+
+        txt('顾沉 · 180份高频微秒定存账户', 198, 230, 28, '900', '#1E3A8A');
+        txt(guBalanceText, 932, 232, 34, '900', t < 2.4 ? '#D97706' : '#1D4ED8', 'right');
+
+        // Compound Interest Formula Strip
+        rrect(118, 272, 834, 62, 16);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+        txt('核心公式：本金 120 秒拆分 180 户 × (1 + 1%/秒) 滚存', 142, 312, 24, '800', '#92400E');
+        txt('免大额门槛', 932, 312, 24, '900', '#D97706', 'right');
+
+        // Exponential Growth Chart Area (x=118..952, y=352..626)
+        rrect(118, 352, 834, 274, 20);
+        ctx.fillStyle = '#F8FAFC'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#DBEAFE'; ctx.stroke();
+
+        const chartX0 = 166, chartY0 = 588, chartW = 744, chartH = 196;
+        // Horizontal reference lines
+        const yLabels = ['0年', '400年', '800年', '1280年'];
+        for (let i = 0; i <= 3; i++) {
+          const gy = chartY0 - (chartH * i) / 3;
+          ctx.strokeStyle = i === 0 ? '#94A3B8' : 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = i === 0 ? 2 : 1.5;
+          ctx.beginPath(); ctx.moveTo(chartX0, gy); ctx.lineTo(chartX0 + chartW, gy); ctx.stroke();
+          txt(yLabels[i], chartX0 - 12, gy + 7, 18, '700', '#475569', 'right');
+        }
+
+        // Rival baseline reference dashed line at 999 years
+        const y999 = chartY0 - chartH * (999 / 1280);
+        ctx.save();
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = '#DC2626';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(chartX0, y999); ctx.lineTo(chartX0 + chartW, y999); ctx.stroke();
+        ctx.restore();
+        txt('首富 999 年防线', chartX0 + 14, y999 - 8, 20, '900', '#DC2626');
+
+        // Animated compound curve fill & stroke
+        const steps = 64;
+        const maxIdx = Math.max(1, Math.floor(steps * easeInOutQuad(compProg)));
+        if (compProg > 0.01) {
+          ctx.beginPath();
+          ctx.moveTo(chartX0, chartY0);
+          for (let i = 0; i <= maxIdx; i++) {
+            const p = i / steps;
+            const px = chartX0 + chartW * p;
+            const py = chartY0 - chartH * Math.pow(p, 2.35);
+            ctx.lineTo(px, py);
+          }
+          const lastP = maxIdx / steps;
+          const endX = chartX0 + chartW * lastP;
+          const endY = chartY0 - chartH * Math.pow(lastP, 2.35);
+          ctx.lineTo(endX, chartY0);
+          ctx.closePath();
+          const areaGrad = ctx.createLinearGradient(0, chartY0 - chartH, 0, chartY0);
+          areaGrad.addColorStop(0, 'rgba(37, 99, 235, 0.32)');
+          areaGrad.addColorStop(1, 'rgba(245, 158, 11, 0.06)');
+          ctx.fillStyle = areaGrad;
+          ctx.fill();
+
+          ctx.beginPath();
+          for (let i = 0; i <= maxIdx; i++) {
+            const p = i / steps;
+            const px = chartX0 + chartW * p;
+            const py = chartY0 - chartH * Math.pow(p, 2.35);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = '#1D4ED8';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Leading pulse dot
+          ctx.beginPath();
+          ctx.arc(endX, endY, 9, 0, Math.PI * 2);
+          ctx.fillStyle = '#F59E0B';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+        }
+
+        // Bottom KPI Box inside Left Card
+        rrect(118, 646, 834, 102, 20);
+        ctx.fillStyle = '#EFF6FF'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#2563EB'; ctx.stroke();
+        txt('实时复利滚存净值', 148, 709, 28, '800', '#1E3A8A');
+        txt(compProg > 0.78 ? '突破 1,280 年 · 反超首富！' : `滚存倍率 ×${Math.max(1, Math.round(1 + 336000000 * curveVal)).toLocaleString('en-US')}`, 926, 712, 34, '900', '#1D4ED8', 'right');
+
+        // RIGHT CARD: Master Sheng's 999Y Idle Vault Depreciation (x=1016..1836, y=156..776)
+        rrect(1016, 156, 820, 620, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.07)';
+        ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        const drainProg = clamp01((t - 4.0) / 9.2);
+        const shengYears = Math.max(0, Math.round(999 * (1 - Math.pow(drainProg, 1.35))));
+        const shengLabel = drainProg > 0.92 ? '00:03:00' : `${shengYears} 年 08 月`;
+
+        rrect(1050, 184, 752, 72, 18);
+        ctx.fillStyle = '#FEF3C7'; ctx.fill();
+        drawPocketWatch(1090, 220, 24, -t * 4.8, '#D97706', '#DC2626');
+        txt('盛爷 · 999年闲置金库账户', 1130, 230, 28, '900', '#92400E');
+        txt(shengLabel, 1782, 232, 33, '900', drainProg > 0.45 ? '#DC2626' : '#B45309', 'right');
+
+        // Progress bar showing idle vault shrinking
+        rrect(1050, 276, 752, 46, 23);
+        ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        const remW = Math.max(46, 752 * (1 - 0.93 * drainProg));
+        rrect(1050, 276, remW, 46, 23);
+        ctx.fillStyle = drainProg < 0.35 ? '#F59E0B' : '#EF4444';
+        ctx.fill();
+        txt(drainProg < 0.5 ? '豪奢闲置囤积仓 · 正在扣费' : '触发负利率清算 + 抵押划转', 1076, 307, 22, '900', '#FFFFFF');
+
+        // 3 sequential audit rows for Rival
+        const shengEvents = [
+          ['超 500 年闲置负利率保管费', '-5.0% / 小时', 3.4],
+          ['对赌保函违约触发抵押冻结', '锁定 999 年', 6.4],
+          ['跨户复利清算实时划转顾沉', '余额归零重发', 9.6],
+        ];
+        shengEvents.forEach(([label, val, st], i) => {
+          if (t < st) return;
+          const y = 348 + i * 94;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - st) / 0.4);
+          rrect(1050, y, 752, 78, 16);
+          ctx.fillStyle = '#FFF7ED'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = '#FDBA74'; ctx.stroke();
+          txt(label, 1078, y + 48, 25, '800', '#1E293B');
+          txt(val, 1778, y + 48, 27, '900', '#DC2626', 'right');
+          ctx.restore();
+        });
+
+        rrect(1050, 646, 752, 102, 20);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+        txt('盛爷实时状态', 1080, 709, 28, '800', '#991B1B');
+        txt(drainProg > 0.8 ? '双怀表倒转 · 面临清算！' : '大额囤积持续贬值中', 1776, 712, 33, '900', '#DC2626', 'right');
+
+        // Bottom CTA strip strictly above y=890 (y=796..864)
+        const bannerAlpha = easeOutCubic((t - 1.2) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = bannerAlpha;
+        rrect(84, 796, 1752, 68, 20);
+        ctx.fillStyle = '#1E3A8A'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('弹幕速算：2 分钟按每秒 1% 复利滚存，你能撑到第几分钟反超首富？', 960, 842, 30, '800', '#FEF08A', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

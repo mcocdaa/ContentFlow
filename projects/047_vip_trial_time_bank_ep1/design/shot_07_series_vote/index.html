@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep047 Shot 07 — 第 2 集剧情分支投票与免费试播反馈</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.5;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawStarCoin(cx, cy, r, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+
+        // 5-point vector star inside coin
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? r * 0.56 : r * 0.25;
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          const px = Math.cos(a) * rad;
+          const py = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawKeyIcon(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(-10, 0, 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, 0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(13, 8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(20, 8); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPeopleIcon(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = color;
+        // Center person
+        ctx.beginPath(); ctx.arc(0, -10, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 14, 13, Math.PI, 0); ctx.fill();
+        // Side persons
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath(); ctx.arc(-16, -6, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-16, 13, 9.5, Math.PI, 0); ctx.fill();
+        ctx.beginPath(); ctx.arc(16, -6, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(16, 13, 9.5, Math.PI, 0); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawChartUpIcon(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-18, 12);
+        ctx.lineTo(-5, 0);
+        ctx.lineTo(4, 6);
+        ctx.lineTo(18, -12);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(9, -12);
+        ctx.lineTo(18, -12);
+        ctx.lineTo(18, -3);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+
+        // Bright sunlit ivory-gold-sapphire finale background
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFDF7');
+        bg.addColorStop(0.5, '#FEF9EC');
+        bg.addColorStop(1, '#EFF6FF');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.05)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 76) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 76) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // Top Series Banner (y=36..140)
+        rrect(84, 36, 1752, 104, 26);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(217, 119, 6, 0.14)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3.5; ctx.strokeStyle = '#D97706'; ctx.stroke();
+
+        rrect(112, 58, 412, 60, 16);
+        const pillGrad = ctx.createLinearGradient(112, 58, 524, 58);
+        pillGrad.addColorStop(0, '#D97706');
+        pillGrad.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = pillGrad; ctx.fill();
+        txt('95秒深度原创长番 · 100%免费试播', 318, 98, 24, '900', '#FFFFFF', 'center');
+
+        txt('《时间银行纪事》第 2 集开拍方向，由评论区投票决定！', 554, 100, 35, '900', '#0F172A');
+
+        // Sub-prompt Strip: Interactive Brainstorm Question (y=160..242)
+        rrect(84, 160, 1752, 80, 20);
+        ctx.fillStyle = '#EFF6FF'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#2563EB'; ctx.stroke();
+        txt('评论区挑战：如果你的初始寿命也只剩 00:03:00，你会用哪条金融脑洞逆风翻盘？', 960, 211, 30, '900', '#1E3A8A', 'center');
+
+        // 3 Equal A/B/C Vote Cards (y=266..714)
+        const opts = [
+          {
+            key: 'A',
+            badge: '路线 A · 金库潜入',
+            title: '直闯第 0 号清算金库',
+            line1: '追查被暗中抽走的 100 年时间去向',
+            line2: '正面硬刚隐藏在总行背后的神秘行长',
+            tag: '悬疑智斗拉满',
+            accent: '#1D4ED8',
+            bgTint: '#EFF6FF',
+            border: '#60A5FA',
+            start: 0.8,
+            icon: 'key',
+          },
+          {
+            key: 'B',
+            badge: '路线 B · 审计集结',
+            title: '寻找前两位 3 分钟样本',
+            line1: '全城暗号接头「01号与02号审计师」',
+            line2: '集结三位短命天才组建时间做空联盟',
+            tag: '群像联盟反攻',
+            accent: '#D97706',
+            bgTint: '#FFFBEB',
+            border: '#FBBF24',
+            start: 2.2,
+            icon: 'people',
+          },
+          {
+            key: 'C',
+            badge: '路线 C · 全民破局',
+            title: '24:00 汇率清零保卫战',
+            line1: '将买断的 1,280 年拆借给全城普通人',
+            line2: '联手做空时间通胀，倒逼央行改规则',
+            tag: '高燃逆天改命',
+            accent: '#059669',
+            bgTint: '#ECFDF5',
+            border: '#34D399',
+            start: 3.6,
+            icon: 'chart',
+          },
+        ];
+
+        const activeHighlight = Math.floor(t / 2.8) % 3;
+
+        opts.forEach((opt, i) => {
+          const p = easeOutCubic((t - opt.start) / 0.65);
+          if (p <= 0) return;
+          const x = 84 + i * 598;
+          const w = 556;
+          const lift = activeHighlight === i && t > 5.0 ? -8 : 0;
+
+          ctx.save();
+          ctx.globalAlpha = p;
+          ctx.translate(0, (1 - p) * 32 + lift);
+
+          rrect(x, 266, w, 452, 28);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.shadowColor = activeHighlight === i && t > 5.0 ? 'rgba(29, 78, 216, 0.18)' : 'rgba(15, 23, 42, 0.08)';
+          ctx.shadowBlur = activeHighlight === i && t > 5.0 ? 28 : 18;
+          ctx.shadowOffsetY = 8;
+          ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.lineWidth = activeHighlight === i && t > 5.0 ? 4.5 : 3;
+          ctx.strokeStyle = opt.accent; ctx.stroke();
+
+          // Top colored header strip
+          rrect(x + 22, 290, w - 44, 78, 18);
+          ctx.fillStyle = opt.bgTint; ctx.fill();
+
+          // Letter circle badge
+          ctx.beginPath();
+          ctx.arc(x + 68, 329, 26, 0, Math.PI * 2);
+          ctx.fillStyle = opt.accent; ctx.fill();
+          txt(opt.key, x + 68, 340, 32, '900', '#FFFFFF', 'center');
+
+          txt(opt.badge, x + 112, 339, 27, '900', opt.accent);
+
+          // Vector Emblem in middle top
+          rrect(x + 22, 390, w - 44, 86, 18);
+          ctx.fillStyle = '#F8FAFC'; ctx.fill();
+          if (opt.icon === 'key') drawKeyIcon(x + 76, 433, opt.accent);
+          else if (opt.icon === 'people') drawPeopleIcon(x + 76, 433, opt.accent);
+          else drawChartUpIcon(x + 76, 433, opt.accent);
+          txt(opt.title, x + 122, 444, 30, '900', '#0F172A');
+
+          // Description lines
+          txt(opt.line1, x + 36, 532, 25, '800', '#334155');
+          txt(opt.line2, x + 36, 578, 25, '800', '#334155');
+
+          // Bottom CTA chip inside card
+          rrect(x + 36, 626, w - 72, 62, 16);
+          ctx.fillStyle = opt.accent; ctx.fill();
+          txt(`评论扣 ${opt.key} · ${opt.tag}`, x + w / 2, 667, 26, '900', '#FFFFFF', 'center');
+
+          ctx.restore();
+        });
+
+        // Bottom Free-Trial Promise & Feedback Bar strictly above y=890 (y=748..864)
+        const footAlpha = easeOutCubic((t - 4.6) / 0.7);
+        ctx.save();
+        ctx.globalAlpha = footAlpha;
+        rrect(84, 748, 1752, 114, 24);
+        ctx.fillStyle = '#1E3A8A'; ctx.fill();
+        ctx.lineWidth = 3.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        const coinScale = 1 + 0.08 * Math.sin(t * 5.2);
+        ctx.save();
+        ctx.translate(154, 805);
+        ctx.scale(coinScale, coinScale);
+        drawStarCoin(0, 0, 28, '#F59E0B');
+        ctx.restore();
+
+        txt('试播正片 100% 免费公播、永久不回锁！你希望《时间银行纪事》继续连载吗？', 214, 798, 30, '900', '#FFFFFF');
+        txt('收藏防走丢 + 投币催更 + 评论扣 A / B / C，高赞神评直接写进第 2 集彩蛋！', 214, 842, 26, '800', '#FEF08A');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

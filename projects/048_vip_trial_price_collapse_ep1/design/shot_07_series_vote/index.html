@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep048 Shot 07 — 晒余额采购挑战与第2集主线剧情投票</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.5;
+
+      const OPTIONS = [
+        {
+          key: 'A',
+          title: '正面会面 02 号「白鸦」，揭开 30 天二次回调真相',
+          sub: '两位未缩水幸存者海港交锋，破解 7 人豁免倒计时谜题',
+          pct: 0.47,
+          color: '#059669',
+          bg: '#ECFDF5',
+          stroke: '#34D399',
+          start: 0.9,
+        },
+        {
+          key: 'B',
+          title: '5 毛月租楼爆火，组创作者联盟对抗垄断大佬',
+          sub: '用真实微经济学反制囤货寡头，把整座城变成创意乌托邦',
+          pct: 0.34,
+          color: '#D97706',
+          bg: '#FFFBEB',
+          stroke: '#FBBF24',
+          start: 2.5,
+        },
+        {
+          key: 'C',
+          title: '全城寻人解锁 3–7 号幸存者，揪出重置幕后源头',
+          sub: '顺着老式定存单线索集结奇才队友，直指世界观终极秘密',
+          pct: 0.19,
+          color: '#0284C7',
+          bg: '#F0F9FF',
+          stroke: '#38BDF8',
+          start: 4.1,
+        },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawWalletIcon(cx, cy, pulse, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = color;
+        rrect(-20, -14, 40, 28, 7);
+        ctx.fill();
+        ctx.fillStyle = '#FEF08A';
+        rrect(4, -5, 18, 10, 4);
+        ctx.fill();
+        ctx.fillStyle = '#064E3B';
+        ctx.beginPath();
+        ctx.arc(10, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFDF7');
+        bg.addColorStop(0.55, '#ECFDF5');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top Banner
+        rrect(88, 36, 1744, 104, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(5, 150, 105, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#059669'; ctx.stroke();
+
+        rrect(118, 60, 356, 56, 16);
+        ctx.fillStyle = '#059669'; ctx.fill();
+        txt('物价贬值1万倍 · Ep1', 296, 99, 30, '900', '#FFFFFF', 'center');
+        txt('快看你现在余额！物价 ÷10,000 后你先买啥 + 扣 A/B/C 投第 2 集', 502, 100, 33, '900', '#0F172A');
+
+        // Left: Vote Options (y=168..864, safely above y=890)
+        rrect(88, 168, 1126, 696, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#A7F3D0'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票主线优先拍进第 2 集', 132, 226, 29, '800', '#065F46');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 262 + i * 192;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -45, 0);
+
+          rrect(130, y, 1042, 168, 22);
+          ctx.fillStyle = op.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          rrect(158, y + 36, 92, 92, 22);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(op.key, 204, y + 102, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 276, y + 66, 29, '900', '#0F172A');
+          txt(op.sub, 276, y + 108, 22, '600', '#475569');
+
+          const bp = easeOutCubic((t - op.start - 0.35) / 1.4) * op.pct;
+          rrect(276, y + 128, 742, 18, 9);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.08)'; ctx.fill();
+          rrect(276, y + 128, Math.max(18, 742 * bp), 18, 9);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(Math.round(bp * 100) + '%', 1142, y + 144, 28, '900', op.color, 'right');
+          ctx.restore();
+        });
+
+        // Right: Balance Shopping Challenge + Free-Trial Series Feedback Card
+        rrect(1246, 168, 586, 696, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+
+        rrect(1284, 206, 510, 356, 22);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        const wPulse = 1.0 + 0.07 * Math.sin(t * 5.0);
+        drawWalletIcon(1366, 258, wPulse, '#059669');
+        txt('此刻余额采购挑战', 1404, 268, 31, '900', '#B45309');
+        txt('物价除以 10,000 后，你第一件买啥？', 1539, 334, 26, '800', '#0F172A', 'center');
+        txt('¥100 以下：包圆美食街加电动超跑', 1314, 404, 24, '700', '#059669');
+        txt('¥100–5千：全款拿下海景别墅影院', 1314, 458, 24, '700', '#0284C7');
+        txt('¥5,000+ ：恭喜晋升摩天楼总房东！', 1314, 512, 25, '900', '#D97706');
+
+        const glow = 0.90 + 0.10 * Math.sin(t * 5.5);
+        rrect(1284, 590, 510, 238, 22);
+        ctx.fillStyle = `rgba(6, 78, 59, ${glow})`; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('95 秒深世界观原创系列试播', 1539, 650, 28, '900', '#6EE7B7', 'center');
+        txt('本集 100% 免费公域放送', 1539, 714, 29, '900', '#FEF08A', 'center');
+        txt('高赞清单写进下集 · 三连催更连载', 1539, 778, 24, '700', '#FFFFFF', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

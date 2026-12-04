@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep047 Shot 04 — 银行三条款套利铁证与抵押清算面板</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffdf7; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.0;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x);
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawBalanceScale(cx, cy, tiltRad, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        // Pillar & base
+        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 18); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-14, 18); ctx.lineTo(14, 18); ctx.stroke();
+        // Tilting beam
+        ctx.save();
+        ctx.translate(0, -14);
+        ctx.rotate(tiltRad);
+        ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.stroke();
+        // Left pan
+        ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-26, 13); ctx.lineTo(-14, 13); ctx.closePath(); ctx.stroke();
+        // Right pan
+        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(14, 13); ctx.lineTo(26, 13); ctx.closePath(); ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawShieldCheck(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        ctx.moveTo(0, -20);
+        ctx.lineTo(17, -13);
+        ctx.lineTo(17, 2);
+        ctx.quadraticCurveTo(17, 15, 0, 21);
+        ctx.quadraticCurveTo(-17, 15, -17, 2);
+        ctx.lineTo(-17, -13);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-7, 1);
+        ctx.lineTo(-2, 7);
+        ctx.lineTo(9, -6);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLockSeal(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, -7, 9, Math.PI, 0);
+        ctx.stroke();
+        rrect(-14, -4, 28, 22, 5);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(0, 5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-1.5, 7, 3, 6);
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+
+        // Ultra-bright marble & sapphire daytime gradient
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFDF7');
+        bg.addColorStop(0.48, '#FEF9EC');
+        bg.addColorStop(1, '#EFF6FF');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Crisp marble blueprint grid
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 72) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 72) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // Top Header (y=36..134)
+        rrect(84, 36, 1752, 98, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(217, 119, 6, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#1D4ED8'; ctx.stroke();
+
+        rrect(112, 56, 336, 58, 16);
+        ctx.fillStyle = '#D97706'; ctx.fill();
+        txt('总行合规定理 · 铁证裁决', 280, 95, 25, '900', '#FFFFFF', 'center');
+        txt('顾沉「三条款套利闭环」：合法合规一键买断时间首富', 476, 98, 35, '900', '#0F172A');
+
+        // 3 Stacked Theorem Cards (y=156..636)
+        const clauses = [
+          {
+            code: '条款 01',
+            title: '高频微账拆分 · 触发复利零门槛滚存',
+            detail: '将 120 秒拆成 180 份微秒定存，合法绕过「10 年起存壁垒」，按每秒 1% 指数滚存飙升至 1,280 年',
+            badge: '合法生效',
+            accent: '#1D4ED8',
+            bgTint: '#EFF6FF',
+            border: '#93C5FD',
+            start: 0.4,
+            icon: 'shield',
+          },
+          {
+            code: '条款 02',
+            title: '央行防囤积附则 · 豪奢大户负利率倒扣',
+            detail: '名下闲置超 500 年的巨额金库强制按每小时 5% 计收保管费，盛爷的 999 年越囤缩水越快',
+            badge: '自动扣费',
+            accent: '#D97706',
+            bgTint: '#FFFBEB',
+            border: '#FCD34D',
+            start: 4.5,
+            icon: 'scale',
+          },
+          {
+            code: '条款 03',
+            title: '对赌保函抵押冻结 · 999 年一键清算划转',
+            detail: '盛爷当众签署全额抵押保函，系统自动触发违约清算：冻结其 999 年储备并划入顾沉名下',
+            badge: '清算冻结',
+            accent: '#DC2626',
+            bgTint: '#FEF2F2',
+            border: '#FCA5A5',
+            start: 8.6,
+            icon: 'lock',
+          },
+        ];
+
+        clauses.forEach((c, idx) => {
+          const prog = easeOutCubic((t - c.start) / 0.65);
+          if (prog <= 0) return;
+          const y = 158 + idx * 162;
+          const slideX = (1 - prog) * 46;
+          ctx.save();
+          ctx.globalAlpha = prog;
+          ctx.translate(slideX, 0);
+
+          rrect(84, y, 1752, 144, 24);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.07)';
+          ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+          ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.lineWidth = 3; ctx.strokeStyle = c.border; ctx.stroke();
+
+          // Left icon badge column
+          rrect(110, y + 22, 168, 100, 18);
+          ctx.fillStyle = c.bgTint; ctx.fill();
+          if (c.icon === 'shield') drawShieldCheck(154, y + 72, c.accent);
+          else if (c.icon === 'scale') drawBalanceScale(154, y + 72, Math.sin(t * 2.4) * 0.14, c.accent);
+          else drawLockSeal(154, y + 72, c.accent);
+          txt(c.code, 224, y + 81, 24, '900', c.accent, 'center');
+
+          // Title & detail
+          txt(c.title, 306, y + 62, 33, '900', '#0F172A');
+          txt(c.detail, 306, y + 110, 24, '700', '#334155');
+
+          // Right approval stamp pill
+          const stampProg = easeOutBack((t - (c.start + 0.55)) / 0.45);
+          ctx.save();
+          ctx.translate(1708, y + 72);
+          ctx.scale(0.85 + 0.15 * stampProg, 0.85 + 0.15 * stampProg);
+          rrect(-94, -30, 188, 60, 16);
+          ctx.fillStyle = c.accent; ctx.fill();
+          txt(c.badge, 0, 10, 26, '900', '#FFFFFF', 'center');
+          ctx.restore();
+
+          ctx.restore();
+        });
+
+        // Final Settlement Split Strip (y=656..864 — strictly above y=890!)
+        const finProg = easeOutCubic((t - 11.4) / 0.75);
+        if (finProg > 0) {
+          ctx.save();
+          ctx.globalAlpha = finProg;
+
+          // Left: Master Sheng downgraded
+          rrect(84, 656, 846, 206, 26);
+          ctx.fillStyle = '#FFF7ED';
+          ctx.shadowColor = 'rgba(220, 38, 38, 0.10)';
+          ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
+          ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.lineWidth = 3; ctx.strokeStyle = '#EF4444'; ctx.stroke();
+
+          txt('原时间首富 · 盛爷（清算后余额）', 124, 712, 27, '900', '#991B1B');
+          txt('00:03:00', 124, 796, 62, '900', '#DC2626');
+          rrect(510, 742, 386, 64, 16);
+          ctx.fillStyle = '#FEE2E2'; ctx.fill();
+          txt('已领回 3 分钟新手体验装', 703, 784, 25, '900', '#B91C1C', 'center');
+          txt('双怀表自动冻结 · 抵押履行完毕', 124, 838, 22, '700', '#7F1D1D');
+
+          // Right: Gu Chen promoted
+          rrect(960, 656, 876, 206, 26);
+          ctx.fillStyle = '#EFF6FF';
+          ctx.shadowColor = 'rgba(29, 78, 216, 0.14)';
+          ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
+          ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.lineWidth = 3.5; ctx.strokeStyle = '#1D4ED8'; ctx.stroke();
+
+          txt('新任时间首富 · 顾沉（最终净余额）', 1000, 712, 27, '900', '#1E3A8A');
+          txt('1,280 年 04 月', 1000, 796, 58, '900', '#1D4ED8');
+          rrect(1474, 742, 326, 64, 16);
+          ctx.fillStyle = '#D97706'; ctx.fill();
+          txt('SSS 级时间清算师', 1637, 784, 26, '900', '#FFFFFF', 'center');
+          txt('复利收益 + 首富抵押全额入账（系统同步核发机密档案）', 1000, 838, 22, '700', '#1E40AF');
+
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

@@ -68,8 +68,8 @@ def main() -> None:
         s_draw.line([(x, 0), (x, 1080)], fill=(12, 30, 48, alpha))
     base.alpha_composite(scrim)
 
-    text_x = 254
-    max_text_w = 432  # x=254..686, strictly inside 4:3 safe margin (240..1680) and clear of right characters
+    text_x = 248
+    max_text_w = 376  # x=248..624, crisp sky gap before raised hands & safe inside 4:3 crop (160..1600)
 
     designer._draw_capsule_badge(
         base,
@@ -105,13 +105,13 @@ def main() -> None:
         line_h = bbox[3] - bbox[1]
         cur_y += max(line_h + 40, 150)
 
-    designer._draw_bottom_tags(base, text_x, 860, ["100%原创番剧", "评论报你网速"])
+    designer._draw_bottom_tags(base, text_x, 860, ["原创番剧", "报你网速"])
 
     final_16x9 = base.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.4, percent=140, threshold=1))
     out_16x9.parent.mkdir(parents=True, exist_ok=True)
     final_16x9.save(out_16x9, format="JPEG", quality=95, subsampling=0)
 
-    final_4x3 = final_16x9.crop((240, 0, 1680, 1080))
+    final_4x3 = final_16x9.crop((160, 0, 1600, 1080))
     final_4x3.save(out_4x3, format="JPEG", quality=95, subsampling=0)
 
     print(f"16x9: {final_16x9.size}, dark_ratio(<45)={dark_ratio(final_16x9):.4f} -> {out_16x9}")
