@@ -1,7 +1,7 @@
 """External pluggable channel/persona StudioPack loader for ContentFlow.
 
 Allows private creator personas, voice profiles, cover presets, attribution rules,
-live cast configurations, and topic radar defaults to live completely outside the
+and topic radar defaults to live completely outside the
 open-source repository (defaulting to `~/.contentflow/studio/studio_pack.json` or
 `$CONTENTFLOW_STUDIO_PACK`).
 """
@@ -66,7 +66,6 @@ class StudioPack:
     attribution_rules: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     cover_presets: List[Dict[str, Any]] = field(default_factory=list)
     radar: Dict[str, Any] = field(default_factory=dict)
-    live_cast: Dict[str, Any] = field(default_factory=dict)
     source_path: Optional[Path] = None
 
     @classmethod
@@ -94,15 +93,11 @@ class StudioPack:
         raw_radar = payload.get("radar")
         radar = dict(raw_radar) if isinstance(raw_radar, Mapping) else {}
 
-        raw_live = payload.get("live_cast")
-        live_cast = dict(raw_live) if isinstance(raw_live, Mapping) else {}
-
         return cls(
             voice_profiles=voice_profiles,
             attribution_rules=attribution_rules,
             cover_presets=cover_presets,
             radar=radar,
-            live_cast=live_cast,
             source_path=source_path,
         )
 

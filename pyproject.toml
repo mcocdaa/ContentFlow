@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "contentflow"
 version = "0.1.0"
-description = "Autonomous Bilibili AI video production, dark-horse radar, 100-point quality gate, and headless 2D livestream engine"
+description = "Autonomous Bilibili AI video production, dark-horse radar, and 100-point quality gate"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,8 +10,6 @@ from PIL import Image
 
 import cli
 from core.asset_library import AssetLibrary
-from core.copywriting import CopywritingEngine
-from core.figure_orchestrator import FigurePipelineMode, FigureVideoOrchestrator
 from core.html_formatter import _format_inline, markdown_to_wechat_html
 from core.models import FactSheet
 from core.video_api_router import VideoApiRouter
@@ -110,59 +107,7 @@ def test_video_api_router_does_not_autoselect_stubs(monkeypatch: pytest.MonkeyPa
         mock_sim.assert_called_once()
 
 
-def test_figure_orchestrator_readiness_and_invalid_mode(tmp_path: Path) -> None:
-    fo = FigureVideoOrchestrator()
-    readiness = fo.get_pipeline_readiness()
-    assert "mode_1_3d" in readiness
-    assert "mode_2_keyframe" in readiness
-    assert "mode_3_api" in readiness
-    assert FigurePipelineMode.THREE_D.value == "3d"
-
-    with pytest.raises(ValueError, match="Unknown pipeline mode"):
-        fo.run_pipeline(mode="invalid_mode", project_dir=tmp_path)
-
-
-def test_cli_init_copy_and_reuse_asset(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    projects_dir = tmp_path / "projects"
-    projects_dir.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(cli, "CONTENTFLOW_ROOT", tmp_path)
-    monkeypatch.setattr(cli, "PROJECTS_DIR", projects_dir)
-
-    # 1. init-project
-    init_args = argparse.Namespace(name="TestApp", force=False)
-    assert cli.cmd_init_project(init_args) == 0
-    proj_dir = projects_dir / "001_testapp"
-    assert (proj_dir / "brief.json").exists()
-
-    # 2. generate-copy
-    copy_args = argparse.Namespace(project="001_testapp", theme="tech_blue")
-    assert cli.cmd_generate_copy(copy_args) == 0
-    assert (proj_dir / "output" / "copy" / "wechat.html").exists()
-
-    # 3. reuse-asset via AssetLibrary and CLI subparser
-    lib = AssetLibrary(root_dir=tmp_path)
-    src_img = tmp_path / "char.png"
-    Image.new("RGBA", (32, 32), color=(255, 0, 0, 255)).save(src_img)
-    lib.register_asset(
-        src_path=src_img,
-        asset_id="yowane_pose2_pointer",
-        category="character",
-        character_id="yowane_haku",
-        emotion="warning",
-        tags=["pointer"],
-    )
-
-    with patch("core.asset_library.AssetLibrary", return_value=lib):
-        monkeypatch.setattr(
-            "sys.argv",
-            ["cli.py", "reuse-asset", "--project", "001_testapp", "--char-id", "yowane_haku", "--pose", "pointer"],
-        )
-        rc = cli.main()
-        assert rc == 0
-        assert (proj_dir / "assets" / "yowane_pose2_pointer.png").exists()
-
-
-def test_copywriting_engine() -> None:
+def test_factsheet_and_active_cli_parser() -> None:
     facts = FactSheet.from_dict(
         {
             "project_id": "001_demo",
@@ -175,199 +120,48 @@ def test_copywriting_engine() -> None:
             "key_features": [{"name": "Fast", "headline": "10x speed", "detail": "Uses native pipelines."}],
         }
     )
-    engine = CopywritingEngine()
-    pkg = engine.generate_all(facts)
-    assert "DemoFlow" in pkg.wechat_md
-    assert "<ol " in pkg.wechat_html
-    assert len(pkg.scenes) == 4
+    assert facts.project_id == "001_demo"
+    assert facts.name == "DemoFlow"
+    assert len(facts.key_features) == 1
 
-
-def test_canonical_http_server_and_webui(tmp_path: Path) -> None:
-    import threading
-    import requests
-    from core.server import create_server
-
-    # Seed a character pose asset in tmp_path library
-    lib = AssetLibrary(root_dir=tmp_path)
-    src_img = tmp_path / "yowane.png"
-    Image.new("RGBA", (32, 32), color=(10, 20, 30, 255)).save(src_img)
-    lib.register_asset(
-        src_path=src_img,
-        asset_id="yowane_teaching_pose",
-        category="character",
-        character_id="yowane_haku",
-        emotion="teaching",
-        tags=["teaching"],
-    )
-
-    server = create_server(host="127.0.0.1", port=0, root_dir=tmp_path)
-    port = server.server_address[1]
-    base_url = f"http://127.0.0.1:{port}"
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-
-    try:
-        # 1. GET /api/v1/health
-        r_health = requests.get(f"{base_url}/api/v1/health", timeout=5)
-        assert r_health.status_code == 200
-        assert r_health.json() == {"status": "ok", "service": "contentflow", "version": "0.1.0"}
-
-        # 2. GET /api/v1/status
-        r_status = requests.get(f"{base_url}/api/v1/status", timeout=5)
-        assert r_status.status_code == 200
-        status_data = r_status.json()
-        assert status_data["status"] == "ok"
-        assert "pipelines" in status_data
-        assert "video_providers" in status_data
-
-        # 3. POST & GET /api/v1/library/characters
-        r_char_post = requests.post(
-            f"{base_url}/api/v1/library/characters",
-            json={
-                "char_id": "noshiro",
-                "name": "Noshiro",
-                "master_ref": "library/characters/noshiro/master_reference.jpg",
-                "description": "3D PVC figurine teacher",
-            },
-            timeout=5,
-        )
-        assert r_char_post.status_code == 201
-        assert r_char_post.json()["character"]["char_id"] == "noshiro"
-
-        r_chars = requests.get(f"{base_url}/api/v1/library/characters", timeout=5)
-        assert r_chars.status_code == 200
-        chars_payload = r_chars.json()
-        assert "noshiro" in chars_payload["characters"]
-        assert "yowane_haku" in chars_payload["characters"]
-
-        # 4. POST & GET /api/v1/projects
-        r_proj_post = requests.post(
-            f"{base_url}/api/v1/projects",
-            json={"project_name": "api_studio_demo", "mode": "3d"},
-            timeout=5,
-        )
-        assert r_proj_post.status_code == 201
-        created_proj = r_proj_post.json()
-        assert created_proj["project_id"] == "001_api_studio_demo"
-        assert created_proj["mode"] == "3d"
-
-        r_projs = requests.get(f"{base_url}/api/v1/projects", timeout=5)
-        assert r_projs.status_code == 200
-        projs_list = r_projs.json()["projects"]
-        assert len(projs_list) == 1
-        assert projs_list[0]["project_id"] == "001_api_studio_demo"
-        for count_key in ("raw_assets", "whiteboards", "backgrounds", "composited", "scripts"):
-            assert count_key in projs_list[0]
-
-        # 5. POST /api/v1/projects/{project_name}/reuse-asset
-        r_reuse = requests.post(
-            f"{base_url}/api/v1/projects/001_api_studio_demo/reuse-asset",
-            json={"char_id": "yowane_haku", "pose": "teaching"},
-            timeout=5,
-        )
-        assert r_reuse.status_code == 200
-        assert r_reuse.json()["status"] == "ok"
-
-        # 6. POST /api/v1/format-html
-        r_fmt = requests.post(
-            f"{base_url}/api/v1/format-html",
-            json={"text": "# Section 1\n\n- **Point** A", "title": "Board Title"},
-            timeout=5,
-        )
-        assert r_fmt.status_code == 200
-        html_str = r_fmt.json()["html"]
-        assert "Board Title" in html_str
-        assert "<strong" in html_str
-
-        # 7. GET / Studio WebUI & Bilingual (EN/ZH) I18N Dictionary
-        r_ui = requests.get(f"{base_url}/", timeout=5)
-        assert r_ui.status_code == 200
-        assert "ContentFlow Studio" in r_ui.text
-        assert "/api/v1/health" in r_ui.text
-        assert "3-Layer Holographic Stage Compositing Gallery" in r_ui.text
-        assert "curl -s" not in r_ui.text
-        assert 'id="lang-toggle-btn"' in r_ui.text
-        assert "localStorage.getItem('contentflow_lang')" in r_ui.text
-        for en_phrase in (
-            "3D Render + AI Interpolation",
-            "2D Keyframe + Motion Synthesis",
-            "Single Figurine -> Video LLM",
-        ):
-            assert en_phrase in r_ui.text
-        for zh_phrase in (
-            "多模态生产管线与视频引擎就绪状态",
-            "项目工作区",
-            "角色数字资产库与动作复用",
-            "三层全息舞台解耦合成预览",
-            "全渠道文案与全息白板排版引擎",
-            "ContentFlow Studio — 2D/3D 手办与全息教学视频工作台",
-            "点击「渲染全息排版」预览排版效果...",
-            "复用资产失败",
-            "未找到角色资产",
-        ):
-            assert zh_phrase in r_ui.text
-        assert 'data-i18n="fmt_preview_placeholder"' in r_ui.text
-        assert 'data-i18n="health_checking"' in r_ui.text
-        assert 'data-i18n-alt="alt_layer_z0"' in r_ui.text
-        assert "No video projects yet" in r_ui.text
-        assert "暂无短视频工程" in r_ui.text
-        assert "No character assets yet" in r_ui.text
-        assert "暂无角色立绘资产" in r_ui.text
-        assert "document.title = t('page_title')" in r_ui.text
-        assert "sanitizeAsciiFilename" in r_ui.text
-        assert "FMT_LINE_MAP" in r_ui.text
-        assert "translateFmtFields" in r_ui.text
-
-        # 8. GET /media/ character asset
-        r_media = requests.get(
-            f"{base_url}/media/library/characters/yowane_haku/teaching/yowane_teaching_pose.png",
-            timeout=5,
-        )
-        assert r_media.status_code == 200
-        assert r_media.headers["Content-Type"] == "image/png"
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
-
-
-def test_resolve_project_layers_per_project(tmp_path: Path) -> None:
-    import json
-
-    from core.server import resolve_project_layers
-
-    proj_a = tmp_path / "001_demo_a"
-    (proj_a / "output" / "cutouts").mkdir(parents=True, exist_ok=True)
-    (proj_a / "delivery").mkdir(parents=True, exist_ok=True)
-    (proj_a / "assets").mkdir(parents=True, exist_ok=True)
-    (proj_a / "assets" / "hero_bg.jpg").write_bytes(b"BG")
-    (proj_a / "output" / "demo_whiteboard.png").write_bytes(b"WB")
-    (proj_a / "output" / "cutouts" / "host_cutout.png").write_bytes(b"CUT")
-    (proj_a / "delivery" / "001_demo_a_cover.jpg").write_bytes(b"COVER")
-
-    layers_a = resolve_project_layers(proj_a)
-    assert "hero_bg.jpg" in layers_a["z0_background"]
-    assert "demo_whiteboard.png" in layers_a["z1_whiteboard"]
-    assert "host_cutout.png" in layers_a["z2_cutout"]
-    assert "001_demo_a_cover.jpg" in layers_a["final_composited"]
-
-    proj_b = tmp_path / "002_demo_b"
-    proj_b.mkdir(parents=True, exist_ok=True)
-    (proj_b / "brief.json").write_text(
-        json.dumps(
-            {
-                "preview_layers": {
-                    "z0_background": "assets/custom_b_bg.jpg",
-                    "z1_whiteboard": "output/custom_b_wb.png",
-                    "z2_cutout": "output/cutouts/custom_b.png",
-                    "final_composited": "delivery/custom_b_cover.jpg",
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    layers_b = resolve_project_layers(proj_b)
-    assert layers_b["z0_background"] == "/media/projects/002_demo_b/assets/custom_b_bg.jpg"
-    assert layers_b["z1_whiteboard"] == "/media/projects/002_demo_b/output/custom_b_wb.png"
-    assert layers_b["z2_cutout"] == "/media/projects/002_demo_b/output/cutouts/custom_b.png"
-    assert layers_b["final_composited"] == "/media/projects/002_demo_b/delivery/custom_b_cover.jpg"
+    parser = cli.build_parser()
+    subparsers_action = next(a for a in parser._actions if isinstance(a.choices, dict))
+    assert isinstance(subparsers_action.choices, dict)
+    commands = set(subparsers_action.choices.keys())
+    for expected in (
+        "fetch-bgm",
+        "generate-image",
+        "design-cover",
+        "assemble-episode",
+        "quality-check",
+        "export-vertical",
+        "publish",
+        "analytics",
+        "benchmark",
+        "breakout-radar",
+        "sync-pins",
+        "sync-collections",
+        "evaluate-trials",
+        "daily-ops",
+        "auth",
+        "human-score",
+        "audio-router-status",
+        "synthesize-speech",
+        "video-router-status",
+        "plan-production",
+    ):
+        assert expected in commands
+    for removed in (
+        "init-project",
+        "init",
+        "generate-copy",
+        "generate-video",
+        "run-all",
+        "format-html",
+        "figure-status",
+        "figure-video",
+        "list-assets",
+        "reuse-asset",
+        "serve",
+    ):
+        assert removed not in commands
