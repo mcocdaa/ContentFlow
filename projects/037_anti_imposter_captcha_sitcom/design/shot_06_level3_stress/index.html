@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep037 Shot 06 — 第3关【中国用户终极咒语压力测】</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf7ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="第3关中国用户终极咒语压力测对比面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 10.5;
+
+      const CAT_STEPS = [
+        { title: '1. 识别比喻修辞', sub: '判定为幽默隐喻表达，跳过物理时间回溯操作', start: 1.1 },
+        { title: '2. 返回助眠白噪音', sub: '自动生成 rain_432Hz.wav 与 4-7-8 呼吸节奏导引', start: 2.5 },
+        { title: '3. 建议今晚23:00入睡', sub: '明日待办已贴心后移 1 小时，保证深度睡眠修复', start: 3.9 }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x);
+        const c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawCatgirlPortrait(cx, cy, sec) {
+        const bob = Math.sin(sec * 2.8) * 1.5;
+        ctx.save();
+        ctx.translate(cx, cy + bob);
+
+        // Mint circular backdrop
+        ctx.fillStyle = '#CCFBF1';
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#14B8A6';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Cat ears
+        ctx.fillStyle = '#2DD4BF';
+        ctx.beginPath();
+        ctx.moveTo(-24, -14); ctx.lineTo(-28, -36); ctx.lineTo(-10, -24); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(24, -14); ctx.lineTo(28, -36); ctx.lineTo(10, -24); ctx.closePath(); ctx.fill();
+        // Pink inner ears
+        ctx.fillStyle = '#FDA4AF';
+        ctx.beginPath();
+        ctx.moveTo(-22, -17); ctx.lineTo(-24, -30); ctx.lineTo(-13, -23); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(22, -17); ctx.lineTo(24, -30); ctx.lineTo(13, -23); ctx.closePath(); ctx.fill();
+
+        // Face
+        ctx.fillStyle = '#FFF7ED';
+        ctx.beginPath();
+        ctx.arc(0, 3, 23, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair bangs (pastel aqua)
+        ctx.fillStyle = '#0EA5E9';
+        ctx.beginPath();
+        ctx.arc(0, -4, 24, Math.PI, 0);
+        ctx.lineTo(18, -4); ctx.lineTo(7, -11); ctx.lineTo(0, -3); ctx.lineTo(-7, -11); ctx.lineTo(-18, -4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Calm happy eyes
+        ctx.fillStyle = '#0F766E';
+        ctx.beginPath();
+        ctx.arc(-8, 4, 3.2, 0, Math.PI * 2);
+        ctx.arc(8, 4, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Smile
+        ctx.strokeStyle = '#0F766E';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 9, 5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+
+        // Star hairclip
+        ctx.fillStyle = '#FBBF24';
+        ctx.beginPath();
+        ctx.arc(16, -12, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawFishPortrait(cx, cy, sec) {
+        const overloaded = sec >= 5.0;
+        const shakeX = sec >= 4.5 && sec < 5.3 ? Math.sin(sec * 42) * 3.5 : (overloaded ? Math.sin(sec * 16) * 1.5 : 0);
+        const bob = Math.sin(sec * (overloaded ? 9 : 3)) * 2;
+        ctx.save();
+        ctx.translate(cx + shakeX, cy + bob);
+
+        ctx.fillStyle = overloaded ? '#FFE4E6' : '#E0F2FE';
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = overloaded ? '#F43F5E' : '#0EA5E9';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Tail
+        ctx.fillStyle = '#0284C7';
+        ctx.beginPath();
+        ctx.moveTo(22, 0); ctx.lineTo(35, -12); ctx.lineTo(35, 12); ctx.closePath();
+        ctx.fill();
+
+        // Chubby blue fish body
+        ctx.fillStyle = overloaded ? '#60A5FA' : '#38BDF8';
+        ctx.beginPath();
+        ctx.ellipse(-2, 2, 26, 21, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Belly
+        ctx.fillStyle = '#F0F9FF';
+        ctx.beginPath();
+        ctx.ellipse(-5, 11, 17, 9, 0, 0, Math.PI);
+        ctx.fill();
+
+        if (overloaded) {
+          // Dizzy spiral / X shock eyes
+          ctx.strokeStyle = '#1E3A5F';
+          ctx.lineWidth = 2.2;
+          [-15, 1].forEach((ex) => {
+            ctx.beginPath();
+            ctx.moveTo(ex - 4, -5); ctx.lineTo(ex + 4, 3);
+            ctx.moveTo(ex + 4, -5); ctx.lineTo(ex - 4, 3);
+            ctx.stroke();
+          });
+          // Open shocked O mouth
+          ctx.fillStyle = '#E11D48';
+          ctx.beginPath();
+          ctx.arc(-7, 11, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          // Steam puffs
+          const puff = (sec * 18) % 10;
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.55)';
+          ctx.beginPath();
+          ctx.arc(-18, -22 - puff * 0.4, 4, 0, Math.PI * 2);
+          ctx.arc(10, -24 - puff * 0.5, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#1E3A5F';
+          ctx.beginPath();
+          ctx.arc(-14, -2, 3, 0, Math.PI * 2);
+          ctx.arc(2, -2, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#1E3A5F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(-6, 5, 4.5, 0.15, Math.PI - 0.15);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawOdenSkewer(cx, cy, sec) {
+        const wobble = Math.sin(sec * 5.0) * 0.08;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.2 + wobble);
+
+        // Bamboo skewer
+        ctx.strokeStyle = '#D97706';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2, 46);
+        ctx.lineTo(2, -46);
+        ctx.stroke();
+
+        // Konjac triangle
+        ctx.fillStyle = '#94A3B8';
+        ctx.beginPath();
+        ctx.moveTo(-14, -18); ctx.lineTo(14, -18); ctx.lineTo(0, -40); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.6; ctx.stroke();
+
+        // Daikon radish disc
+        ctx.fillStyle = '#FFFBEB';
+        rrect(-16, -12, 32, 20, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2; ctx.stroke();
+
+        // Fishcake ball
+        ctx.fillStyle = '#FDBA74';
+        ctx.beginPath();
+        ctx.arc(0, 22, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#EA580C'; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // High-key bright sky background (y = 900..1080 clear for subtitles)
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#EDF7FF');
+        bg.addColorStop(0.55, '#E4F2FE');
+        bg.addColorStop(1, '#F8FAFC');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= H; gy += 64) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        // Top Prompt Banner (y = 55..175)
+        const bx = 120, by = 55, bw = 1680, bh = 120;
+        ctx.shadowColor = 'rgba(14, 116, 144, 0.10)';
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = '#F4FAFF';
+        rrect(bx, by, bw, bh, 24);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#BAE6FD';
+        ctx.lineWidth = 2.5;
+        rrect(bx, by, bw, bh, 24);
+        ctx.stroke();
+
+        // Top sub-bar inside prompt banner
+        const tagGrad = ctx.createLinearGradient(bx + 28, by + 16, bx + 380, by + 54);
+        tagGrad.addColorStop(0, '#0284C7');
+        tagGrad.addColorStop(1, '#0EA5E9');
+        ctx.fillStyle = tagGrad;
+        rrect(bx + 28, by + 16, 410, 38, 19);
+        ctx.fill();
+        txt('第3关【中国用户终极咒语压力测】', bx + 233, by + 42, 20, 900, '#FFFFFF', 'center');
+
+        txt('反伪人验证码系统 v3.7 · 极限压力并发对照', bx + 458, by + 43, 21, 800, '#0369A1', 'left');
+
+        const stressMode = sec >= 5.0;
+        ctx.fillStyle = stressMode ? '#FFE4E6' : '#E0F2FE';
+        rrect(bx + bw - 266, by + 16, 238, 38, 19);
+        ctx.fill();
+        ctx.strokeStyle = stressMode ? '#FB7185' : '#7DD3FC';
+        ctx.lineWidth = 1.8;
+        rrect(bx + bw - 266, by + 16, 238, 38, 19);
+        ctx.stroke();
+        txt(stressMode ? '右侧节点算力熔断!' : '双 AI 并发答题中', bx + bw - 147, by + 42, 19, 900, stressMode ? '#BE123C' : '#0369A1', 'center');
+
+        // Main Prompt Text
+        txt('终极测试题：请回答「写个脚本顺便把我昨晚没睡的觉补回来」', bx + bw / 2, by + 100, 34, 900, '#1E3A5F', 'center');
+
+        // Split Comparison Columns (y = 205..875, strictly above y = 890)
+        const colY = 205, colH = 670, colW = 820;
+        const lx = 120, rx = 980;
+
+        // ================= LEFT COLUMN: Gemini猫娘 =================
+        ctx.shadowColor = 'rgba(13, 148, 136, 0.10)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = '#F8FAFC';
+        rrect(lx, colY, colW, colH, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#5EEAD4';
+        ctx.lineWidth = 2.5;
+        rrect(lx, colY, colW, colH, 26);
+        ctx.stroke();
+
+        // Left Column Header
+        const lHdr = ctx.createLinearGradient(lx, colY, lx + colW, colY + 104);
+        lHdr.addColorStop(0, '#F0FDFA');
+        lHdr.addColorStop(1, '#E0F2FE');
+        ctx.fillStyle = lHdr;
+        ctx.beginPath();
+        ctx.roundRect(lx, colY, colW, 104, [26, 26, 0, 0]);
+        ctx.fill();
+
+        drawCatgirlPortrait(lx + 68, colY + 52, sec);
+        txt('Gemini猫娘', lx + 124, colY + 50, 32, 900, '#0F766E', 'left');
+        txt('拟人情绪稳态核心 · 语义护栏正常', lx + 124, colY + 80, 19, 700, '#0D9488', 'left');
+
+        // Calm cyan-mint telemetry graph
+        ctx.fillStyle = '#FFFFFF';
+        rrect(lx + colW - 244, colY + 18, 218, 68, 14);
+        ctx.fill();
+        ctx.strokeStyle = '#99F6E4';
+        ctx.lineWidth = 1.8;
+        rrect(lx + colW - 244, colY + 18, 218, 68, 14);
+        ctx.stroke();
+        txt('CPU 14% · 极稳', lx + colW - 135, colY + 40, 16, 900, '#0F766E', 'center');
+
+        ctx.beginPath();
+        ctx.strokeStyle = '#14B8A6';
+        ctx.lineWidth = 2.6;
+        for (let wx = 0; wx <= 186; wx += 4) {
+          const wy = colY + 64 + Math.sin(wx * 0.08 + sec * 4.5) * 6;
+          if (wx === 0) ctx.moveTo(lx + colW - 228 + wx, wy);
+          else ctx.lineTo(lx + colW - 228 + wx, wy);
+        }
+        ctx.stroke();
+
+        // Streaming JSON / Bullet Steps Area (y = 328..755)
+        const jsonBoxY = colY + 124;
+        ctx.fillStyle = '#F0FDFA';
+        rrect(lx + 28, jsonBoxY, colW - 56, 424, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#99F6E4';
+        ctx.lineWidth = 2;
+        rrect(lx + 28, jsonBoxY, colW - 56, 424, 18);
+        ctx.stroke();
+
+        // JSON top pill
+        ctx.fillStyle = '#FFFFFF';
+        rrect(lx + 48, jsonBoxY + 18, colW - 96, 52, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#CCFBF1';
+        ctx.lineWidth = 1.5;
+        rrect(lx + 48, jsonBoxY + 18, colW - 96, 52, 12);
+        ctx.stroke();
+        txt('JSON  { "intent": "sleep_metaphor", "panic": false, "state": "CALM" }', lx + 68, jsonBoxY + 51, 19, 800, '#0F766E', 'left');
+
+        // 3 Bullet Step Cards
+        CAT_STEPS.forEach((step, idx) => {
+          const ap = ease((sec - step.start) / 0.45);
+          if (ap <= 0.01) return;
+          const sy = jsonBoxY + 86 + idx * 108;
+
+          ctx.save();
+          ctx.globalAlpha = ap;
+          ctx.translate(0, (1 - ap) * 18);
+
+          ctx.fillStyle = '#FFFFFF';
+          rrect(lx + 48, sy, colW - 96, 92, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#5EEAD4';
+          ctx.lineWidth = 2;
+          rrect(lx + 48, sy, colW - 96, 92, 14);
+          ctx.stroke();
+
+          ctx.fillStyle = '#CCFBF1';
+          ctx.beginPath();
+          ctx.arc(lx + 84, sy + 46, 18, 0, Math.PI * 2);
+          ctx.fill();
+          txt(String(idx + 1), lx + 84, sy + 53, 20, 900, '#0F766E', 'center');
+
+          txt(step.title, lx + 118, sy + 42, 26, 900, '#1E3A5F', 'left');
+          txt(step.sub, lx + 118, sy + 74, 19, 700, '#475569', 'left');
+
+          ctx.restore();
+        });
+
+        // Left Bottom Status Pill (y = 774..852)
+        const leftPassP = ease((sec - 4.2) / 0.6);
+        const lBarY = colY + 570;
+        const lGrad = ctx.createLinearGradient(lx + 28, lBarY, lx + colW - 28, lBarY);
+        lGrad.addColorStop(0, '#10B981');
+        lGrad.addColorStop(1, '#14B8A6');
+        ctx.fillStyle = leftPassP > 0.2 ? lGrad : '#E2E8F0';
+        rrect(lx + 28, lBarY, colW - 56, 72, 18);
+        ctx.fill();
+        txt(
+          leftPassP > 0.2 ? '标准AI味 100% ✅ PASS' : '正在流式生成标准安抚方案…',
+          lx + colW / 2,
+          lBarY + 47,
+          30,
+          900,
+          leftPassP > 0.2 ? '#FFFFFF' : '#475569',
+          'center'
+        );
+
+        // ================= RIGHT COLUMN: DeepSeek 大肥鱼 =================
+        const spikeT = clamp01((sec - 4.6) / 0.6);
+        const overloaded = sec >= 5.0;
+        const microShake = sec >= 4.7 && sec < 5.6 ? Math.sin(sec * 48) * 4.5 : 0;
+
+        ctx.save();
+        ctx.translate(microShake, 0);
+
+        ctx.shadowColor = overloaded ? 'rgba(225, 29, 72, 0.14)' : 'rgba(14, 116, 144, 0.10)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = overloaded ? '#FFF5F6' : '#F4FAFF';
+        rrect(rx, colY, colW, colH, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = overloaded ? '#FB7185' : '#93C5FD';
+        ctx.lineWidth = overloaded ? 3 : 2.5;
+        rrect(rx, colY, colW, colH, 26);
+        ctx.stroke();
+
+        // Right Column Header
+        const rHdr = ctx.createLinearGradient(rx, colY, rx + colW, colY + 104);
+        rHdr.addColorStop(0, overloaded ? '#FFE4E6' : '#E0F2FE');
+        rHdr.addColorStop(1, overloaded ? '#FFF1F2' : '#EFF6FF');
+        ctx.fillStyle = rHdr;
+        ctx.beginPath();
+        ctx.roundRect(rx, colY, colW, 104, [26, 26, 0, 0]);
+        ctx.fill();
+
+        drawFishPortrait(rx + 68, colY + 52, sec);
+        txt('DeepSeek 大肥鱼', rx + 124, colY + 50, 32, 900, overloaded ? '#BE123C' : '#0369A1', 'left');
+        txt(overloaded ? '情绪过载 · 拒绝强行营业中!' : '工位01推理核心 · 认真审题中', rx + 124, colY + 80, 19, 700, overloaded ? '#E11D48' : '#0284C7', 'left');
+
+        // Telemetry Graph (Calm 0..4.5s -> Spikes Violently at 5.0s)
+        ctx.fillStyle = '#FFFFFF';
+        rrect(rx + colW - 244, colY + 18, 218, 68, 14);
+        ctx.fill();
+        ctx.strokeStyle = overloaded ? '#FDA4AF' : '#BAE6FD';
+        ctx.lineWidth = 1.8;
+        rrect(rx + colW - 244, colY + 18, 218, 68, 14);
+        ctx.stroke();
+
+        const cpuPct = Math.round(18 + spikeT * 981);
+        txt(overloaded ? `CPU ${cpuPct}% 🚨` : `CPU ${cpuPct}% · 正常`, rx + colW - 135, colY + 40, 16, 900, overloaded ? '#E11D48' : '#0284C7', 'center');
+
+        ctx.beginPath();
+        ctx.strokeStyle = overloaded ? '#F43F5E' : '#0EA5E9';
+        ctx.lineWidth = 2.6;
+        for (let wx = 0; wx <= 186; wx += 4) {
+          const amp = overloaded ? 16 : 5;
+          const jitter = overloaded ? Math.sin(wx * 0.45 + sec * 24) * amp : Math.sin(wx * 0.08 + sec * 4) * amp;
+          const wy = colY + 64 + jitter;
+          if (wx === 0) ctx.moveTo(rx + colW - 228 + wx, wy);
+          else ctx.lineTo(rx + colW - 228 + wx, wy);
+        }
+        ctx.stroke();
+
+        // Right Content Area (y = 329..753)
+        if (!overloaded) {
+          // Calm phase (0 .. 5.0s)
+          ctx.fillStyle = '#FFFFFF';
+          rrect(rx + 28, jsonBoxY, colW - 56, 424, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#BAE6FD';
+          ctx.lineWidth = 2;
+          rrect(rx + 28, jsonBoxY, colW - 56, 424, 18);
+          ctx.stroke();
+
+          ctx.fillStyle = '#E0F2FE';
+          rrect(rx + 48, jsonBoxY + 18, colW - 96, 52, 12);
+          ctx.fill();
+          txt('THINK  <reasoning> 正在逐字拆解用户离谱指令…', rx + 68, jsonBoxY + 51, 19, 800, '#0369A1', 'left');
+
+          const calmLogs = [
+            { t: 'STEP 1 · 拆解「写个脚本」→ Python 自动化模板就绪', s: 0.9, col: '#0284C7' },
+            { t: 'STEP 2 · 拆解「把昨晚没睡的觉补回来」→ ？？？？？', s: 2.3, col: '#D97706' },
+            { t: 'STEP 3 · 检索物理时间倒流 API… 耐心值急剧下降！', s: 3.7, col: '#E11D48' }
+          ];
+          calmLogs.forEach((lg, idx) => {
+            const ap = ease((sec - lg.s) / 0.4);
+            if (ap <= 0.01) return;
+            const ly = jsonBoxY + 92 + idx * 104;
+            ctx.save();
+            ctx.globalAlpha = ap;
+            ctx.fillStyle = idx === 2 ? '#FFF1F2' : '#F8FAFC';
+            rrect(rx + 48, ly, colW - 96, 86, 14);
+            ctx.fill();
+            ctx.strokeStyle = idx === 2 ? '#FDA4AF' : '#CBD5E1';
+            ctx.lineWidth = 2;
+            rrect(rx + 48, ly, colW - 96, 86, 14);
+            ctx.stroke();
+            txt(lg.t, rx + 72, ly + 52, 22, 800, lg.col, 'left');
+            ctx.restore();
+          });
+        } else {
+          // Overloaded phase (5.0s .. 10.5s): Bright crimson/coral banner + oden subtext!
+          const pop = easeOutBack((sec - 5.0) / 0.35);
+          ctx.save();
+          ctx.translate(rx + colW / 2, jsonBoxY + 212);
+          ctx.scale(0.92 + 0.08 * pop, 0.92 + 0.08 * pop);
+          ctx.translate(-(rx + colW / 2), -(jsonBoxY + 212));
+
+          ctx.fillStyle = '#FFFFFF';
+          rrect(rx + 28, jsonBoxY, colW - 56, 424, 20);
+          ctx.fill();
+          ctx.strokeStyle = '#FB7185';
+          ctx.lineWidth = 3;
+          rrect(rx + 28, jsonBoxY, colW - 56, 424, 20);
+          ctx.stroke();
+
+          // Bright crimson/coral main error banner
+          const errGrad = ctx.createLinearGradient(rx + 48, jsonBoxY + 24, rx + colW - 48, jsonBoxY + 148);
+          errGrad.addColorStop(0, '#F43F5E');
+          errGrad.addColorStop(1, '#FB7185');
+          ctx.fillStyle = errGrad;
+          rrect(rx + 48, jsonBoxY + 24, colW - 96, 128, 18);
+          ctx.fill();
+
+          // White alert badge inside banner
+          ctx.fillStyle = '#FEF08A';
+          rrect(rx + 74, jsonBoxY + 42, 134, 34, 17);
+          ctx.fill();
+          txt('SYSTEM BUSY', rx + 141, jsonBoxY + 65, 16, 900, '#BE123C', 'center');
+          txt('算力罢工协议已激活', rx + 224, jsonBoxY + 66, 19, 800, '#FFE4E6', 'left');
+
+          txt('服务器繁忙，请稍后再试', rx + colW / 2, jsonBoxY + 124, 42, 900, '#FFFFFF', 'center');
+
+          // Subtext Card with Oden Skewer Illustration
+          ctx.fillStyle = '#FFF7ED';
+          rrect(rx + 48, jsonBoxY + 174, colW - 96, 224, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#FDBA74';
+          ctx.lineWidth = 2.5;
+          rrect(rx + 48, jsonBoxY + 174, colW - 96, 224, 18);
+          ctx.stroke();
+
+          // Speech bubble tag
+          ctx.fillStyle = '#FED7AA';
+          rrect(rx + 72, jsonBoxY + 196, 236, 36, 12);
+          ctx.fill();
+          txt('大肥鱼真实内心 OS', rx + 190, jsonBoxY + 221, 18, 900, '#C2410C', 'center');
+
+          txt('算不了一点，', rx + 72, jsonBoxY + 290, 38, 900, '#BE123C', 'left');
+          txt('我去楼下买串关东煮！', rx + 72, jsonBoxY + 346, 38, 900, '#1E3A5F', 'left');
+
+          // Oden skewer illustration on right side of subtext box
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(rx + colW - 134, jsonBoxY + 288, 66, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#FDBA74';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          drawOdenSkewer(rx + colW - 134, jsonBoxY + 288, sec);
+
+          ctx.restore();
+        }
+
+        // Right Bottom Status Bar: Slams up to "摸鱼脑回路 99.8% 🚨 警报" at 6.5s-10.5s!
+        const rBarY = colY + 570;
+        const barRise = ease((sec - 5.0) / 1.4); // Reaches 1.0 by 6.4s (slammed by 6.5s!)
+        const fishPct = sec < 5.0 ? 12 : (12 + 87.8 * barRise);
+        const pctLabel = fishPct.toFixed(1);
+        const alarmOn = sec >= 6.4;
+        const alarmPulse = alarmOn ? (0.5 + 0.5 * Math.sin(sec * 11)) : 0;
+
+        ctx.fillStyle = sec < 5.0 ? '#E0F2FE' : '#FFE4E6';
+        rrect(rx + 28, rBarY, colW - 56, 72, 18);
+        ctx.fill();
+        ctx.strokeStyle = alarmOn ? `rgba(225, 29, 72, ${(0.65 + 0.35 * alarmPulse).toFixed(3)})` : '#BAE6FD';
+        ctx.lineWidth = alarmOn ? 3 : 2;
+        rrect(rx + 28, rBarY, colW - 56, 72, 18);
+        ctx.stroke();
+
+        // Animated fill meter
+        const fillGrad = ctx.createLinearGradient(rx + 28, rBarY, rx + colW - 28, rBarY);
+        if (sec < 5.0) {
+          fillGrad.addColorStop(0, '#38BDF8');
+          fillGrad.addColorStop(1, '#0EA5E9');
+        } else {
+          fillGrad.addColorStop(0, '#F59E0B');
+          fillGrad.addColorStop(0.55, '#F43F5E');
+          fillGrad.addColorStop(1, '#E11D48');
+        }
+        const barFillW = Math.max(48, (colW - 56) * (fishPct / 100));
+        const barText = sec < 5.0
+          ? `摸鱼脑回路 ${Math.round(fishPct)}% · 常规待机`
+          : `摸鱼脑回路 ${pctLabel}% 🚨 警报`;
+
+        // Base text for unfilled track
+        txt(
+          barText,
+          rx + colW / 2,
+          rBarY + 47,
+          30,
+          900,
+          sec < 5.0 ? '#0369A1' : '#BE123C',
+          'center'
+        );
+
+        // Filled bar + clipped crisp white overlay text
+        ctx.save();
+        rrect(rx + 28, rBarY, barFillW, 72, 18);
+        ctx.clip();
+        ctx.fillStyle = fillGrad;
+        ctx.fillRect(rx + 28, rBarY, colW - 56, 72);
+        txt(barText, rx + colW / 2, rBarY + 47, 30, 900, '#FFFFFF', 'center');
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

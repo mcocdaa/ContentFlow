@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep037 Shot 04 — 第2关【九宫格打工人验证码】</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf7ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="第2关九宫格打工人验证码面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 10.5;
+
+      const TILES = [
+        { num: '#01', label: '秒回群消息', kind: 'phone_chat' },
+        { num: '#02', label: '凌晨调Bug', kind: 'laptop_bug' },
+        { num: '#03', label: '假装睡着', kind: 'bed_phone' },
+        { num: '#04', label: '连夜改方案', kind: 'mug_laptop' },
+        { num: '#05', label: '工作群 99+', kind: 'group_ping' },
+        { num: '#06', label: '带薪查文档', kind: 'tablet_docs' },
+        { num: '#07', label: '异常低功耗打卡', kind: 'easter_egg' },
+        { num: '#08', label: '熬夜盯进度', kind: 'mug_clock' },
+        { num: '#09', label: '凌晨秒上线', kind: 'headset_online' }
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x);
+        const c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawMoonStars(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        // Crescent moon (soft golden-amber)
+        ctx.fillStyle = '#FBBF24';
+        ctx.beginPath();
+        ctx.arc(0, 0, s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#EBF5FF';
+        ctx.beginPath();
+        ctx.arc(s * 0.44, -s * 0.25, s * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        // Tiny star dots
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.arc(-s * 1.45, -s * 0.4, 2.5, 0, Math.PI * 2);
+        ctx.arc(-s * 0.9, s * 0.9, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawMug(x, y, w, h, steamPhase) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.strokeStyle = '#0284C7';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w * 0.52, h * 0.12, h * 0.28, -Math.PI / 2, Math.PI / 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        rrect(-w * 0.5, -h * 0.4, w, h * 0.85, 7);
+        ctx.fill();
+        ctx.strokeStyle = '#0EA5E9';
+        ctx.lineWidth = 2.2;
+        rrect(-w * 0.5, -h * 0.4, w, h * 0.85, 7);
+        ctx.stroke();
+
+        // Warm coffee top band
+        ctx.fillStyle = '#D97706';
+        rrect(-w * 0.38, -h * 0.28, w * 0.76, 6, 3);
+        ctx.fill();
+
+        // Steam wisps
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        [-w * 0.18, w * 0.15].forEach((sx, i) => {
+          ctx.beginPath();
+          const sw = Math.sin(steamPhase + i * 1.5) * 3;
+          ctx.moveTo(sx, -h * 0.5);
+          ctx.quadraticCurveTo(sx + sw, -h * 0.72, sx - sw * 0.6, -h * 0.92);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function drawPhone(x, y, w, h, screenCol = '#BAE6FD') {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = '#334155';
+        rrect(-w / 2, -h / 2, w, h, 8);
+        ctx.fill();
+        ctx.fillStyle = screenCol;
+        rrect(-w / 2 + 4, -h / 2 + 6, w - 8, h - 14, 5);
+        ctx.fill();
+        // Glow halo around phone
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.35)';
+        ctx.lineWidth = 2.5;
+        rrect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 11);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLaptop(x, y, w, h, screenCol = '#E0F2FE') {
+        ctx.save();
+        ctx.translate(x, y);
+        // Lid
+        ctx.fillStyle = '#475569';
+        rrect(-w * 0.44, -h * 0.48, w * 0.88, h * 0.68, 6);
+        ctx.fill();
+        ctx.fillStyle = screenCol;
+        rrect(-w * 0.4, -h * 0.43, w * 0.8, h * 0.57, 4);
+        ctx.fill();
+        // Base
+        ctx.fillStyle = '#94A3B8';
+        rrect(-w * 0.55, h * 0.22, w * 1.1, h * 0.16, 4);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawTileScene(tile, tw, th, sec) {
+        const cx = tw / 2, cy = th * 0.48;
+        drawMoonStars(tw - 28, 26, 10);
+
+        if (tile.kind === 'phone_chat') {
+          drawPhone(cx - 22, cy + 4, 42, 68, '#E0F2FE');
+          // Glowing chat bubbles
+          ctx.fillStyle = '#0EA5E9';
+          rrect(cx + 8, cy - 26, 62, 22, 10);
+          ctx.fill();
+          txt('收到!', cx + 39, cy - 10, 12, 900, '#FFFFFF', 'center');
+          ctx.fillStyle = '#10B981';
+          rrect(cx + 16, cy + 4, 58, 22, 10);
+          ctx.fill();
+          txt('马上改', cx + 45, cy + 20, 12, 900, '#FFFFFF', 'center');
+        } else if (tile.kind === 'laptop_bug') {
+          drawLaptop(cx - 10, cy + 6, 94, 72, '#F0FDFA');
+          // Code bars on screen
+          ctx.fillStyle = '#0EA5E9';
+          rrect(cx - 40, cy - 18, 36, 5, 2); ctx.fill();
+          ctx.fillStyle = '#F59E0B';
+          rrect(cx - 40, cy - 9, 48, 5, 2); ctx.fill();
+          ctx.fillStyle = '#10B981';
+          rrect(cx - 40, cy, 28, 5, 2); ctx.fill();
+          // Cute bug badge
+          ctx.fillStyle = '#EF4444';
+          ctx.beginPath(); ctx.arc(cx + 46, cy - 14, 12, 0, Math.PI * 2); ctx.fill();
+          txt('BUG', cx + 46, cy - 10, 9, 900, '#FFFFFF', 'center');
+        } else if (tile.kind === 'bed_phone') {
+          // Pillow & blanket
+          ctx.fillStyle = '#FFFFFF';
+          rrect(cx - 58, cy - 12, 44, 24, 10);
+          ctx.fill();
+          ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#93C5FD';
+          rrect(cx - 58, cy + 8, 118, 28, 12);
+          ctx.fill();
+          // Sneaky glowing phone peeking out
+          drawPhone(cx + 24, cy - 8, 32, 48, '#FEF08A');
+          txt('02:30', cx + 24, cy - 4, 9, 900, '#B45309', 'center');
+        } else if (tile.kind === 'mug_laptop') {
+          drawLaptop(cx - 24, cy + 6, 86, 68, '#EFF6FF');
+          ctx.fillStyle = '#38BDF8'; rrect(cx - 50, cy - 15, 24, 18, 3); ctx.fill();
+          ctx.fillStyle = '#FB7185'; rrect(cx - 22, cy - 15, 24, 18, 3); ctx.fill();
+          drawMug(cx + 48, cy + 12, 32, 38, sec * 4);
+        } else if (tile.kind === 'group_ping') {
+          drawPhone(cx - 12, cy + 4, 46, 72, '#EFF6FF');
+          // Bouncing 99+ pill
+          const p = 1 + 0.06 * Math.sin(sec * 8);
+          ctx.save();
+          ctx.translate(cx + 18, cy - 22);
+          ctx.scale(p, p);
+          ctx.fillStyle = '#E11D48';
+          rrect(-24, -14, 48, 28, 14);
+          ctx.fill();
+          txt('99+', 0, 5, 14, 900, '#FFFFFF', 'center');
+          ctx.restore();
+        } else if (tile.kind === 'tablet_docs') {
+          // Tablet + glasses
+          ctx.fillStyle = '#FFFFFF';
+          rrect(cx - 42, cy - 30, 84, 62, 10);
+          ctx.fill();
+          ctx.strokeStyle = '#0EA5E9'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = '#BAE6FD';
+          rrect(cx - 30, cy - 18, 60, 8, 3); ctx.fill();
+          ctx.fillStyle = '#CBD5E1';
+          rrect(cx - 30, cy - 4, 46, 6, 3); ctx.fill();
+          rrect(cx - 30, cy + 8, 54, 6, 3); ctx.fill();
+          // Glasses rim
+          ctx.strokeStyle = '#1E3A5F'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(cx + 22, cy + 14, 11, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx + 48, cy + 14, 11, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(cx + 33, cy + 14); ctx.lineTo(cx + 37, cy + 14); ctx.stroke();
+        } else if (tile.kind === 'mug_clock') {
+          drawMug(cx - 38, cy + 10, 34, 40, sec * 4.5);
+          drawPhone(cx + 8, cy + 6, 36, 58, '#ECFDF5');
+          // Mini clock
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath(); ctx.arc(cx + 50, cy - 12, 18, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2.5; ctx.stroke();
+          txt('02:45', cx + 50, cy - 8, 9, 900, '#B45309', 'center');
+        } else if (tile.kind === 'headset_online') {
+          drawLaptop(cx, cy + 10, 88, 66, '#ECFDF5');
+          // Headset arc above
+          ctx.strokeStyle = '#0284C7'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(cx, cy - 10, 26, Math.PI, 0); ctx.stroke();
+          ctx.fillStyle = '#0EA5E9';
+          rrect(cx - 31, cy - 14, 10, 20, 4); ctx.fill();
+          rrect(cx + 21, cy - 14, 10, 20, 4); ctx.fill();
+          // Green online dot
+          ctx.fillStyle = '#10B981';
+          ctx.beginPath(); ctx.arc(cx + 44, cy - 22, 9, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      function drawTile07EasterEgg(tw, th, sec) {
+        // Soft sunlit desk doodle on left + crisp receipt on right reading "工位 00 号" & "连续摸鱼 48h · 咖啡因爆表"
+        // Desk surface
+        ctx.fillStyle = '#FDE68A';
+        rrect(14, 118, 106, 22, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 1.8;
+        rrect(14, 118, 106, 22, 6);
+        ctx.stroke();
+
+        // Sleepy doodle head resting on arms
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(52, 98, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1E3A5F';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Closed sleepy eyes & blush
+        ctx.strokeStyle = '#1E3A5F';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(44, 98, 4, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(59, 98, 4, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(39, 104, 4, 2.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(64, 104, 4, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Floating Zzz
+        const zOff = Math.sin(sec * 3.5) * 3;
+        txt('Zzz', 30, 68 + zOff, 15, 900, '#0284C7', 'center');
+
+        // Cute mug next to sleeper with subtle cat-ear silhouette sticker!
+        drawMug(96, 102, 24, 28, sec * 3.5);
+        // Subtle cat-ear silhouette sticker on corner of desk/mug
+        ctx.save();
+        ctx.translate(96, 128);
+        ctx.fillStyle = '#5EEAD4';
+        ctx.strokeStyle = '#0D9488';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-11, 3);
+        ctx.lineTo(-9, -7);
+        ctx.lineTo(-3, -1);
+        ctx.lineTo(3, -1);
+        ctx.lineTo(9, -7);
+        ctx.lineTo(11, 3);
+        ctx.arc(0, 3, 11, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Tiny inner ears
+        ctx.fillStyle = '#FDA4AF';
+        ctx.beginPath();
+        ctx.arc(-6, -2, 2, 0, Math.PI * 2);
+        ctx.arc(6, -2, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Crisp mini paper receipt inside Tile #07!
+        ctx.save();
+        ctx.translate(216, 98);
+        ctx.rotate(-0.025);
+
+        ctx.shadowColor = 'rgba(14, 116, 144, 0.14)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#FFFFFF';
+        rrect(-94, -64, 188, 128, 8);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 1.6;
+        rrect(-94, -64, 188, 128, 8);
+        ctx.stroke();
+
+        // Receipt header stripe
+        ctx.fillStyle = '#FEF3C7';
+        rrect(-86, -56, 172, 24, 5);
+        ctx.fill();
+        txt('考勤异常小票 · RECEIPT', 0, -39, 11.5, 900, '#B45309', 'center');
+
+        // Crisp key easter egg text: 工位 00 号
+        txt('工位 00 号', 0, 2, 28, 900, '#1E3A5F', 'center');
+
+        // Dashed divider
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(-80, 14);
+        ctx.lineTo(80, 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Crisp secondary line: 连续摸鱼 48h · 咖啡因爆表
+        txt('连续摸鱼 48h · 咖啡因爆表', 0, 38, 12.5, 900, '#E11D48', 'center');
+        txt('STATUS: IDLE / SUSPICIOUS', 0, 56, 9.5, 700, '#64748B', 'center');
+
+        ctx.restore();
+      }
+
+      function drawSingleTile(tile, idx, x, y, tw, th, sec, isZoomed = false) {
+        const isEgg = tile.kind === 'easter_egg';
+        const row = Math.floor(idx / 3);
+        const scanSweepY = 185 + ((sec - 3.6) / 2.2) * 660;
+        const scanned = sec >= 3.6 && (scanSweepY >= (185 + row * (208 + 18) + 104));
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Tile card background
+        if (isEgg && (isZoomed || sec >= 6.0)) {
+          ctx.fillStyle = '#FFFBEB';
+        } else {
+          const tGrad = ctx.createLinearGradient(0, 0, 0, th);
+          tGrad.addColorStop(0, '#F0F8FF');
+          tGrad.addColorStop(1, '#E6F2FF');
+          ctx.fillStyle = tGrad;
+        }
+        rrect(0, 0, tw, th, 18);
+        ctx.fill();
+
+        // Border
+        if (isEgg && (isZoomed || sec >= 6.0)) {
+          const p = 0.5 + 0.5 * Math.sin(sec * 10);
+          ctx.strokeStyle = sec >= 7.2 ? '#E11D48' : `rgba(245, 158, 11, ${(0.7 + 0.3 * p).toFixed(3)})`;
+          ctx.lineWidth = isZoomed ? 4 : 3.5;
+        } else if (scanned) {
+          ctx.strokeStyle = '#06B6D4';
+          ctx.lineWidth = 2.5;
+        } else {
+          ctx.strokeStyle = '#BAE6FD';
+          ctx.lineWidth = 2;
+        }
+        rrect(0, 0, tw, th, 18);
+        ctx.stroke();
+
+        // Tile number pill
+        ctx.fillStyle = isEgg && sec >= 6.0 ? '#E11D48' : '#0284C7';
+        rrect(12, 12, 50, 26, 8);
+        ctx.fill();
+        txt(tile.num, 37, 30, 14, 900, '#FFFFFF', 'center');
+
+        // Scanned badge on normal tiles
+        if (!isEgg && scanned) {
+          ctx.fillStyle = '#E0F2FE';
+          rrect(70, 12, 92, 26, 8);
+          ctx.fill();
+          txt('夜猫已确认', 116, 29, 13, 800, '#0369A1', 'center');
+        }
+
+        // Interior vector illustration
+        if (isEgg) {
+          drawTile07EasterEgg(tw, th, sec);
+        } else {
+          drawTileScene(tile, tw, th, sec);
+        }
+
+        // Bottom label bar inside tile
+        ctx.fillStyle = isEgg && sec >= 6.0 ? '#FEF3C7' : '#FFFFFF';
+        ctx.beginPath();
+        ctx.roundRect(2, th - 40, tw - 4, 38, [0, 0, 16, 16]);
+        ctx.fill();
+
+        ctx.strokeStyle = isEgg && sec >= 6.0 ? '#FCD34D' : '#DBEAFE';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(2, th - 40);
+        ctx.lineTo(tw - 2, th - 40);
+        ctx.stroke();
+
+        txt(
+          isEgg ? '工位00号 · 疑似离线摸鱼' : tile.label,
+          tw / 2,
+          th - 14,
+          18,
+          900,
+          isEgg && sec >= 6.0 ? '#B45309' : '#1E3A5F',
+          'center'
+        );
+
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // Bright clean sky background (y=900..1080 clear for subtitles)
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#EDF7FF');
+        bg.addColorStop(0.55, '#E2F1FC');
+        bg.addColorStop(1, '#F8FAFC');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= H; gy += 64) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        // Header Banner (y = 55..140)
+        const hx = 190, hy = 55, hw = 1540, hh = 85;
+        ctx.shadowColor = 'rgba(14, 116, 144, 0.10)';
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = '#F4FAFF';
+        rrect(hx, hy, hw, hh, 22);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#BAE6FD';
+        ctx.lineWidth = 2.5;
+        rrect(hx, hy, hw, hh, 22);
+        ctx.stroke();
+
+        // Level pill
+        const lvlGrad = ctx.createLinearGradient(hx + 22, hy + 18, hx + 168, hy + 68);
+        lvlGrad.addColorStop(0, '#0284C7');
+        lvlGrad.addColorStop(1, '#0EA5E9');
+        ctx.fillStyle = lvlGrad;
+        rrect(hx + 22, hy + 18, 152, 48, 14);
+        ctx.fill();
+        txt('第2关 / 3', hx + 98, hy + 50, 22, 900, '#FFFFFF', 'center');
+
+        // Main Header Title
+        txt('第2关 · 九宫格验证码：请选出所有「下班真不看消息」的人', hx + 196, hy + 53, 30, 900, '#1E3A5F', 'left');
+
+        // Right scan status pill
+        const scanning = sec >= 3.6 && sec < 6.2;
+        const found = sec >= 6.2;
+        const statusBg = found ? '#FFE4E6' : (scanning ? '#CFFAFE' : '#E0F2FE');
+        const statusStroke = found ? '#FB7185' : (scanning ? '#06B6D4' : '#7DD3FC');
+        const statusCol = found ? '#BE123C' : (scanning ? '#0E7490' : '#0369A1');
+        const statusTxt = found ? '异常锁定: 第7格' : (scanning ? '全图扫描中…' : '待扫描 9 宫格');
+
+        ctx.fillStyle = statusBg;
+        rrect(hx + hw - 246, hy + 19, 224, 46, 14);
+        ctx.fill();
+        ctx.strokeStyle = statusStroke;
+        ctx.lineWidth = 2;
+        rrect(hx + hw - 246, hy + 19, 224, 46, 14);
+        ctx.stroke();
+        txt(statusTxt, hx + hw - 134, hy + 49, 20, 900, statusCol, 'center');
+
+        // Centered 3x3 Tile Grid Container (y = 165..865, strictly above y = 890)
+        const gx = 420, gy = 165, gw = 1080, gh = 700;
+        ctx.shadowColor = 'rgba(14, 116, 144, 0.12)';
+        ctx.shadowBlur = 28;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = '#F4FAFF';
+        rrect(gx, gy, gw, gh, 26);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#BAE6FD';
+        ctx.lineWidth = 2.5;
+        rrect(gx, gy, gw, gh, 26);
+        ctx.stroke();
+
+        const tileW = 326, tileH = 208, gapX = 24, gapY = 18;
+        const x0 = gx + 27, y0 = gy + 20;
+
+        // Draw all 9 tiles (staggered finish by 2.8s)
+        TILES.forEach((tile, idx) => {
+          const row = Math.floor(idx / 3);
+          const col = idx % 3;
+          const tx = x0 + col * (tileW + gapX);
+          const ty = y0 + row * (tileH + gapY);
+
+          const startT = idx * 0.27;
+          const appear = idx === 0 ? Math.max(0.75, ease(sec / 0.35)) : ease((sec - startT) / 0.42);
+          if (appear <= 0.01) return;
+
+          const s = 0.88 + 0.12 * appear;
+          ctx.save();
+          ctx.globalAlpha = appear;
+          ctx.translate(tx + tileW / 2, ty + tileH / 2);
+          ctx.scale(s, s);
+          ctx.translate(-(tx + tileW / 2), -(ty + tileH / 2));
+          drawSingleTile(tile, idx, tx, ty, tileW, tileH, sec, false);
+          ctx.restore();
+        });
+
+        // Cyan Scanner Sweep (3.6s .. 6.0s)
+        if (sec >= 3.6 && sec <= 6.1) {
+          const scanP = clamp01((sec - 3.6) / 2.2);
+          const sy = y0 + scanP * (tileH * 3 + gapY * 2);
+
+          ctx.save();
+          rrect(gx + 14, gy + 12, gw - 28, gh - 24, 18);
+          ctx.clip();
+
+          const trail = ctx.createLinearGradient(0, sy - 76, 0, sy + 12);
+          trail.addColorStop(0, 'rgba(6, 182, 212, 0)');
+          trail.addColorStop(0.85, 'rgba(6, 182, 212, 0.28)');
+          trail.addColorStop(1, 'rgba(34, 211, 238, 0.55)');
+          ctx.fillStyle = trail;
+          ctx.fillRect(x0 - 10, sy - 76, tileW * 3 + gapX * 2 + 20, 88);
+
+          ctx.strokeStyle = '#06B6D4';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(x0 - 12, sy);
+          ctx.lineTo(x0 + tileW * 3 + gapX * 2 + 12, sy);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        // Zoom & Highlight Tile #07 (Row 3 Col 1) at 6.2s .. 10.5s
+        if (sec >= 6.2) {
+          const zoomP = ease((sec - 6.2) / 0.58);
+          // Soft bright veil over background tiles
+          ctx.save();
+          ctx.fillStyle = `rgba(237, 247, 255, ${(0.70 * zoomP).toFixed(3)})`;
+          rrect(gx + 2, gy + 2, gw - 4, gh - 4, 24);
+          ctx.fill();
+          ctx.restore();
+
+          // Original Tile #07 slot: (x0, y0 + 2*(tileH+gapY)) -> (447, 637)
+          const origX = x0, origY = y0 + 2 * (tileH + gapY);
+          const origCX = origX + tileW / 2, origCY = origY + tileH / 2;
+
+          // Target zoomed center inside grid area so bottom stays <= 800 (strictly < 890)
+          const targetCX = gx + gw / 2; // 960
+          const targetCY = gy + 360;    // 525
+          const curCX = origCX + (targetCX - origCX) * zoomP;
+          const curCY = origCY + (targetCY - origCY) * zoomP;
+          const curScale = 1 + 0.92 * zoomP; // Zooms up to 1.92x -> 626 x 399, y=325..724!
+
+          // Dashed origin anchor box at Row 3 Col 1
+          ctx.save();
+          ctx.strokeStyle = '#F59E0B';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          rrect(origX, origY, tileW, tileH, 18);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          txt('ROW 3 · COL 1 (#07)', origCX, origCY + 8, 18, 900, '#D97706', 'center');
+          ctx.restore();
+
+          // Zoomed Tile #07 rendered crisply with vector scaling
+          ctx.save();
+          ctx.translate(curCX, curCY);
+          ctx.scale(curScale, curScale);
+          ctx.translate(-tileW / 2, -tileH / 2);
+
+          ctx.shadowColor = 'rgba(225, 29, 72, 0.22)';
+          ctx.shadowBlur = 30;
+          ctx.shadowOffsetY = 12;
+          drawSingleTile(TILES[6], 6, 0, 0, tileW, tileH, sec, true);
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+
+          ctx.restore();
+
+          // Alarm badge snaps onto zoomed Tile #07 at 7.2s: "异常打卡记录 · 疑似卧底!"
+          if (sec >= 7.2) {
+            const snap = easeOutBack((sec - 7.2) / 0.35);
+            const pulse = 0.5 + 0.5 * Math.sin(sec * 9.5);
+            const bx = curCX + 140;
+            const by = curCY - (tileH * curScale) / 2 - 12;
+
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(-0.03);
+            ctx.scale(snap, snap);
+
+            ctx.shadowColor = 'rgba(225, 29, 72, 0.25)';
+            ctx.shadowBlur = 16;
+            ctx.shadowOffsetY = 6;
+            const bGrad = ctx.createLinearGradient(-185, -28, 185, 28);
+            bGrad.addColorStop(0, '#E11D48');
+            bGrad.addColorStop(1, '#F97316');
+            ctx.fillStyle = bGrad;
+            rrect(-185, -28, 370, 56, 16);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(0.75 + 0.25 * pulse).toFixed(3)})`;
+            ctx.lineWidth = 2.5;
+            rrect(-185, -28, 370, 56, 16);
+            ctx.stroke();
+
+            // Exclamation circle icon
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath();
+            ctx.arc(-150, 0, 14, 0, Math.PI * 2);
+            ctx.fill();
+            txt('!', -150, 7, 20, 900, '#BE123C', 'center');
+
+            txt('异常打卡记录 · 疑似卧底!', 16, 9, 23, 900, '#FFFFFF', 'center');
+            ctx.restore();
+          }
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>

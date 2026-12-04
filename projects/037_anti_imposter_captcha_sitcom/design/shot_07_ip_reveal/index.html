@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep037 Shot 07 — 【后台 IP 与工位日志反转庭】</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #edf7ff; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080" aria-label="后台IP与工位日志反转庭取证面板"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 7.5;
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function ease(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function easeOutBack(x) {
+        const t = clamp01(x);
+        const c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+
+      function rrect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawRouterNode(x, y, w, h, title, sub, active, highlight) {
+        ctx.save();
+        ctx.fillStyle = highlight ? '#FFFBEB' : (active ? '#ECFDF5' : '#FFFFFF');
+        rrect(x, y, w, h, 18);
+        ctx.fill();
+
+        ctx.strokeStyle = highlight ? '#F59E0B' : (active ? '#10B981' : '#CBD5E1');
+        ctx.lineWidth = highlight ? 3.5 : (active ? 2.8 : 2);
+        rrect(x, y, w, h, 18);
+        ctx.stroke();
+
+        // Top icon bar
+        ctx.fillStyle = highlight ? '#FEF3C7' : (active ? '#D1FAE5' : '#F1F5F9');
+        rrect(x + 16, y + 14, w - 32, 34, 10);
+        ctx.fill();
+        txt(title, x + w / 2, y + 37, 17, 900, highlight ? '#B45309' : (active ? '#047857' : '#64748B'), 'center');
+
+        txt(sub, x + w / 2, y + 84, highlight ? 23 : 19, 900, highlight ? '#1E3A5F' : '#1E3A5F', 'center');
+        ctx.restore();
+      }
+
+      function drawMagnifierScene(cx, cy, sec) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Handle
+        ctx.strokeStyle = '#D97706';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(52, 52);
+        ctx.lineTo(94, 94);
+        ctx.stroke();
+
+        // Glass outer ring
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(0, 0, 78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#10B981';
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        // Inner amber circle
+        ctx.fillStyle = '#FFFBEB';
+        ctx.beginPath();
+        ctx.arc(0, 0, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute mini boss mug + 24G chip inside magnifier
+        ctx.fillStyle = '#F59E0B';
+        rrect(-42, -38, 84, 24, 8);
+        ctx.fill();
+        txt('24G RAM', 0, -20, 14, 900, '#FFFFFF', 'center');
+
+        txt('工位 00 号', 0, 18, 22, 900, '#1E3A5F', 'center');
+
+        const pulse = 0.5 + 0.5 * Math.sin(sec * 7);
+        ctx.fillStyle = `rgba(16, 185, 129, ${(0.18 + 0.14 * pulse).toFixed(3)})`;
+        rrect(-46, 28, 92, 22, 8);
+        ctx.fill();
+        txt('HUMAN BOSS', 0, 43, 12, 900, '#047857', 'center');
+
+        ctx.restore();
+      }
+
+      function draw(t) {
+        const sec = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+        // High-key bright sky/mint background (y = 900..1080 completely clear for subtitles)
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#EDF7FF');
+        bg.addColorStop(0.5, '#ECFDF5');
+        bg.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= W; gx += 64) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+        }
+        for (let gy = 0; gy <= H; gy += 64) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+        }
+
+        // Main Amber-Emerald Contrast Card (y = 55..875)
+        const cx = 120, cy = 55, cw = 1680, ch = 820;
+        ctx.shadowColor = 'rgba(5, 150, 105, 0.12)';
+        ctx.shadowBlur = 28;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = '#F8FAFC';
+        rrect(cx, cy, cw, ch, 28);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = '#6EE7B7';
+        ctx.lineWidth = 3;
+        rrect(cx, cy, cw, ch, 28);
+        ctx.stroke();
+
+        // Top Header Strip (y = 55..138)
+        const hdrGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + 84);
+        hdrGrad.addColorStop(0, '#ECFDF5');
+        hdrGrad.addColorStop(0.55, '#FEF3C7');
+        hdrGrad.addColorStop(1, '#FFFBEB');
+        ctx.fillStyle = hdrGrad;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, 84, [28, 28, 0, 0]);
+        ctx.fill();
+
+        ctx.strokeStyle = '#A7F3D0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + 84);
+        ctx.lineTo(cx + cw, cy + 84);
+        ctx.stroke();
+
+        // Emerald badge
+        ctx.fillStyle = '#059669';
+        rrect(cx + 34, cy + 18, 292, 48, 24);
+        ctx.fill();
+        txt('系统审讯AI · 反转证据链', cx + 180, cy + 50, 21, 900, '#FFFFFF', 'center');
+
+        txt('后台 IP 与工位日志反转庭', cx + 350, cy + 54, 33, 900, '#1E3A5F', 'left');
+
+        // Dynamic Phase Badge
+        const phaseTxt = sec < 2.5 ? 'STEP 1 · 链路逆向追踪' : (sec < 5.0 ? 'STEP 2 · 放大提取日志' : 'STEP 3 · 真相大白结案!');
+        ctx.fillStyle = sec >= 5.0 ? '#F59E0B' : '#FFFFFF';
+        rrect(cx + cw - 344, cy + 18, 310, 48, 16);
+        ctx.fill();
+        ctx.strokeStyle = sec >= 5.0 ? '#D97706' : '#10B981';
+        ctx.lineWidth = 2;
+        rrect(cx + cw - 344, cy + 18, 310, 48, 16);
+        ctx.stroke();
+        txt(phaseTxt, cx + cw - 189, cy + 50, 20, 900, sec >= 5.0 ? '#FFFFFF' : '#047857', 'center');
+
+        // ================= PHASE 1 (0.0 - 2.5s): Network Packet Trace =================
+        const p1Y = cy + 102, p1H = 216;
+        ctx.fillStyle = '#FFFFFF';
+        rrect(cx + 34, p1Y, cw - 68, p1H, 22);
+        ctx.fill();
+        ctx.strokeStyle = '#A7F3D0';
+        ctx.lineWidth = 2;
+        rrect(cx + 34, p1Y, cw - 68, p1H, 22);
+        ctx.stroke();
+
+        txt('网络心跳包溯源拓扑（02:58 AM 真人类心跳包 → 路由器跃点追踪）', cx + 62, p1Y + 38, 22, 900, '#047857', 'left');
+
+        const traceProg = ease((sec - 0.15) / 2.0); // 0 -> 1 across 0.15s..2.15s
+        const nodeY = p1Y + 62, nodeH = 124;
+
+        // Dashed path connecting nodes
+        const lineY = nodeY + nodeH / 2;
+        const startX = cx + 210, endX = cx + cw - 240;
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 5;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.moveTo(startX, lineY);
+        ctx.lineTo(endX, lineY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Active emerald progress trace line
+        ctx.strokeStyle = '#10B981';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(startX, lineY);
+        ctx.lineTo(startX + (endX - startX) * traceProg, lineY);
+        ctx.stroke();
+
+        // 4 Router / Target Nodes
+        drawRouterNode(cx + 58, nodeY, 326, nodeH, '异常心跳源', '02:58 AM 真人类心跳包', traceProg > 0.02, false);
+        drawRouterNode(cx + 434, nodeY, 270, nodeH, 'ROUTER HOP 1', '10.37.0.1 · 核心网关', traceProg >= 0.35, false);
+        drawRouterNode(cx + 754, nodeY, 270, nodeH, 'ROUTER HOP 2', 'SW-00 · 内网专线', traceProg >= 0.68, false);
+
+        const targetLocked = traceProg >= 0.95;
+        drawRouterNode(cx + 1074, nodeY, 514, nodeH, 'LOCKED TARGET · 第2关第7格', 'Tile #07 → 工位 00 号', targetLocked, targetLocked);
+
+        // Animated gliding packet pill during trace
+        if (sec <= 2.55) {
+          const px = startX + (endX - startX) * traceProg;
+          ctx.save();
+          ctx.translate(px, nodeY - 12);
+          ctx.fillStyle = '#F59E0B';
+          rrect(-118, -16, 236, 30, 15);
+          ctx.fill();
+          txt('02:58 AM 真人类心跳包', 0, 5, 15, 900, '#FFFFFF', 'center');
+          ctx.restore();
+        } else {
+          // Locked badge on Target Node
+          ctx.fillStyle = '#059669';
+          rrect(cx + 1230, nodeY - 14, 204, 28, 14);
+          ctx.fill();
+          txt('链路已直连工位 00 号!', cx + 1332, nodeY + 6, 15, 900, '#FFFFFF', 'center');
+        }
+
+        // ================= PHASE 2 (2.5 - 5.0s): Magnifying Zoom Audit Panel =================
+        const p2Y = p1Y + p1H + 18, p2H = 290;
+        const zoomIn = sec < 2.5 ? 0 : easeOutBack((sec - 2.5) / 0.5);
+
+        ctx.fillStyle = sec >= 2.5 ? '#FFFBEB' : '#F1F5F9';
+        rrect(cx + 34, p2Y, cw - 68, p2H, 22);
+        ctx.fill();
+        ctx.strokeStyle = sec >= 2.5 ? '#F59E0B' : '#CBD5E1';
+        ctx.lineWidth = sec >= 2.5 ? 3 : 2;
+        rrect(cx + 34, p2Y, cw - 68, p2H, 22);
+        ctx.stroke();
+
+        if (sec < 2.5) {
+          txt('正在调用后台日志放大镜，解析 Tile #07 物理工位身份…', cx + cw / 2, p2Y + p2H / 2 + 10, 26, 800, '#64748B', 'center');
+        } else {
+          ctx.save();
+          const sc = 0.92 + 0.08 * clamp01(zoomIn);
+          ctx.translate(cx + cw / 2, p2Y + p2H / 2);
+          ctx.scale(sc, sc);
+          ctx.translate(-(cx + cw / 2), -(p2Y + p2H / 2));
+
+          // Magnifier on left
+          drawMagnifierScene(cx + 210, p2Y + 138, sec);
+
+          // Audit Log Card on right
+          const ax = cx + 362, ay = p2Y + 22, aw = cw - 424, ah = p2H - 44;
+          ctx.fillStyle = '#FFFFFF';
+          rrect(ax, ay, aw, ah, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 2.5;
+          rrect(ax, ay, aw, ah, 18);
+          ctx.stroke();
+
+          // Emerald-amber top bar inside audit log
+          ctx.fillStyle = '#ECFDF5';
+          rrect(ax + 18, ay + 16, aw - 36, 40, 10);
+          ctx.fill();
+          txt('放大提取原始后台审计日志 · AUDIT TRACE #00-48H', ax + 36, ay + 43, 19, 900, '#047857', 'left');
+          txt('真实性校验：100% 原始硬件签名', ax + aw - 36, ay + 43, 18, 800, '#D97706', 'right');
+
+          // Key Field 1 (2.9s)
+          const f1 = ease((sec - 2.8) / 0.4);
+          if (f1 > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = f1;
+            ctx.fillStyle = '#FEF3C7';
+            rrect(ax + 24, ay + 72, aw - 48, 62, 12);
+            ctx.fill();
+            txt('发件人：工位00号 · 24G内存人类老板', ax + 46, ay + 115, 33, 900, '#1E3A5F', 'left');
+
+            // Hardware badge on right
+            ctx.fillStyle = '#F59E0B';
+            rrect(ax + aw - 220, ay + 84, 174, 38, 10);
+            ctx.fill();
+            txt('老板本尊 · 实锤', ax + aw - 133, ay + 110, 18, 900, '#FFFFFF', 'center');
+            ctx.restore();
+          }
+
+          // Key Field 2 (3.5s)
+          const f2 = ease((sec - 3.4) / 0.4);
+          if (f2 > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = f2;
+            ctx.fillStyle = '#ECFDF5';
+            rrect(ax + 24, ay + 146, aw - 48, 62, 12);
+            ctx.fill();
+
+            // Generic video-play icon
+            ctx.fillStyle = '#10B981';
+            rrect(ax + 44, ay + 161, 36, 30, 8);
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.moveTo(ax + 58, ay + 169);
+            ctx.lineTo(ax + 70, ay + 176);
+            ctx.lineTo(ax + 58, ay + 183);
+            ctx.closePath();
+            ctx.fill();
+
+            txt('活动轨迹：连续躺平刷B站 48小时', ax + 96, ay + 188, 33, 900, '#047857', 'left');
+
+            // 48h streak pill
+            ctx.fillStyle = '#10B981';
+            rrect(ax + aw - 220, ay + 158, 174, 38, 10);
+            ctx.fill();
+            txt('摸鱼日志重合 100%', ax + aw - 133, ay + 184, 17, 900, '#FFFFFF', 'center');
+            ctx.restore();
+          }
+
+          // Forensic note (4.1s)
+          const f3 = ease((sec - 4.0) / 0.4);
+          if (f3 > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = f3;
+            txt('证据比对：大肥鱼回复中的「充气质、关东煮、已读乱回」全部习得自上述 48 小时老板日志！', ax + 32, ay + 234, 19, 800, '#475569', 'left');
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+
+        // ================= PHASE 3 (5.0 - 7.5s): Verdict Stamp Slams Across Panel =================
+        const p3Y = p2Y + p2H + 18, p3H = 152;
+        if (sec < 5.0) {
+          ctx.fillStyle = '#FFFFFF';
+          rrect(cx + 34, p3Y, cw - 68, p3H, 22);
+          ctx.fill();
+          ctx.strokeStyle = '#A7F3D0';
+          ctx.setLineDash([8, 6]);
+          ctx.lineWidth = 2.5;
+          rrect(cx + 34, p3Y, cw - 68, p3H, 22);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          txt('正在汇总反转庭终审判决书…', cx + cw / 2, p3Y + 86, 28, 800, '#047857', 'center');
+        } else {
+          const slam = easeOutBack((sec - 5.0) / 0.36);
+          const scaleSlam = 1.18 - 0.18 * slam;
+          const pulse = 0.5 + 0.5 * Math.sin(sec * 8.0);
+
+          ctx.save();
+          ctx.translate(cx + cw / 2, p3Y + p3H / 2);
+          ctx.scale(scaleSlam, scaleSlam);
+          ctx.translate(-(cx + cw / 2), -(p3Y + p3H / 2));
+
+          const vGrad = ctx.createLinearGradient(cx + 34, p3Y, cx + cw - 34, p3Y + p3H);
+          vGrad.addColorStop(0, '#059669');
+          vGrad.addColorStop(0.55, '#10B981');
+          vGrad.addColorStop(1, '#F59E0B');
+          ctx.fillStyle = vGrad;
+          rrect(cx + 34, p3Y, cw - 68, p3H, 24);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.75 + 0.25 * pulse).toFixed(3)})`;
+          ctx.lineWidth = 3.5;
+          rrect(cx + 42, p3Y + 8, cw - 84, p3H - 16, 18);
+          ctx.stroke();
+
+          // Top small stamp pill
+          ctx.fillStyle = '#FEF08A';
+          rrect(cx + 70, p3Y + 22, 220, 34, 17);
+          ctx.fill();
+          txt('终审反转结案 · VERDICT', cx + 180, p3Y + 45, 16, 900, '#B45309', 'center');
+
+          txt('真相大白：大肥鱼只是学会了老板的摸鱼日志！', cx + 70, p3Y + 114, 42, 900, '#FFFFFF', 'left');
+
+          // Slammed rotating approval seal on the right
+          ctx.save();
+          ctx.translate(cx + cw - 196, p3Y + p3H / 2);
+          ctx.rotate(-0.10);
+          ctx.fillStyle = '#FFFBEB';
+          rrect(-128, -42, 256, 84, 16);
+          ctx.fill();
+          ctx.strokeStyle = '#D97706';
+          ctx.lineWidth = 4;
+          rrect(-128, -42, 256, 84, 16);
+          ctx.stroke();
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          rrect(-120, -34, 240, 68, 12);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          txt('AI 冤案平反!', 0, -4, 24, 900, '#059669', 'center');
+          txt('老板工位00号实锤', 0, 24, 17, 900, '#B45309', 'center');
+          ctx.restore();
+
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCards = { duration: DURATION, draw };
+      window.motionCardsReady = (async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        draw(0);
+      })();
+    })();
+  </script>
+</body>
+</html>
