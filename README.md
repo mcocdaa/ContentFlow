@@ -2,7 +2,7 @@
 
 # ContentFlow
 
-**Decoupled 3-layer holographic video & multi-channel content studio for AI figurine tutorials.**
+**Hybrid AI video + 60FPS HTML5 Canvas production studio and Bilibili growth-ops toolkit.**
 
 [![Family: *Flow](https://img.shields.io/badge/Family-*Flow-6366f1?style=flat-square)](https://github.com/mcocdaa/ContentFlow)
 [![CI](https://img.shields.io/github/actions/workflow/status/mcocdaa/ContentFlow/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/mcocdaa/ContentFlow/actions)
@@ -20,91 +20,89 @@
 
 ## ✨ Highlights
 
-- **3-Layer Decoupled Visual Compositing**: Strictly separates `Z=0` 3D Studio Stage, `Z=1` HTML-rendered Holographic Whiteboard (`1920x1080` crisp text/charts), and `Z=2` Rembg Alpha Figurine Cutout—eliminating AI text garbling and character occlusion.
-- **Central Character Asset Library (`library/`)**: Catalogs reusable 3D figurine characters, master reference sheets, and multi-emotion pose cutouts (`teaching`, `warning`, `proud`, `pointing`) across projects.
-- **Multi-Channel Copywriting & Inline-CSS HTML Formatter**: Generates publication-ready copy for WeChat Official Accounts, Xiaohongshu, Zhihu, V2EX, and release notes, with an XSS-safe inline-CSS HTML formatter (`core/html_formatter.py`).
-- **Built-in Studio WebUI & Canonical HTTP API**: Follows the *"Human via UI, AI via API, Single Canonical API"* architecture (`python3 cli.py serve`) powered purely by Python's standard library.
-- **50x Faster FFmpeg + MoneyPrinterTurbo 1080P Rendering**: Pre-converts static scene slides into hardware-accelerated MP4 streams via FFmpeg before invoking MoneyPrinterTurbo with Edge-TTS/Seed-TTS voiceover and frame-accurate subtitles.
+- **Hybrid AI Video × 60FPS HTML5 Canvas Pipeline**: Combines tiered cloud video/image generation (Zhipu BigModel `glm-image` / `cogvideox-3` / `cogvideox-flash`, Kling flagship `kling-image-v3_0_omni` & `kling-video-v4_0`, DashScope/Yike Wanx) with deterministic `1920×1080 @ 60fps` HTML5 Canvas motion cards (`scripts/render_motion_cards.cjs`)—eliminating AI text garbling while keeping episode production low-cost.
+- **O(1) Memory 60FPS Stream Assembly & Cover Engine**: `core/episode_assembler.py` stitches multi-act AI clips and 60FPS Canvas renders through a bounded two-frame sliding window (`<45 MiB` peak frame buffer) with per-act duration clamping and `-14 LUFS` stereo `48kHz AAC` mastering; `core/cover_designer.py` builds high-luminance `16:9` (`vivid_scene` / `tech_split`) and `4:3` safe-crop covers.
+- **100-Point Objective Quality Gate & 9:16 Vertical Exporter**: `core/quality_gate.py` enforces duration (`>=60s`), `1080p60 bt709` spec, loudness, cover luminance (`dark <20%`), novelty, and `GB 45438-2025` compliance; `core/vertical_exporter.py` converts mastered episodes into `1080×1920 @ 60fps` vertical promo clips.
+- **End-to-End Bilibili Growth Ops & Trial Evaluation**: Built-in small-account dark-horse radar (`breakout-radar`), `upper.top` pin verifier (`sync-pins`), Space Series / Official Season sync (`sync-collections`), T+24h/72h free-trial evaluator (`evaluate-trials`), and unified safe-by-default daily ops (`daily-ops`).
+- **Compliance & Zero-PII by Design**: Enforces `GB 45438-2025` AIGC declarations, Bilibili native AI disclosure (`含AI生成内容`), open-source CJK typography (`Noto Sans CJK SC`), zero `@user` spam, and `0700`/`0600` credential isolation under `~/.contentflow/accounts/` with redacted telemetry snapshots and submission receipts.
+- **Pluggable `StudioPack` & Canonical HTTP API**: Keeps the open-source engine cleanly decoupled from channel-specific persona packs (`core/studio_pack.py`), alongside a zero-dependency standard-library Studio WebUI & HTTP JSON API (`cli.py serve`).
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Launch Studio WebUI & Canonical API
-
 ```bash
 git clone https://github.com/mcocdaa/ContentFlow.git
 cd ContentFlow
-
-# Start the Studio WebUI and Canonical HTTP JSON API server
-python3 cli.py serve --port 8090
+python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
 ```
 
-Open **`http://127.0.0.1:8090`** in your browser to inspect pipeline readiness, browse the character asset library, initialize projects, and preview inline-CSS HTML boards.
-
-### 2. CLI 3-Step Workflow
+### 1. Research, Asset & Episode Production CLI
 
 ```bash
-# Step 1: Initialize a sequential project workspace (hybrid / 3d / keyframe / api)
-python3 cli.py init my_topic --mode hybrid
+# 1. Scan recent small-account dark-horse videos on Bilibili (Zero-PII)
+./.venv/bin/python cli.py breakout-radar --preset anime_short --max-age-days 90 --save
 
-# Step 2: Reuse a pre-cut figurine pose from the central character library
-python3 cli.py reuse-asset --project my_topic --char yorha_2b --pose teaching
+# 2. Fetch a 48kHz stereo BGM slice with auto-generated Credits attribution
+./.venv/bin/python cli.py fetch-bgm --query "无版权 轻快 BGM" --limit 8
 
-# Step 3: Format Markdown/script notes into standalone inline-CSS HTML for WeChat or Z=1 Whiteboards
-python3 cli.py format-html --input script.txt --output board.html
+# 3. Generate a Zhipu keyframe anchor and strip the corner AI badge (use --dry-run to estimate CNY cost)
+./.venv/bin/python cli.py generate-image --model glm-image --size 1728x960 \
+  --prompt "阳光明亮的现代校园天台动画场景" --normalize-1080p --clean-badge --output anchor.png
+
+# 4. Assemble multi-act AI clips + 60FPS HTML5 Canvas renders into 1080p60 bt709 (-14 LUFS)
+./.venv/bin/python cli.py assemble-episode --spec projects/<project_id>/episode_spec.json
+
+# 5. Render 16:9 + 4:3 high-CTR covers and run the 100-point Quality Gate (default threshold: 90, saves output/quality_check.json)
+./.venv/bin/python cli.py design-cover --project <project_id> --style auto
+./.venv/bin/python cli.py quality-check --project <project_id>
+
+# 6. Export a 9:16 (1080x1920 @ 60fps) vertical promo video
+./.venv/bin/python cli.py export-vertical --project <project_id>
 ```
 
-To generate full multi-channel copywriting and render the 1080P MP4 video end-to-end:
+### 2. Bilibili Publishing, Verification & Daily Growth Ops
+
+Credentials live outside the repository in `~/.contentflow/accounts/` (`0700` dir / `0600` files). All telemetry snapshots (`~/.contentflow/accounts/analytics/bilibili_latest.json`) and reconciliation receipts strip raw account identifiers (`uid`/`mid`/`uname`/cookies).
 
 ```bash
-python3 cli.py run-all --project my_topic --aspect 16:9 --voice zh-CN-YunxiNeural
+# Inspect redacted login status & QR login options
+./.venv/bin/python cli.py auth status
+./.venv/bin/python cli.py auth login --help
+
+# Stage or preview a Bilibili release (safe dry-run)
+./.venv/bin/python cli.py publish --project <project_id> --platforms bilibili --mode schedule --schedule-at 2026-12-16T18:30:00+08:00 --dry-run
+
+# Unified post-publish ops: analytics -> pin check -> Space Series / Season sync -> free-trial evaluation
+./.venv/bin/python cli.py daily-ops                 # safe read-only dry-run
+./.venv/bin/python cli.py daily-ops --apply         # execute live pin & collection sync
+
+# Individual operations commands
+./.venv/bin/python cli.py sync-pins --dry-run
+./.venv/bin/python cli.py sync-collections --inspect
+./.venv/bin/python cli.py evaluate-trials --tier charging_trial_free
 ```
 
-### 3. Bilibili publishing, credentials and analytics
-
-Preview how the publisher reads the category, tags and description from the episode Markdown. For scheduled AI videos, select the native AI declaration in Creator Center, then check the saved Beijing release time and review status. The guide includes a copy template and an offline preview command. [Scheduled releases and Creator Center verification (Chinese)](.agents/skills/bilibili-viral-studio/references/scheduled-release.md)
-
-Credentials are stored in `~/.contentflow/accounts/` with `0700` directory and `0600` file permissions. Strip account identifiers and credentials before saving submission receipts in the private production workspace.
-
-```bash
-# Inspect QR login and publishing options
-python3 cli.py auth login --help
-python3 cli.py publish --help
-
-# Inspect account engagement and category rankings
-python3 cli.py analytics --radar
-```
+For official Creator Center scheduled submission (`official_web_submit.cjs`), topic binding (`--topic`), and online readback verification (`schedule_after_queue.py`), see [Scheduled Releases & Creator Center Verification (Chinese)](.agents/skills/bilibili-viral-studio/references/scheduled-release.md). For interactive HTML5 Canvas card specs, see [HTML5 Motion Cards](library/motion_cards/README.md).
 
 ---
 
-## 🤖 AI & Headless API
+## 🤖 Studio WebUI & Canonical HTTP API
 
-AI agents and automation pipelines interact with the exact same `/api/v1/*` backend used by the Studio WebUI:
+Launch the zero-dependency standard-library WebUI and `/api/v1/*` JSON server:
 
 ```bash
-# 1. Inspect 3D / Keyframe / API pipeline readiness & video providers
-curl -s http://127.0.0.1:8090/api/v1/status | python3 -m json.tool
-
-# 2. Create a new project workspace headlessly
-curl -s -X POST http://127.0.0.1:8090/api/v1/projects \
-  -H "Content-Type: application/json" \
-  -d '{"project_name": "transformer_tutorial", "mode": "hybrid"}'
-
-# 3. Render Markdown into inline-CSS HTML via API
-curl -s -X POST http://127.0.0.1:8090/api/v1/format-html \
-  -H "Content-Type: application/json" \
-  -d '{"title": "Self-Attention Mechanics", "theme": "tech_blue", "text": "# Core Formula\n\n- **Query / Key / Value** projection"}'
+./.venv/bin/python cli.py serve --port 8090
 ```
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
 | `/api/v1/health` | `GET` | Service liveness & version check |
-| `/api/v1/status` | `GET` | Readiness of 3D Blender, ComfyUI Keyframe, and Seedance/Kling APIs |
-| `/api/v1/library/characters` | `GET` / `POST` | List or register reusable figurine characters & poses |
-| `/api/v1/projects` | `GET` / `POST` | List project asset counts or initialize a new project workspace |
-| `/api/v1/projects/{name}/reuse-asset` | `POST` | Import a character pose from `library/` into a project |
-| `/api/v1/format-html` | `POST` | Convert Markdown/text into inline-CSS HTML (`tech_blue` / `emerald`) |
+| `/api/v1/status` | `GET` | Workspace readiness & configured provider status |
+| `/api/v1/library/characters` | `GET` / `POST` | List or register reusable character assets & poses |
+| `/api/v1/projects` | `GET` / `POST` | List project workspaces or initialize a new project |
+| `/api/v1/projects/{name}/reuse-asset` | `POST` | Copy a registered character asset from `library/` into a project |
+| `/api/v1/format-html` | `POST` | Render Markdown/script notes into XSS-safe inline-CSS HTML |
 
 ---
 
@@ -112,24 +110,31 @@ curl -s -X POST http://127.0.0.1:8090/api/v1/format-html \
 
 ```text
 ContentFlow/
-├── cli.py                   # Unified CLI entry point (init, reuse-asset, format-html, run-all, auth, publish, analytics, serve)
-├── config/                  # Channel specs, voice presets, and global paths
+├── AGENTS.md                        # Always-loaded workspace rules & attention chain
+├── cli.py                           # Unified CLI (fetch-bgm, generate-image, assemble-episode, quality-check, export-vertical, breakout-radar, sync-pins, sync-collections, evaluate-trials, daily-ops, publish, serve)
+├── config/                          # Channel specs, voice presets, and global paths
 ├── core/
-│   ├── server.py            # Zero-dependency Canonical HTTP API & Studio WebUI
-│   ├── asset_library.py     # Central character & multi-pose asset registry
-│   ├── figure_orchestrator.py # 3D Blender / Keyframe / Seedance & Kling API pipeline router
-│   ├── video_api_router.py  # VolcEngine Seedance, Kling 3.0/4.0 CLI/JWT & MiniMax video router
-│   ├── auth_vault.py        # 0600-permissioned local session vault (~/.contentflow/) & QR login
-│   ├── publisher.py         # Bilibili UPOS chunked uploader, WeChat MP Draft Box & Advisor Receipts
-│   ├── analytics.py         # Autonomous Bilibili archive telemetry & trending track radar
-│   ├── html_formatter.py    # XSS-safe inline-CSS WeChat & Z=1 Whiteboard formatter
-│   ├── copywriting.py       # Multi-channel copy generator (WeChat, XHS, Zhihu, V2EX)
-│   ├── asset_builder.py     # Slide synthesizer & 50x faster FFmpeg image-to-MP4 converter
-│   └── video_engine.py      # Headless MoneyPrinterTurbo 1080P video & subtitle compositor
-├── library/                 # Reusable figurine master references, cutouts, and PMX/VMD assets
-├── projects/                # Sequential 00x_<topic> project workspaces
-├── docs/assets/             # Showcase GIFs and documentation media
-└── tests/                   # Pytest unit & canonical API integration test suite
+│   ├── cheap_video_providers.py     # Zhipu BigModel (glm-image / cogvideox-3 / flash), DashScope Wanx & Vidu adapters
+│   ├── video_api_router.py          # Tiered cloud video routing (Kling flagship CLI & multi-provider backends)
+│   ├── episode_assembler.py         # O(1) two-frame sliding-window 60FPS optical-flow assembler & -14 LUFS mastering
+│   ├── cover_designer.py            # High-luminance 16:9 vivid_scene / tech_split & 4:3 safe-crop cover engine
+│   ├── quality_gate.py              # 100-point objective VideoQualityGate (tech, audio, visual, cover, compliance)
+│   ├── vertical_exporter.py         # Data-driven 9:16 (1080x1920 @ 60fps) vertical promo exporter
+│   ├── bgm_hunter.py                # Bilibili WBI BGM hunter, 48kHz slice extractor & pitch-safe WSOLA mixer
+│   ├── breakout_radar.py            # Zero-PII small-account dark-horse radar & 20-char mobile title analyzer
+│   ├── trial_evaluator.py           # Zero-PII T+24h/T+72h L1/L2 free-trial series evaluator
+│   ├── collection_manager.py        # Idempotent Bilibili Official Season & Space Series manager
+│   ├── daily_ops.py                 # Unified daily post-publish ops orchestrator
+│   ├── publisher.py                 # Bilibili publisher, native AI disclosure, pin sync & PII redaction
+│   ├── analytics.py                 # Paginated Bilibili creator telemetry & redacted snapshot exporter
+│   ├── auth_vault.py                # 0600-permissioned local session vault (~/.contentflow/) & QR login
+│   ├── studio_pack.py               # Pluggable open-source / private channel persona & config loader
+│   └── server.py                    # Zero-dependency Studio WebUI & Canonical HTTP JSON API
+├── scripts/                         # HTML5 Canvas exporter (render_motion_cards.cjs) & flock daily-ops wrapper
+├── .agents/skills/                  # Domain SOPs (bilibili-viral-studio, viral-meme-innovation, bilibili-breakout-radar)
+├── docs/EVOLUTION_BACKLOG.md        # Living studio report, verified baseline & prioritized active queue
+├── library/                         # Reusable characters, HTML5 motion_cards, collections manifest & audience notes
+└── tests/                           # Offline Pytest unit & integration test suite
 ```
 
 ## 📄 License

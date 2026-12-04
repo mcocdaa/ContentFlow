@@ -1,6 +1,6 @@
 # Dual/Trio-AI Interactive Livestream Runbook (`DeepSeek 蓝色大肥鱼 × Gemini娘 × 弱音ハク`)
 
-> **三人铁三角完整 60 分钟节目单与晚间导流运营方案**：请参阅 [LIVE_PROGRAM_TRIO_SHOW.md](file:///home/mcocdaa/AI_CODE/ContentFlow/docs/LIVE_PROGRAM_TRIO_SHOW.md)（「18:30 投新片 + 19:00–20:00 三人直播接力」导流闭环、四段式节目单、`扣1/扣2/扣3` 实时投票条、涨粉庆祝横幅与 `LIVE_LLM_API_KEY` 接真大模型指南）。
+> **三人铁三角完整 60 分钟节目单与晚间导流运营方案**：请参阅 [LIVE_PROGRAM_TRIO_SHOW.md](LIVE_PROGRAM_TRIO_SHOW.md)（「18:30 投新片 + 19:00–20:00 三人直播接力」导流闭环、四段式节目单、`扣1/扣2/扣3` 实时投票条、涨粉庆祝横幅与 `LIVE_LLM_API_KEY` 接真大模型指南）。
 
 本手册面向 ContentFlow 工作室运营者，同时覆盖两种开播模式：
 1. **OBS 浏览器源模式（K7）**：适合需要人工画面微调与 OBS 本地监视的 1080P60 互动直播。
@@ -69,7 +69,7 @@ free -m
   --follower-goal 1000
 ```
 
-- **阵容与投票配置**：默认 `--cast trio` 启用三人铁三角舞台；如需切换经典双人布局，传入 `--cast dual`。通过 `--poll-topic` 与 `--poll-options` 可自定义右侧 `扣1/扣2/扣3` 实时弹幕投票议题与 2–3 个选项（详细 60 分钟节目单见 [LIVE_PROGRAM_TRIO_SHOW.md](file:///home/mcocdaa/AI_CODE/ContentFlow/docs/LIVE_PROGRAM_TRIO_SHOW.md)）。
+- **阵容与投票配置**：默认 `--cast trio` 启用三人铁三角舞台；如需切换经典双人布局，传入 `--cast dual`。通过 `--poll-topic` 与 `--poll-options` 可自定义右侧 `扣1/扣2/扣3` 实时弹幕投票议题与 2–3 个选项（详细 60 分钟节目单见 [LIVE_PROGRAM_TRIO_SHOW.md](LIVE_PROGRAM_TRIO_SHOW.md)）。
 
 - **若首次开播触发 `code=60024`（人脸验证）**：终端输出 `FACE_AUTH_REQUIRED` 并将二维码保存至 `output/live_face_auth_qr.png`。请使用 B 站手机客户端扫码完成官方人脸认证后，重新执行上述命令即可自动进入 `LIVE_STARTED` 推流状态。
 - **分区切换**：如需在「虚拟主播 → 虚拟日常」分区开播，将 `--area-id 1062` 改为 `--area-id 371`。
@@ -183,7 +183,7 @@ curl -s http://127.0.0.1:8765/api/status | python3 -m json.tool
 
 ## 6. 实战节目单计划（`15 → 1,000 粉` 60 分钟流程）
 
-> 完整版三人铁三角「18:30 投新片 + 19:00–20:00 直播接力」四段式节目单与高光闭环，请直接查阅 [LIVE_PROGRAM_TRIO_SHOW.md](file:///home/mcocdaa/AI_CODE/ContentFlow/docs/LIVE_PROGRAM_TRIO_SHOW.md)。下表保留双人轻量版对照参考：
+> 完整版三人铁三角「18:30 投新片 + 19:00–20:00 直播接力」四段式节目单与高光闭环，请直接查阅 [LIVE_PROGRAM_TRIO_SHOW.md](LIVE_PROGRAM_TRIO_SHOW.md)。下表保留双人轻量版对照参考：
 
 | 时段 | 环节主题 | 双 AI 互动设计 | 高光切片目标 |
 | --- | --- | --- | --- |
