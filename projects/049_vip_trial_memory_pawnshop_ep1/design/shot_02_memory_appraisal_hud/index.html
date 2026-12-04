@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep049 Shot 02 — 云端记忆估值天平与伴生密钥扫描大屏</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbf2; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.0;
+
+      const HIDDEN_LAYERS = [
+        {
+          tag: '伴生暗码 01',
+          name: '86 亿冷钱包 24 位最高主密钥',
+          detail: '十年前车库白板倒影自动编码 · 已随该 1 秒记忆物理隔离',
+          status: '已锁死',
+          accent: '#D97706',
+          bg: '#FFFBEB',
+          border: '#FBBF24',
+          start: 4.8,
+        },
+        {
+          tag: '伴生凭证 02',
+          name: '创始合伙人 49% 股权原始手写回执',
+          detail: '当年创业分红与股权回购原始见证帧 · 已触发公正存证',
+          status: '已存证',
+          accent: '#0D9488',
+          bg: '#F0FDFA',
+          border: '#5EEAD4',
+          start: 8.2,
+        },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawBrassScale(cx, cy, tilt, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        // Center pillar & base
+        ctx.beginPath();
+        ctx.moveTo(0, -16); ctx.lineTo(0, 18);
+        ctx.moveTo(-14, 18); ctx.lineTo(14, 18);
+        ctx.stroke();
+        // Tilting beam
+        ctx.save();
+        ctx.translate(0, -12);
+        ctx.rotate(tilt);
+        ctx.beginPath();
+        ctx.moveTo(-22, 0); ctx.lineTo(22, 0);
+        ctx.stroke();
+        // Pans
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-22, 0); ctx.lineTo(-27, 13); ctx.lineTo(-17, 13); ctx.closePath();
+        ctx.moveTo(22, 0); ctx.lineTo(17, 13); ctx.lineTo(27, 13); ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawMemoryOrb(cx, cy, r, t) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        // Rotating prism halo
+        ctx.save();
+        ctx.rotate(t * 0.9);
+        ctx.setLineDash([10, 9]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 14, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(13, 148, 136, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+
+        // Warm golden crystal sphere
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.12, 0, 0, r);
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.42, '#FDE68A');
+        grad.addColorStop(0.78, '#F59E0B');
+        grad.addColorStop(1, '#0D9488');
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+
+        // Inner time label
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 22px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('1.00s', 0, 1);
+        ctx.restore();
+      }
+
+      function drawVaultLock(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, -6, 8, Math.PI, 0);
+        ctx.stroke();
+        rrect(-12, -5, 24, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(0, 4, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBF2');
+        bg.addColorStop(0.5, '#FEF3C7');
+        bg.addColorStop(1, '#F0FDFA');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle sunlit glass vault lattice
+        const drift = (t * 12) % 72;
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = -72 + drift; x <= W; x += 72) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 72) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        // Top Header Bar
+        rrect(88, 36, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(180, 83, 9, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#D97706'; ctx.stroke();
+
+        rrect(116, 58, 356, 56, 16);
+        ctx.fillStyle = '#B45309'; ctx.fill();
+        txt('云端记忆估值天平', 294, 96, 30, '900', '#FFFFFF', 'center');
+        txt('典当 1.00 秒回忆即刻放款 ¥1 亿，伴生信息同步物理封存', 500, 98, 33, '900', '#0F172A');
+
+        // Left Card: Specimen Valuation & Payout
+        rrect(88, 160, 892, 622, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+
+        rrect(122, 188, 824, 68, 16);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        drawBrassScale(160, 222, Math.sin(t * 2.8) * 0.14, '#B45309');
+        txt('记忆样本 #M-2016-1018 · 估值结算', 202, 232, 27, '900', '#92400E');
+        txt('时长 1.00 秒', 924, 233, 26, '900', '#D97706', 'right');
+
+        // Specimen summary row
+        rrect(122, 276, 824, 114, 18);
+        ctx.fillStyle = '#FFFDF7'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#FDE68A'; ctx.stroke();
+        txt('典当内容：10 年前车库创业失败雨夜窘迫回忆', 150, 318, 27, '900', '#0F172A');
+        txt('原主周总自评：毫无价值的丢脸瞬间，拿走换现钱最划算', 150, 360, 22, '700', '#64748B');
+
+        // Emotional Purity Meter
+        const purityP = easeOutCubic((t - 0.6) / 2.2);
+        const purityVal = (99.4 * purityP).toFixed(1);
+        rrect(122, 408, 824, 108, 18);
+        ctx.fillStyle = '#F0FDFA'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#5EEAD4'; ctx.stroke();
+        txt('光学棱镜测得真实情感浓度', 150, 448, 24, '800', '#115E59');
+        txt(`${purityVal}%（稀缺级）`, 922, 450, 30, '900', '#0D9488', 'right');
+        rrect(150, 470, 768, 26, 13);
+        ctx.fillStyle = '#CCFBF1'; ctx.fill();
+        rrect(150, 470, Math.max(28, 768 * purityP), 26, 13);
+        const mGrad = ctx.createLinearGradient(150, 470, 918, 470);
+        mGrad.addColorStop(0, '#0D9488');
+        mGrad.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = mGrad; ctx.fill();
+
+        // Giant Payout Box
+        const payP = easeOutCubic((t - 1.4) / 2.4);
+        const payNum = Math.round(100000000 * payP);
+        rrect(122, 536, 824, 214, 22);
+        const payGrad = ctx.createLinearGradient(122, 536, 946, 750);
+        payGrad.addColorStop(0, '#B45309');
+        payGrad.addColorStop(1, '#0D9488');
+        ctx.fillStyle = payGrad; ctx.fill();
+        txt('云端记忆典当行 · 即刻核准估值放款', 534, 586, 25, '800', '#FEF08A', 'center');
+        txt(`¥${payNum.toLocaleString('en-US')}`, 534, 668, 66, '900', '#FFFFFF', 'center');
+        txt('现金抵用券已实时划入周总账户（条款同步生效）', 534, 718, 23, '700', '#CCFBF1', 'center');
+
+        // Right Card: Optical Prism Hidden Payload Decoder
+        rrect(1012, 160, 820, 622, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(13, 148, 136, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0D9488'; ctx.stroke();
+
+        rrect(1046, 188, 752, 68, 16);
+        ctx.fillStyle = '#F0FDFA'; ctx.fill();
+        drawVaultLock(1082, 222, '#0D9488');
+        txt('同帧伴生信息光学解码', 1114, 232, 27, '900', '#115E59');
+        txt('检出 2 项关键锁存', 1776, 233, 25, '900', '#D97706', 'right');
+
+        // Glowing Orb + Scan Status Strip
+        rrect(1046, 276, 752, 136, 20);
+        ctx.fillStyle = '#FFFBF2'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+        drawMemoryOrb(1126, 344, 42, t);
+        txt('样本水晶：#M-2016-1018 帧内细节', 1200, 326, 26, '900', '#0F172A');
+        txt('背景车库白板倒影 + 桌面手写约书已自动封印', 1200, 368, 22, '700', '#475569');
+
+        // Two Revealed Hidden Layers
+        HIDDEN_LAYERS.forEach((layer, idx) => {
+          const y = 432 + idx * 126;
+          const a = clamp01((t - layer.start) / 0.45);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.14, a);
+          rrect(1046, y, 752, 110, 18);
+          ctx.fillStyle = layer.bg; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = layer.border; ctx.stroke();
+
+          rrect(1070, y + 18, 152, 34, 11);
+          ctx.fillStyle = layer.accent; ctx.fill();
+          txt(layer.tag, 1146, y + 42, 20, '900', '#FFFFFF', 'center');
+
+          txt(layer.name, 1238, y + 45, 25, '900', '#0F172A');
+          txt(layer.detail, 1070, y + 86, 21, '700', '#475569');
+
+          rrect(1676, y + 16, 102, 36, 12);
+          ctx.fillStyle = '#FFFFFF'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = layer.border; ctx.stroke();
+          txt(layer.status, 1727, y + 42, 21, '900', layer.accent, 'center');
+          ctx.restore();
+        });
+
+        // Vault Password Lockout Warning Strip (y=688..754, inside card y=782)
+        const lockA = clamp01((t - 10.6) / 0.45);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.2, lockA);
+        rrect(1046, 688, 752, 66, 16);
+        ctx.fillStyle = '#FEF2F2'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F87171'; ctx.stroke();
+        txt('周总 86 亿主金库密码读取：空白（关联 1 秒记忆已归典当行）', 1422, 731, 24, '900', '#B91C1C', 'center');
+        ctx.restore();
+
+        // Bottom Danmaku CTA Bar strictly above y=890 safe zone (y=802..868)
+        const ctaAlpha = easeOutCubic((t - 2.0) / 0.6);
+        ctx.save();
+        ctx.globalAlpha = ctaAlpha;
+        rrect(88, 802, 1744, 66, 20);
+        ctx.fillStyle = '#78350F'; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FBBF24'; ctx.stroke();
+        txt('弹幕实话：给你 1 个亿，你愿意典当人生里最难忘的那 1 秒记忆吗？', 960, 846, 30, '900', '#FEF08A', 'center');
+        ctx.restore();
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

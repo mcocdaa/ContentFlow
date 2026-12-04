@@ -76,24 +76,43 @@ def main() -> None:
 
     if args.skip_watermark_crop or anchor_path.name.endswith("_clean.png"):
         clean_rgb = cv2.cvtColor(raw_1080, cv2.COLOR_BGR2RGB)
-        base = Image.fromarray(clean_rgb).convert("RGBA")
     else:
-        # Clean Zhipu glm-image bottom-right AI badge (y=984..1080, x=1716..1920) without cropping characters
+        # Clean Zhipu glm-image bottom-right AI badge (y=984..1080, x=1716..1920)
         br_mask = np.zeros((1080, 1920), dtype=np.uint8)
         br_mask[984:1080, 1716:1920] = 255
         clean_br = cv2.inpaint(raw_1080, br_mask, 5, cv2.INPAINT_TELEA)
-        base = Image.fromarray(cv2.cvtColor(clean_br, cv2.COLOR_BGR2RGB)).convert("RGBA")
+        clean_rgb = cv2.cvtColor(clean_br, cv2.COLOR_BGR2RGB)
+
+    # Shift characters +190px right so left 4:3-safe headline column (x=254..644) has ZERO face overlap,
+    # while both Master Sheng (x=650..1000) and Gu Chen (x=1200..1660) remain cleanly inside the 4:3 crop (240..1680).
+    shift_px = 190
+    shifted = np.empty_like(clean_rgb)
+    shifted[:, shift_px:] = clean_rgb[:, : 1920 - shift_px]
+    # Seamless mirrored sunlit marble-hall fill on the newly exposed far-left strip (x=0..190)
+    left_fill = np.fliplr(clean_rgb[:, :shift_px])
+    shifted[:, :shift_px] = left_fill
+    # Soft 24px feather across the mirror seam at x=shift_px
+    seam_w = 24
+    for dx in range(-seam_w // 2, seam_w // 2):
+        col = shift_px + dx
+        if 1 <= col < 1919:
+            alpha = (dx + seam_w // 2) / float(seam_w)
+            shifted[:, col] = (
+                (1.0 - alpha) * shifted[:, max(0, shift_px - seam_w // 2 - 1)].astype(np.float32)
+                + alpha * shifted[:, min(1919, shift_px + seam_w // 2)].astype(np.float32)
+            ).astype(np.uint8)
+    base = Image.fromarray(shifted).convert("RGBA")
 
     # Gentle left-side royal sapphire scrim preserving sunlit ivory-gold marble look (dark_ratio < 15%)
     scrim = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
     s_draw = ImageDraw.Draw(scrim)
-    for x in range(740):
-        alpha = int(round(90.0 * (1.0 - x / 740.0)))
+    for x in range(690):
+        alpha = int(round(82.0 * (1.0 - x / 690.0)))
         s_draw.line([(x, 0), (x, 1080)], fill=(18, 36, 74, alpha))
     base.alpha_composite(scrim)
 
     text_x = 254
-    max_text_w = 432  # x=254..686, strictly inside 4:3 safe margin (240..1680) and clear of right characters
+    max_text_w = 392  # x=254..646, strictly inside 4:3 safe margin (240..1680) and completely clear of both faces
 
     designer._draw_capsule_badge(
         base,

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep049 Shot 06 — 世界观机密档案 #01：5年前亲签的00号记忆碎片</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbf2; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.5;
+
+      const DOSSIER_ENTRIES = [
+        {
+          code: '典当品 #00 · 未命名金珀记忆碎片',
+          meta: '入库时间：5 年前典当行开业当日',
+          badge: '估值：∞',
+          detail: '封存于主柜顶层丝绒盒中，今日周总完成履约后首次自主泛起暖金涟漪',
+          accent: '#D97706',
+          bg: '#FFFBEB',
+          border: '#FBBF24',
+          start: 1.2,
+        },
+        {
+          code: '原始典当人签名：林惜（本人亲笔！）',
+          meta: '笔迹光学比对吻合度：99.98%',
+          badge: '本人亲签',
+          detail: '系统确认由店长林惜在 5 年前亲手自愿封存，但她本人对此毫无印象！',
+          accent: '#0D9488',
+          bg: '#F0FDFA',
+          border: '#5EEAD4',
+          start: 4.2,
+        },
+        {
+          code: '启封协议：集齐 7 枚高纯度命运回忆',
+          meta: '当前解锁刻度：1 / 7（周总回忆已点亮首枚）',
+          badge: '1 / 7',
+          detail: '每化解一段执念交易即点亮一枚星轨刻度，集满 7 枚方可读取 00 号真相',
+          accent: '#0284C7',
+          bg: '#F0F9FF',
+          border: '#38BDF8',
+          start: 7.2,
+        },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawQuillSealIcon(cx, cy, color) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-7, 6);
+        ctx.quadraticCurveTo(0, -10, 10, -8);
+        ctx.quadraticCurveTo(4, 2, -7, 6);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawMemoryVaultMatrix(cx, cy, radius, t) {
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Warm sunlit optical vault rings
+        const ringRadii = [radius * 0.42, radius * 0.72, radius];
+        ringRadii.forEach((rr, idx) => {
+          ctx.beginPath();
+          ctx.arc(0, 0, rr, 0, Math.PI * 2);
+          ctx.strokeStyle = idx === 2 ? 'rgba(217, 119, 6, 0.36)' : 'rgba(13, 148, 136, 0.24)';
+          ctx.lineWidth = idx === 2 ? 3 : 2;
+          ctx.stroke();
+        });
+
+        // Rotating dashed amber dial
+        ctx.save();
+        ctx.rotate(t * 0.55);
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.86, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.30)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // 7 Outer Memory Slots around center #00
+        const labels = ['01', '02', '03', '04', '05', '06', '07'];
+        const orbitR = radius * 0.78;
+        const pts = [];
+        for (let i = 0; i < 7; i++) {
+          const ang = -Math.PI / 2 + (i * Math.PI * 2) / 7;
+          pts.push([Math.cos(ang) * orbitR, Math.sin(ang) * orbitR]);
+        }
+
+        // Spokes from center #00 to 7 slots
+        pts.forEach(([px, py], i) => {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = i === 0 ? 'rgba(13, 148, 136, 0.55)' : 'rgba(148, 163, 184, 0.26)';
+          ctx.lineWidth = i === 0 ? 3.5 : 2;
+          ctx.stroke();
+        });
+
+        pts.forEach(([px, py], i) => {
+          const lit = i === 0;
+          const pulse = 1 + 0.14 * Math.sin(t * 4.5 - i * 0.8);
+          const col = lit ? '#0D9488' : '#94A3B8';
+
+          ctx.beginPath();
+          ctx.arc(px, py, (lit ? 25 : 19) * pulse, 0, Math.PI * 2);
+          ctx.fillStyle = lit ? 'rgba(13, 148, 136, 0.18)' : 'rgba(148, 163, 184, 0.10)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(px, py, lit ? 22 : 18, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '900 18px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labels[i], px, py + 1);
+        });
+
+        // Center #00 Golden Amber Orb (radius 62 — generous room, zero text clipping!)
+        const corePulse = 1 + 0.04 * Math.sin(t * 4.2);
+        ctx.save();
+        ctx.scale(corePulse, corePulse);
+        const cGrad = ctx.createRadialGradient(-16, -16, 8, 0, 0, 62);
+        cGrad.addColorStop(0, '#FFFBEB');
+        cGrad.addColorStop(0.55, '#FCD34D');
+        cGrad.addColorStop(1, '#D97706');
+        ctx.beginPath();
+        ctx.arc(0, 0, 62, 0, Math.PI * 2);
+        ctx.fillStyle = cGrad;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+
+        ctx.fillStyle = '#78350F';
+        ctx.font = '900 30px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('#00', 0, -8);
+        ctx.fillStyle = '#92400E';
+        ctx.font = '800 16px "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+        ctx.fillText('林惜亲签', 0, 22);
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBF2');
+        bg.addColorStop(0.5, '#F0FDFA');
+        bg.addColorStop(1, '#FEF3C7');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Clean drafting grid
+        ctx.strokeStyle = 'rgba(13, 148, 136, 0.06)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x <= W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        // Top Header Bar
+        rrect(88, 36, 1744, 100, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(13, 148, 136, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#0D9488'; ctx.stroke();
+
+        rrect(116, 58, 376, 56, 16);
+        ctx.fillStyle = '#0D9488'; ctx.fill();
+        txt('世界观机密档案 #01', 304, 96, 30, '900', '#FFFFFF', 'center');
+        txt('5 年前开业当日存入的「00 号记忆碎片」，竟是林惜自己典当的！', 520, 98, 32, '900', '#0F172A');
+
+        // Left Card: 7-Slot Vault Constellation (y=162..868, clear of y=900)
+        rrect(88, 162, 610, 706, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#5EEAD4'; ctx.stroke();
+
+        txt('主珍藏柜 · 00 号封印解锁矩阵', 393, 218, 29, '900', '#0F766E', 'center');
+        drawMemoryVaultMatrix(393, 470, 206, t);
+
+        rrect(126, 720, 534, 118, 20);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        txt('星轨共振进度（已点亮 1 / 7）', 393, 762, 24, '900', '#B45309', 'center');
+        txt('周总 1 秒回忆意外唤醒了 00 号记忆共振！', 393, 808, 24, '800', '#0F172A', 'center');
+
+        // Right Card: Dossier Entries + Handwritten Cliffhanger Note
+        rrect(730, 162, 1102, 706, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+
+        txt('第一季主线悬念 · 00 号碎片档案卷宗', 770, 218, 29, '900', '#0F172A');
+        txt('档案密级：S-00', 1790, 218, 24, '900', '#D97706', 'right');
+
+        DOSSIER_ENTRIES.forEach((entry, idx) => {
+          if (t < entry.start) return;
+          const p = easeOutCubic((t - entry.start) / 0.45);
+          const y = 246 + idx * 144;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - entry.start) / 0.25);
+          ctx.translate((1 - p) * 44, 0);
+
+          rrect(768, y, 1026, 126, 20);
+          ctx.fillStyle = entry.bg; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = entry.border; ctx.stroke();
+
+          txt(entry.code, 798, y + 46, 28, '900', entry.accent);
+          txt(entry.meta, 798, y + 82, 21, '700', '#475569');
+          txt(entry.detail, 798, y + 112, 22, '800', '#0F172A');
+
+          rrect(1602, y + 20, 166, 44, 14);
+          ctx.fillStyle = '#FFFFFF'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = entry.border; ctx.stroke();
+          txt(entry.badge, 1685, y + 51, 24, '900', entry.accent, 'center');
+          ctx.restore();
+        });
+
+        // Handwritten Cliffhanger Toast (y=684..838, well above y=900 safe zone!)
+        if (t >= 9.8) {
+          const mp = easeOutCubic((t - 9.8) / 0.55);
+          ctx.save();
+          ctx.globalAlpha = mp;
+          ctx.translate(0, (1 - mp) * 24);
+          rrect(768, 684, 1026, 154, 22);
+          ctx.fillStyle = '#78350F'; ctx.fill();
+          ctx.lineWidth = 4; ctx.strokeStyle = '#FBBF24'; ctx.stroke();
+
+          drawQuillSealIcon(818, 732, '#FEF08A');
+          txt('00 号水晶自动浮现手写留言 · 落款：5 年前的林惜', 854, 742, 26, '900', '#FEF08A');
+          txt('“如果你重新开启了这间典当行，千万别在集齐 7 枚前赎回 00 号——', 798, 788, 26, '800', '#FFFFFF');
+          txt(' 忘记那一天，才是保护所有人的唯一办法。”', 798, 824, 26, '900', '#99F6E4');
+          ctx.restore();
+        }
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ep049 Shot 07 — 1秒记忆估值挑战与第2集主线剧情投票</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fffbf2; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1920" height="1080"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const W = 1920, H = 1080, DURATION = 16.5;
+
+      const OPTIONS = [
+        {
+          key: 'A',
+          title: '追查 00 号亲笔签名，揭开 5 年前林惜封存的秘密',
+          sub: '逆向追踪典当行开业档案，还原店长自愿抹去的那一天',
+          pct: 0.48,
+          color: '#D97706',
+          bg: '#FFFBEB',
+          stroke: '#FBBF24',
+          start: 0.9,
+        },
+        {
+          key: 'B',
+          title: '迎来 2 号神秘客人：用全部童年快乐换一次回放',
+          sub: '新交易触发情感抉择，点亮主珍藏柜第 2 枚命运星轨刻度',
+          pct: 0.31,
+          color: '#0D9488',
+          bg: '#F0FDFA',
+          stroke: '#5EEAD4',
+          start: 2.5,
+        },
+        {
+          key: 'C',
+          title: '周总反手注资入伙，联手林惜寻找其余 6 枚记忆',
+          sub: '首富变身最强情报搭档，双人探寻全城高纯度记忆线索',
+          pct: 0.21,
+          color: '#0284C7',
+          bg: '#F0F9FF',
+          stroke: '#38BDF8',
+          start: 4.1,
+        },
+      ];
+
+      function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+      function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+      function txt(s, x, y, sz, w, c, align = 'left') {
+        ctx.fillStyle = c;
+        ctx.font = `${w} ${sz}px "Noto Sans CJK SC", "Noto Sans SC", sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(s, x, y);
+      }
+      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+      function drawMiniOrb(cx, cy, pulse) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(pulse, pulse);
+        const g = ctx.createRadialGradient(-6, -6, 3, 0, 0, 20);
+        g.addColorStop(0, '#FFFFFF');
+        g.addColorStop(0.5, '#FCD34D');
+        g.addColorStop(1, '#0D9488');
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function draw(t) {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#FFFBF2');
+        bg.addColorStop(0.55, '#FEF3C7');
+        bg.addColorStop(1, '#F0FDFA');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top Banner
+        rrect(88, 36, 1744, 104, 24);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(180, 83, 9, 0.12)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#D97706'; ctx.stroke();
+
+        rrect(118, 60, 356, 56, 16);
+        ctx.fillStyle = '#B45309'; ctx.fill();
+        txt('云端记忆典当行 · Ep1', 296, 99, 28, '900', '#FFFFFF', 'center');
+        txt('给你 1 亿你最想典当哪 1 秒？评论扣 A/B/C 投第 2 集主线', 502, 100, 33, '900', '#0F172A');
+
+        // Left: Vote Options (y=168..864, safely above y=900)
+        rrect(88, 168, 1126, 696, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FCD34D'; ctx.stroke();
+
+        txt('评论区扣 A / B / C，高票主线优先拍进第 2 集', 132, 226, 29, '800', '#92400E');
+
+        OPTIONS.forEach((op, i) => {
+          if (t < op.start) return;
+          const p = easeOutCubic((t - op.start) / 0.55);
+          const y = 262 + i * 192;
+          ctx.save();
+          ctx.globalAlpha = clamp01((t - op.start) / 0.25);
+          ctx.translate((1 - p) * -45, 0);
+
+          rrect(130, y, 1042, 168, 22);
+          ctx.fillStyle = op.bg; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = op.stroke; ctx.stroke();
+
+          rrect(158, y + 36, 92, 92, 22);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(op.key, 204, y + 102, 52, '900', '#FFFFFF', 'center');
+
+          txt(op.title, 276, y + 66, 28, '900', '#0F172A');
+          txt(op.sub, 276, y + 108, 22, '600', '#475569');
+
+          const bp = easeOutCubic((t - op.start - 0.35) / 1.4) * op.pct;
+          rrect(276, y + 128, 742, 18, 9);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.08)'; ctx.fill();
+          rrect(276, y + 128, Math.max(18, 742 * bp), 18, 9);
+          ctx.fillStyle = op.color; ctx.fill();
+          txt(Math.round(bp * 100) + '%', 1142, y + 144, 28, '900', op.color, 'right');
+          ctx.restore();
+        });
+
+        // Right: 1-Second Memory Valuation Challenge + Free-Trial Guarantee Card
+        rrect(1246, 168, 586, 696, 28);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+        ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#5EEAD4'; ctx.stroke();
+
+        rrect(1284, 206, 510, 356, 22);
+        ctx.fillStyle = '#FFFBEB'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#F59E0B'; ctx.stroke();
+        const oPulse = 1.0 + 0.07 * Math.sin(t * 5.0);
+        drawMiniOrb(1366, 258, oPulse);
+        txt('1 秒记忆估值挑战', 1404, 268, 31, '900', '#B45309');
+        txt('给你 1 亿元，你愿意交出哪一秒？', 1539, 334, 26, '800', '#0F172A', 'center');
+        txt('社死窘迫 1 秒：换 1 亿马上成交', 1314, 404, 24, '700', '#D97706');
+        txt('熬夜错题 1 秒：考完立刻清空缓存', 1314, 458, 24, '700', '#0284C7');
+        txt('珍贵初遇 1 秒：给十亿也绝不典当！', 1314, 512, 25, '900', '#0D9488');
+
+        const glow = 0.92 + 0.08 * Math.sin(t * 5.5);
+        rrect(1284, 590, 510, 238, 22);
+        ctx.fillStyle = `rgba(17, 94, 89, ${glow})`; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#FBBF24'; ctx.stroke();
+        txt('95 秒深度原创系列试播', 1539, 650, 28, '900', '#99F6E4', 'center');
+        txt('本集 100% 免费公播 · 永久不锁', 1539, 714, 28, '900', '#FEF08A', 'center');
+        txt('高赞脑洞写进第2集 · 三连催更', 1539, 778, 24, '700', '#FFFFFF', 'center');
+      }
+
+      window.story = { sound: null };
+      window.motionCardsReady = Promise.resolve();
+      window.motionCards = { duration: DURATION, draw };
+      window.__RENDER_FRAME__ = (frameIndex, fps = 60) => { draw(frameIndex / fps); };
+      draw(0);
+    })();
+  </script>
+</body>
+</html>

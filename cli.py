@@ -1114,6 +1114,101 @@ def cmd_breakout_radar(args: Any) -> int:
     return 0
 
 
+def _configure_evaluate_trials_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    from core.trial_evaluator import DEFAULT_TRIAL_TIER
+
+    parser.add_argument(
+        "--tier",
+        default=DEFAULT_TRIAL_TIER,
+        help=f"Series tier tag in projects/*/brief.json to evaluate (default: {DEFAULT_TRIAL_TIER}; 'all' for any tier)",
+    )
+    parser.add_argument(
+        "--analytics",
+        default=None,
+        help="Optional path to redacted Bilibili analytics JSON snapshot (defaults to ~/.contentflow/accounts/analytics/bilibili_latest.json)",
+    )
+    parser.add_argument(
+        "--projects-dir",
+        default=None,
+        help="Optional override path for projects root directory",
+    )
+    parser.add_argument(
+        "--ledger",
+        default=None,
+        help="Optional override path for creative_ledger.json",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output structured Zero-PII JSON report to stdout",
+    )
+    parser.add_argument(
+        "--save",
+        default=None,
+        help="Optional output Markdown file path to save the rendered report",
+    )
+    return parser
+
+
+def cmd_evaluate_trials(args: Any) -> int:
+    """Evaluates free-trial series pilots against the 72h L1/L2 graduation rubric (Zero-PII)."""
+    from core.trial_evaluator import (
+        DEFAULT_TRIAL_TIER,
+        evaluate_trial_projects,
+        render_trial_report_markdown,
+    )
+
+    if isinstance(args, (list, tuple)):
+        parsed_args = _configure_evaluate_trials_parser(argparse.ArgumentParser(prog="evaluate-trials")).parse_args(
+            list(args)
+        )
+    else:
+        parsed_args = args
+
+    analytics_arg = getattr(parsed_args, "analytics", None)
+    analytics_path: Path | None = None
+    if analytics_arg:
+        analytics_path = Path(analytics_arg)
+        if not analytics_path.is_file():
+            print(f"[-] Analytics snapshot not found: {analytics_path}")
+            return 1
+
+    projects_arg = getattr(parsed_args, "projects_dir", None)
+    projects_root = Path(projects_arg) if projects_arg else PROJECTS_DIR
+
+    ledger_arg = getattr(parsed_args, "ledger", None)
+    ledger_path = Path(ledger_arg) if ledger_arg else (CONTENTFLOW_ROOT / "library" / "creative_ledger.json")
+
+    tier = str(getattr(parsed_args, "tier", DEFAULT_TRIAL_TIER) or DEFAULT_TRIAL_TIER).strip()
+
+    try:
+        report = evaluate_trial_projects(
+            projects_root=projects_root,
+            ledger_path=ledger_path,
+            analytics_path=analytics_path,
+            tier=tier,
+        )
+    except Exception as exc:
+        print(f"[-] evaluate-trials failed: {type(exc).__name__}: {exc}")
+        return 1
+
+    md_text = render_trial_report_markdown(report)
+    save_arg = getattr(parsed_args, "save", None)
+    saved_path: Path | None = None
+    if save_arg:
+        saved_path = Path(save_arg)
+        saved_path.parent.mkdir(parents=True, exist_ok=True)
+        saved_path.write_text(md_text, encoding="utf-8")
+
+    if bool(getattr(parsed_args, "json", False)):
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(md_text, end="")
+        if saved_path is not None:
+            print(f"[+] Saved Markdown: {saved_path}")
+    return 0
+
+
 def cmd_assemble_episode(args):
     """Assembles a multi-act 60FPS episode from an EpisodeSpec JSON manifest."""
     from core.episode_assembler import EpisodeAssembler
@@ -1749,6 +1844,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _configure_breakout_radar_parser(p_br)
     p_br.set_defaults(func=cmd_breakout_radar)
+
+    # evaluate-trials
+    p_et = subparsers.add_parser(
+        "evaluate-trials",
+        help="Evaluate free-trial series pilots against the 72h L1/L2 graduation rubric (Zero-PII)",
+    )
+    _configure_evaluate_trials_parser(p_et)
+    p_et.set_defaults(func=cmd_evaluate_trials)
 
     # assemble-episode
     p_ae = subparsers.add_parser("assemble-episode", help="Assemble a multi-act 60FPS MP4 from an EpisodeSpec JSON")

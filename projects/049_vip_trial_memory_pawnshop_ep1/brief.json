@@ -1,0 +1,49 @@
+{
+  "project_id": "049_vip_trial_memory_pawnshop_ep1",
+  "series_id": "memory_pawnshop_chronicles",
+  "series_tier": "charging_trial_free",
+  "name": "“典当1秒记忆换1亿？”首富典当最痛回忆，却忘了密码藏在里面！",
+  "tagline": "阳光洒满玻璃天顶与暖木药柜的「云端记忆典当行」里，25岁温柔估值师林惜迎来傲慢科技首富周总！周总嘲笑小店并随手典当十年前最窘迫的1秒记忆换走1亿元现金抵用券，却没想到三条估值账本一亮出——他86亿冷钱包的24位主金库密码与创始合伙人49%股权原始回执，竟全都编码在那1秒记忆的白板倒影里！更在片尾机密档案01中揭开惊人暗线：主柜深处5年前就已被典当了一枚「00号记忆碎片」，原始签名竟然是林惜本人！",
+  "category": "动画 → 短片·手书",
+  "target_partition": "动画 → 短片·手书 (tid=47)",
+  "bilibili_web_category": "动画",
+  "bilibili_topic_name": "UP动画剧场",
+  "bilibili_topic_id": 1186234,
+  "schedule_at": "2026-12-10T12:00:00+08:00",
+  "target_schedule_at": "2026-12-10T12:00:00+08:00",
+  "min_duration_sec": 60,
+  "target_duration_sec": 95.0,
+  "description": "如果典当人生里最难忘的 1 秒记忆就能立刻换走 1 亿元，你会卖吗？\n晴空玻璃天顶与暖金色木质药柜交织的「云端记忆典当行」里，25 岁温柔却精准守规的记忆估值师林惜，迎来了满脸傲慢的科技首富周总：“一秒记忆换一亿？正好拿走我十年前车库创业最糗那一秒！”\n随着晶莹的 1.00 秒记忆水晶落上黄铜光学天平，系统测出情感浓度高达 99.4%，1 亿元现金抵用券即刻放款！周总刚得意大笑，下一秒却彻底愣住——他价值 86 亿冷钱包的 24 位最高主密钥竟然一片空白！林惜淡定翻开三条典当估值账本：第一，同帧伴生封存律，那串 24 位金库主密码当年就写在车库白板倒影里，已随该 1 秒记忆物理隔离；第二，初心凭证溯源律，光学扫描同步检出十年前创始合伙人手写的 49% 核心股权原始回执；第三，双倍真价赎回律，周总唯有补齐双倍赎金并履约归还合伙人股权，才能原封不动取回密码！\n周总心服口服当场签字履约，林惜转身将水晶放回主柜时，顶层尘封已久的丝绒托盘却突然亮起暖金微光——《机密档案 #01》自动解封：早在 5 年前开业当天，店里就已经典当了一枚无法估价的「记忆碎片 #00」，而原始典当人亲笔签名吻合度高达 99.98%，竟然就是林惜自己！\n\n本片为 ContentFlow 全新 95 秒深度剧情原创长番《云端记忆典当行》第 1 集（现阶段 100% 免费公域试播，所有试播正片永久免费公开，绝不回锁！）。评论区说说“给你 1 个亿，你最想典当人生哪 1 秒记忆”，再扣 A / B / C 投票决定第 2 集开拍剧情！",
+  "creative_spec": {
+    "archetype": "hybrid_original_memory_pawnshop_valuation_mystery_pilot_95s",
+    "setting": "高明度晴空玻璃天顶与蜜糖暖木复古未来风「云端记忆典当行」（奶油日光×蜜糖琥珀木×晴空青蓝×星光记忆水晶球，dark_ratio<15%）搭配 4 幕 60FPS HTML5 Canvas 记忆估值天平大屏 / 三条款伴生锁死铁证账本 / 00号记忆碎片机密档案01 / 第2集主线分支投票面板混插片场（100%原创主角林惜与科技首富周总）",
+    "episode_hook": "“典当1秒记忆换1亿？”95秒深度原创试播C轨：首富周总轻蔑典当10年前最糗1秒回忆换走1亿，却被估值师林惜的三条款账本揭露86亿金库主密码与合伙人49%股权回执全藏在那一秒里，片尾更揭开5年前由林惜亲笔签名的「00号记忆碎片」赛季主线悬念",
+    "meme_source": "100%原创95秒深度剧情奇幻悬疑新番《云端记忆典当行》第1集（午间12:00错峰免费公域试播C轨备选）：融合高共鸣「1秒记忆换1亿值不值」情感反转、精密三条款规则契约博弈与「店长亲签00号记忆」长线悬疑（零第三方IP限制，永久免费公域试播绝不回锁）",
+    "series_id": "memory_pawnshop_chronicles",
+    "series_tier": "charging_trial_free",
+    "visual_palette": "sunlit_cream_honey_amber_wood_sky_teal_daylight"
+  },
+  "cover_spec": {
+    "preset_id": "vivid_scene_ep049",
+    "style": "vivid_scene",
+    "headline": "1秒记忆换1亿？\n首富忘了密码!\n00号竟是她签的",
+    "badge": "深度长番 · 免费试播",
+    "tags": ["95秒原创剧情", "全片免费公播"]
+  },
+  "deliverables": {
+    "final_video": "delivery/Ep049_记忆典当行第1集_final.mp4",
+    "cover": "delivery/Ep049_记忆典当行第1集_cover.jpg",
+    "cover_16x9": "delivery/Ep049_记忆典当行第1集_cover.jpg",
+    "cover_4x3": "delivery/Ep049_记忆典当行第1集_cover_4x3.jpg",
+    "subtitle_srt": "delivery/Ep049_记忆典当行第1集_subtitle.srt"
+  },
+  "compliance": {
+    "aigc_standard": "GB 45438-2025",
+    "at_mentions_allowed": false,
+    "bilibili_ai_declaration_required": true,
+    "paywall_enabled": false,
+    "charging_paywall_locked": false,
+    "trial_free_forever": true,
+    "content_rating": "wholesome_urban_fantasy_mystery"
+  }
+}
