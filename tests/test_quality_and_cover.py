@@ -805,3 +805,114 @@ def test_panel_framing_keeps_a_circle_round_on_small_source() -> None:
     assert bounds is not None
     left, top, right, bottom = bounds
     assert abs((right - left) - (bottom - top)) <= 1
+
+
+@pytest.mark.parametrize(
+    ("title", "expect_full"),
+    [
+        ("“你就剩1%电？”全球电量变寿命，我靠超级省电反杀满电富少！", True),
+        ('"我把老板代码删了"：全公司静默三秒后竟集体鼓掌欢呼', True),
+        ("没钱怎么现代修仙？我绑定自律系统，喝白开水硬生生筑基了！", True),
+        ("30天存满300小时睡眠：打工人反向买断全员周一假期", True),
+        ("【科幻悬疑短片】假如你的AI学会替你回微信：七天后竟没人发现", True),
+        ("关于现代办公室日常效率优化与自动化工具使用总结：完整指南", False),
+    ],
+)
+def test_quality_gate_front_20_strong_hooks_no_false_penalty(tmp_path: Path, title: str, expect_full: bool) -> None:
+    """Aligns compliance title hook scoring with breakout_radar front-20 hook signals."""
+    gate = VideoQualityGate(root_dir=CONTENTFLOW_ROOT)
+    proj = tmp_path / "095_title_hook_test"
+    (proj / "delivery").mkdir(parents=True)
+    (proj / "delivery" / "bilibili.md").write_text(
+        (
+            f"# {title}\n"
+            "* **主选分区**：动画 -> 短片·手书 (tid=47)\n"
+            f"* **主标题**：{title}\n"
+            "* **标签**：原创动画, 脑洞, 系统流, 60帧, 搞笑动画\n"
+            "* **简介**：\n"
+            "  【借物表 (Credits)】\n"
+            "  剧情与视觉｜ContentFlow 原创剧本与原创美术\n"
+            "  字体与许可｜开源字体 Noto Sans CJK SC (SIL OFL 1.1)\n"
+            "  【AIGC 标识】依据 GB 45438-2025 声明本片包含人工智能生成内容。\n"
+        ),
+        encoding="utf-8",
+    )
+    blockers: list[str] = []
+    comp = gate._eval_compliance(proj, blockers)
+    assert blockers == []
+    assert comp.details["title_front_loaded"] is expect_full
+    if expect_full:
+        assert comp.score == 20.0
+        assert comp.issues == []
+    else:
+        assert comp.score == 19.0
+        assert any("前 20 字缺少强钩子" in iss for iss in comp.issues)
+
+
+def test_cli_quality_check_default_threshold_90_and_auto_save(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verifies cli.py quality-check defaults to threshold=90.0 and auto-saves output/quality_check.json."""
+    import json
+
+    from core.quality_gate import QualityGateReport
+
+    parser = cli.build_parser()
+    parsed = parser.parse_args(["quality-check", "--project", "099"])
+    assert parsed.threshold == 90.0
+    assert parsed.no_save is False
+    assert parsed.output_json is None
+
+    proj_dir = tmp_path / "099_qc_cli"
+    proj_dir.mkdir(parents=True)
+    seen_thresholds: list[float] = []
+
+    def _fake_eval(self: VideoQualityGate, project: str, **kwargs: object) -> QualityGateReport:
+        seen_thresholds.append(self.pass_threshold)
+        score = 88.0 if project == "score88" else 93.5
+        passed = score >= self.pass_threshold
+        return QualityGateReport(
+            project_id=proj_dir.name,
+            project_dir=str(proj_dir),
+            video_path=str(proj_dir / "delivery/v.mp4"),
+            cover_path=str(proj_dir / "delivery/c.jpg"),
+            total_score=score,
+            max_score=100.0,
+            grade="S" if score >= 90.0 else "A",
+            verdict="VIRAL_READY" if passed else "NEEDS_POLISH",
+            passed=passed,
+            blockers=[],
+            dimensions={},
+            recommendations=[],
+        )
+
+    monkeypatch.setattr(VideoQualityGate, "evaluate_project", _fake_eval)
+
+    # 1. Default threshold=90.0 rejects 88.0 and auto-saves <project>/output/quality_check.json
+    default_out = proj_dir / "output" / "quality_check.json"
+    monkeypatch.setattr("sys.argv", ["cli.py", "quality-check", "--project", "score88", "--json"])
+    assert cli.main() == 1
+    assert seen_thresholds[-1] == 90.0
+    assert default_out.exists()
+    saved_fail = json.loads(default_out.read_text(encoding="utf-8"))
+    assert saved_fail["passed"] is False and saved_fail["total_score"] == 88.0
+    assert json.loads(capsys.readouterr().out)["total_score"] == 88.0
+
+    # 2. --no-save suppresses auto-save
+    default_out.unlink()
+    monkeypatch.setattr("sys.argv", ["cli.py", "quality-check", "--project", "score93", "--no-save", "--json"])
+    assert cli.main() == 0
+    assert not default_out.exists()
+    assert json.loads(capsys.readouterr().out)["passed"] is True
+
+    # 3. Explicit --output-json writes ONLY to the requested path
+    custom_out = tmp_path / "custom" / "qc.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["cli.py", "quality-check", "--project", "score93", "--output-json", str(custom_out), "--json"],
+    )
+    assert cli.main() == 0
+    assert custom_out.exists()
+    assert not default_out.exists()
+    assert json.loads(custom_out.read_text(encoding="utf-8"))["passed"] is True
+    capsys.readouterr()

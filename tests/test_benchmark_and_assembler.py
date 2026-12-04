@@ -711,3 +711,164 @@ def test_default_analytics_snapshot_portability_and_env_override(
     explicit_report = engine.analyze_telemetry_attribution(explicit_snap)
     assert explicit_report["published_count"] == 1
     assert explicit_report["top_episode"]["bvid"] == "BV1exp000002"
+
+
+def test_episode_assembler_act_max_duration_sec_and_broken_pipe_handling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verifies ActSpec.max_duration_sec clamping and graceful BrokenPipeError handling in EpisodeAssembler."""
+    from unittest.mock import MagicMock
+
+    act1 = tmp_path / "act1_long.mp4"
+    act2 = tmp_path / "act2_long.mp4"
+    _write_synthetic_video(act1, width=640, height=360, fps=24, n_frames=24)  # ~1.0s
+    _write_synthetic_video(act2, width=640, height=360, fps=24, n_frames=24)  # ~1.0s
+
+    # 1. _parse_spec_dict parses max_duration_sec and rejects non-positive values
+    parsed = EpisodeAssembler._parse_spec_dict(
+        {
+            "acts": [
+                {"video_path": act1.name, "max_duration_sec": 0.2},
+                {"video_path": act2.name, "max_duration_sec": 0.25},
+            ],
+            "audio_path": "bgm.wav",
+            "output_mp4_path": "clamped.mp4",
+            "target_fps": 60.0,
+            "width": 640,
+            "height": 360,
+        },
+        base_dir=tmp_path,
+    )
+    assert parsed.acts[0].max_duration_sec == 0.2
+    assert parsed.acts[1].max_duration_sec == 0.25
+
+    with pytest.raises(ValueError, match="max_duration_sec"):
+        EpisodeAssembler._parse_spec_dict(
+            {
+                "acts": [{"video_path": act1.name, "max_duration_sec": 0.0}],
+                "audio_path": "bgm.wav",
+                "output_mp4_path": "bad.mp4",
+            },
+            base_dir=tmp_path,
+        )
+
+    # 2. stream_interpolated_60fps clamps emitted frames to int(round(max_duration_sec * target_fps))
+    n_in, src_fps = probe_video_frame_info(act1)
+    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)  # type: ignore[attr-defined]
+    clamped_frames = list(
+        stream_interpolated_60fps(
+            act1,
+            n_in=n_in,
+            src_fps=src_fps,
+            dis=dis,
+            target_fps=60.0,
+            target_w=640,
+            target_h=360,
+            max_duration_sec=0.25,
+        )
+    )
+    assert len(clamped_frames) == 15
+
+    # 3. Full EpisodeAssembler with per-act max_duration_sec clamps both acts cleanly
+    aud_long = tmp_path / "bgm_long.wav"
+    _write_test_wav(aud_long, dur_sec=1.0)
+    clamped_mp4 = tmp_path / "clamped_two_acts.mp4"
+    res = EpisodeAssembler.assemble(
+        EpisodeSpec(
+            acts=[
+                ActSpec(video_path=act1, max_duration_sec=0.20),
+                ActSpec(video_path=act2, max_duration_sec=0.25),
+            ],
+            audio_path=aud_long,
+            output_mp4_path=clamped_mp4,
+            target_fps=60.0,
+            width=640,
+            height=360,
+        )
+    )
+    assert clamped_mp4.exists()
+    assert res["frames"] == 27  # 12 + 15
+    assert res["act_start_times"] == [0.0, 0.2]
+
+    # 4. Real FFmpeg -shortest where audio is much shorter than video completes cleanly without corruption
+    aud_short = tmp_path / "bgm_short.wav"
+    _write_test_wav(aud_short, dur_sec=0.15)
+    short_mp4 = tmp_path / "shortest_ok.mp4"
+    res_short = EpisodeAssembler.assemble(
+        EpisodeSpec(
+            acts=[ActSpec(video_path=act1), ActSpec(video_path=act2)],
+            audio_path=aud_short,
+            output_mp4_path=short_mp4,
+            target_fps=60.0,
+            width=640,
+            height=360,
+        )
+    )
+    assert short_mp4.exists()
+    assert res_short["frames"] > 0
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(short_mp4)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert float(json.loads(probe.stdout)["format"]["duration"]) > 0.0
+
+    # 5. Deterministic mocked BrokenPipeError on stdin.write + stdin.close:
+    #    - returncode == 0 -> finishes cleanly via communicate() and NEVER calls proc.kill()
+    #    - returncode != 0 -> surfaces FFmpeg stderr as RuntimeError
+    class _FakeStdin:
+        def __init__(self, fail_after: int) -> None:
+            self.writes = 0
+            self.closed = False
+            self.fail_after = fail_after
+
+        def write(self, _data: bytes) -> int:
+            if self.writes >= self.fail_after:
+                raise BrokenPipeError("simulated -shortest EPIPE")
+            self.writes += 1
+            return len(_data)
+
+        def close(self) -> None:
+            self.closed = True
+            raise BrokenPipeError("flush after EPIPE")
+
+    def _make_fake_proc(returncode: int, stderr_bytes: bytes) -> MagicMock:
+        proc = MagicMock()
+        proc.stdin = _FakeStdin(fail_after=4)
+        proc.returncode = returncode
+        proc.communicate.return_value = (None, stderr_bytes)
+        proc.poll.return_value = returncode
+        return proc
+
+    ok_proc = _make_fake_proc(0, b"")
+    monkeypatch.setattr("core.episode_assembler.subprocess.Popen", lambda *a, **kw: ok_proc)
+    res_epipe_ok = EpisodeAssembler.assemble(
+        EpisodeSpec(
+            acts=[ActSpec(video_path=act1)],
+            audio_path=aud_short,
+            output_mp4_path=tmp_path / "mock_epipe_ok.mp4",
+            target_fps=60.0,
+            width=640,
+            height=360,
+        )
+    )
+    assert res_epipe_ok["frames"] == 4
+    assert ok_proc.communicate.call_count == 1
+    assert ok_proc.kill.call_count == 0
+
+    fail_proc = _make_fake_proc(1, b"mock encoder fatal error")
+    monkeypatch.setattr("core.episode_assembler.subprocess.Popen", lambda *a, **kw: fail_proc)
+    with pytest.raises(RuntimeError, match="mock encoder fatal error"):
+        EpisodeAssembler.assemble(
+            EpisodeSpec(
+                acts=[ActSpec(video_path=act1)],
+                audio_path=aud_short,
+                output_mp4_path=tmp_path / "mock_epipe_fail.mp4",
+                target_fps=60.0,
+                width=640,
+                height=360,
+            )
+        )
+    assert fail_proc.communicate.call_count == 1
+    assert fail_proc.kill.call_count == 0

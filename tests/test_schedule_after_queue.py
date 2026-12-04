@@ -415,3 +415,108 @@ def test_verify_open_elec_differentiated_noncommercial_vs_original(
         "status",
     ):
         assert required_key in result
+
+
+@pytest.mark.parametrize(
+    ("base_tags", "topic_name", "returned_tag_str", "expected_tags_ok"),
+    [
+        # 10 base tags without topic + topic selected -> 9 base + topic (10 total) passes
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            "UP动画剧场",
+            "UP动画剧场,t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            True,
+        ),
+        # 10 base tags without topic + topic in dedicated widget slot -> 9 base tags passes
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            "UP动画剧场",
+            "t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            True,
+        ),
+        # 10 base tags without topic + topic selected -> returning trimmed t10 without topic fails
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            "UP动画剧场",
+            "t1,t2,t3,t4,t5,t6,t7,t8,t9,t10",
+            False,
+        ),
+        # 10 base tags without topic + topic selected -> extra unexpected tag fails
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            "UP动画剧场",
+            "UP动画剧场,t1,t2,t3,t4,t5,t6,t7,t8,无关标签",
+            False,
+        ),
+        # 10 base tags already including topic -> deduplicated 10 tags passes
+        (
+            ["UP动画剧场", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"],
+            "UP动画剧场",
+            "t9,t8,t7,t6,t5,t4,t3,t2,t1,UP动画剧场",
+            True,
+        ),
+        # Topic not selected (topic_name=None) -> exact 10 base tags required
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            None,
+            "t1,t2,t3,t4,t5,t6,t7,t8,t9,t10",
+            True,
+        ),
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            None,
+            "t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            False,
+        ),
+    ],
+)
+def test_verify_topic_adjusted_tags_readback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    base_tags: list[str],
+    topic_name: str | None,
+    returned_tag_str: str,
+    expected_tags_ok: bool,
+) -> None:
+    (tmp_path / "brief.json").write_text(json.dumps({"bilibili_web_category": "动画"}), encoding="utf-8")
+    up = guard.BilibiliUploader(cookies={"SESSDATA": "fake", "bili_jct": "fake"})
+    meta = {
+        "tid": 47,
+        "title": "话题标签回读校验",
+        "description": "原创简介\n\n【借物表】\n【AIGC 标识】GB 45438-2025",
+        "tags": base_tags,
+    }
+    arc = dict(
+        ARCHIVE,
+        title=meta["title"],
+        tid=47,
+        human_type2={"id": 1005, "name": "动画"},
+        state_desc="通过审核，等待发布",
+        desc="原创简介 【借物表】 【AIGC 标识】GB 45438-2025",
+        tag=returned_tag_str,
+        dtime=1797134400,
+        no_reprint=0,
+        cover="cover",
+        cover43="cover43",
+        creation_statement={"id": 1, "content": "含AI生成内容"},
+        neutral_mark="含AI生成内容",
+    )
+    monkeypatch.setattr(
+        up, "get_archive_view", lambda _: {"code": 0, "data": {"archive": arc, "arc_elec": {"state": 0}}}
+    )
+    monkeypatch.setattr(
+        guard, "compare_web_cover", lambda *args: {"cover43_verified" if len(args) == 4 else "cover_verified": True}
+    )
+    form = {
+        **ARCHIVE,
+        "http": 200,
+        "code": 0,
+        "category": 47,
+        "human_type2": 1005,
+        "topic_id": 1186234 if topic_name else None,
+        "topic_name": topic_name,
+        "requested_dtime": 1797134400,
+    }
+    result = guard.verify(up, ARCHIVE["aid"], ARCHIVE["bvid"], meta, 1797134400, False, form, tmp_path)
+    assert result["tags_verified"] is expected_tags_ok
+    assert (result["status"] == "verified") is expected_tags_ok

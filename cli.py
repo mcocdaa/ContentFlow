@@ -492,25 +492,34 @@ def cmd_serve(args):
 
 
 def cmd_auth_status(args):
-    """Lists all supported platforms, whether logged in, nickname/UID, and session file path."""
-    from core.auth_vault import AuthVault
+    """Lists all supported platforms, redacted identity, verification state, and session file path (Zero-PII)."""
+    from core.auth_vault import AuthVault, redact_status_info
 
     vault = AuthVault(vault_dir=getattr(args, "vault_dir", None))
     verify_online = bool(getattr(args, "verify", False))
-    statuses = vault.get_all_statuses(verify_online=verify_online)
+    statuses = vault.get_all_statuses(verify_online=verify_online, redact=True)
 
     print("\n=== ContentFlow Social Matrix Auth Vault Status ===")
-    for platform, info in statuses.items():
+    for platform, raw_info in statuses.items():
+        info = redact_status_info(raw_info)
         if info["logged_in"]:
             state_str = "LOGGED IN"
         elif info.get("verify_error"):
             state_str = "VERIFY ERROR"
         else:
             state_str = "NOT LOGGED IN"
-        ident = f"uname={info.get('uname') or '-'}, uid={info.get('mid') or '-'}"
+        ident_parts = [
+            f"logged_in={info['logged_in']}",
+            f"uname={info.get('uname') or '-'}",
+            f"uid={info.get('mid') or '-'}",
+        ]
         if info.get("level") is not None:
-            ident += f", Lv.{info['level']}"
-        print(f"• [{platform:<12}] {state_str:<15} | {ident}")
+            ident_parts.append(f"Lv.{info['level']}")
+        if "verified_online" in info:
+            ident_parts.append(f"verified_online={info['verified_online']}")
+        if info.get("api_code") is not None:
+            ident_parts.append(f"api_code={info['api_code']}")
+        print(f"• [{platform:<12}] {state_str:<15} | {', '.join(ident_parts)}")
         if info.get("verify_error"):
             print(f"  Verify Error: {info['verify_error']}")
         print(f"  Session File: {info['session_file']}")
@@ -549,7 +558,8 @@ def cmd_auth_login(args):
         )
         if poll_res.get("status") == "confirmed":
             prof = poll_res.get("profile") or {}
-            print(f"[+] Bilibili login confirmed! Welcome {prof.get('uname') or ''} (UID: {prof.get('mid') or ''})")
+            level_str = f", Lv.{prof['level']}" if prof.get("level") is not None else ""
+            print(f"[+] Bilibili login confirmed! (uname=<REDACTED>, UID=<REDACTED>{level_str})")
             print(f"    - Cookies saved (0600):       {poll_res['cookies_path']}")
             print(f"    - Storage state saved (0600): {poll_res['storage_state_path']}")
             return 0
@@ -770,7 +780,7 @@ def cmd_quality_check(args):
 
     gate = VideoQualityGate(
         root_dir=CONTENTFLOW_ROOT,
-        pass_threshold=float(getattr(args, "threshold", 80.0)),
+        pass_threshold=float(getattr(args, "threshold", 90.0)),
     )
     report = gate.evaluate_project(
         project=args.project,
@@ -789,23 +799,33 @@ def cmd_quality_check(args):
             allow_online=True,
         )
 
+    payload = report.to_dict()
+    if online_rep is not None:
+        payload["human_preference"] = online_rep.to_dict()
+
+    explicit_out = getattr(args, "output_json", None)
+    no_save = bool(getattr(args, "no_save", False))
+    saved_path: Path | None = None
+    if explicit_out:
+        saved_path = Path(explicit_out)
+    elif not no_save:
+        proj_dir = Path(report.project_dir)
+        if proj_dir.is_dir():
+            saved_path = proj_dir / "output" / "quality_check.json"
+
+    if saved_path is not None:
+        saved_path.parent.mkdir(parents=True, exist_ok=True)
+        saved_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
     if getattr(args, "json", False):
-        payload = report.to_dict()
-        if online_rep is not None:
-            payload["human_preference"] = online_rep.to_dict()
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
         print(report.format_terminal_report())
         if online_rep is not None:
             _print_human_preference_summary(online_rep)
+        if saved_path is not None:
+            print(f"[+] Saved quality report: {saved_path}")
 
-    if getattr(args, "output_json", None):
-        out_p = Path(args.output_json)
-        out_p.parent.mkdir(parents=True, exist_ok=True)
-        payload = report.to_dict()
-        if online_rep is not None:
-            payload["human_preference"] = online_rep.to_dict()
-        out_p.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0 if report.passed else 1
 
 
@@ -2053,10 +2073,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_qc.add_argument("--project", required=True, help="Project ID or name (e.g. 007 or 005)")
     p_qc.add_argument("--video", default=None, help="Optional explicit video file path")
     p_qc.add_argument("--cover", default=None, help="Optional explicit cover file path")
-    p_qc.add_argument("--threshold", type=float, default=80.0, help="Passing score threshold (default: 80.0)")
+    p_qc.add_argument("--threshold", type=float, default=90.0, help="Passing score threshold (default: 90.0)")
     p_qc.add_argument("--online-eval", action="store_true", help="Also run online HuggingFace Aesthetic + Audiobox MOS")
     p_qc.add_argument("--json", action="store_true", help="Output structured JSON report to stdout")
-    p_qc.add_argument("--output-json", default=None, help="Save structured JSON report to file")
+    p_qc.add_argument(
+        "--output-json",
+        default=None,
+        help="Save structured JSON report to explicit file path (default: <project>/output/quality_check.json)",
+    )
+    p_qc.add_argument(
+        "--no-save",
+        action="store_true",
+        help="Do not auto-save <project>/output/quality_check.json",
+    )
     p_qc.set_defaults(func=cmd_quality_check)
 
     # human-score

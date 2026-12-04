@@ -167,6 +167,52 @@ def test_split_headline_and_extract_vote_options_edge_cases() -> None:
     assert compact == ["A 宿舍节能篇", "B 图书馆静音篇", "C 天台反杀篇"]
 
 
+def test_thousands_separator_commas_preserved_in_votes_and_clause_trimming() -> None:
+    # 1. Thousands commas inside A, B, and C options must never truncate or break matching.
+    cn_sep = extract_vote_options(
+        "扣字母投票：A 存 1,280 年买断全球、B 兑换 ¥1,435 现金、C 反向做空 10,000,000 信用点！"
+    )
+    assert cn_sep == [
+        "A 存 1,280 年买断全球",
+        "B 兑换 ¥1,435 现金",
+        "C 反向做空 10,000,000 信用点",
+    ]
+
+    ascii_sep = extract_vote_options("A 买下 1,280 年, B 提现 ¥1,435, C 锁仓 2,500 小时, 快来投票！")
+    assert ascii_sep == [
+        "A 买下 1,280 年",
+        "B 提现 ¥1,435",
+        "C 锁仓 2,500 小时",
+    ]
+
+    last_opt = extract_vote_options("投票：A 早睡、B 省电、C 攒满 1,280 年寿命！")
+    assert last_opt == ["A 早睡", "B 省电", "C 攒满 1,280 年寿命"]
+
+    # 2. _trim_at_clause must never split on thousands-separator commas (`(?<=\d),(?=\d)`).
+    text_years = "全球时间银行上线后，首富一口气存下 1,280 年的寿命余额准备买断全城！"
+    trimmed_years = _trim_at_clause(text_years, 24)
+    assert not trimmed_years.endswith("1")
+    assert "1," not in trimmed_years or "1,280" in trimmed_years
+
+    # Even when max_chars lands right after `1,` in `1,280`, it must not cut at the thousands comma.
+    trimmed_boundary = _trim_at_clause(text_years, 20)
+    assert not trimmed_boundary.endswith("1")
+    assert trimmed_boundary == "全球时间银行上线后，首富一口气存下"
+
+    text_price = "全场物价暴跌之后，打工人掏出仅剩的 ¥1,435 居然反手买下整栋写字楼！"
+    trimmed_price = _trim_at_clause(text_price, 25)
+    assert not trimmed_price.endswith("¥1")
+
+    # Regular ASCII clause commas (not between digits) still work normally.
+    regular_comma = _trim_at_clause("全球时间银行上线, 熬夜党瞬间破产, 主角反手买断周一", 20)
+    assert regular_comma == "全球时间银行上线, 熬夜党瞬间破产"
+
+    # 3. split_headline_two_lines must not split inside ¥1,435.
+    h1, h2 = split_headline_two_lines("打工人靠¥1,435反手买下整栋楼")
+    assert not h1.endswith("¥1,")
+    assert "¥1,435" in h1 or "¥1,435" in h2
+
+
 def test_parenthesis_safe_cta_extraction_and_clause_trimming(tmp_path: Path) -> None:
     # 1. Balanced full-width （...！） before `顺手扣字母` must keep closing `）` cleanly.
     pin_fullwidth = (

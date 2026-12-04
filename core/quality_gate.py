@@ -900,12 +900,22 @@ class VideoQualityGate:
             except Exception:
                 pass
 
-        has_front_brackets = any(b in title[:18] for b in ("【", "[")) and any(b in title for b in ("】", "]"))
-        if len(title) >= 14 and any(ch in title for ch in ("？", "！", "?", "!", "：", ":")) and has_front_brackets:
+        first_20 = title[:20]
+        has_front_brackets = any(b in first_20 for b in ("【", "[")) and any(b in title for b in ("】", "]"))
+        has_front_dialogue_quote = bool(re.search(r'[“”「」"]', first_20))
+        has_front_question_excl = any(ch in first_20 for ch in ("？", "?", "！", "!"))
+        has_front_number_contrast = bool(re.search(r"\d+", first_20))
+        has_front_hook = (
+            has_front_brackets or has_front_dialogue_quote or has_front_question_excl or has_front_number_contrast
+        )
+        has_hook_punct = any(ch in title for ch in ("？", "！", "?", "!", "：", ":", "“", "”", '"', "「", "」"))
+        if len(title) >= 14 and has_hook_punct and has_front_hook:
             dim.score += 5.0
-        elif len(title) >= 14 and any(ch in title for ch in ("？", "！", "?", "!", "：", ":")):
+        elif len(title) >= 14 and has_hook_punct:
             dim.score += 4.0
-            dim.issues.append("标题前 18 字缺少【核心IP/悬念钩子】前置括号，建议将核心标签前置以提升点击率")
+            dim.issues.append(
+                "标题前 20 字缺少强钩子（对话引号/疑问感叹/数字反差或【核心标签】），建议前置钩子以提升点击率"
+            )
         elif len(title) >= 10:
             dim.score += 3.5
             dim.issues.append("标题缺少情绪标点（？！）或反差痛点钩子")
@@ -1100,7 +1110,7 @@ class VideoQualityGate:
 
         dim.details = {
             "detected_title": title,
-            "title_front_loaded": has_front_brackets,
+            "title_front_loaded": has_front_hook,
             "has_credits_table": has_credits_header and has_author_attr and has_reference_creator_attr,
             "reference_attribution_passed": has_reference_creator_attr,
             "has_aigc_declaration": has_aigc_label,

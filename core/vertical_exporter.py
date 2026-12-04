@@ -201,6 +201,11 @@ def _cut_splits_balanced_parens(cut: int, spans: Sequence[Tuple[int, int]]) -> b
     return any(open_idx < cut <= close_idx for open_idx, close_idx in spans)
 
 
+def _is_thousands_comma(text: str, idx: int) -> bool:
+    """Returns True when `text[idx]` is a thousands-separator comma between digits (e.g. `1,280`, `¥1,435`)."""
+    return text[idx] == "," and 0 < idx < len(text) - 1 and text[idx - 1].isdecimal() and text[idx + 1].isdecimal()
+
+
 def _trim_at_clause(text: str, max_chars: int) -> str:
     """Trims a string gracefully near punctuation without splitting balanced `（...）`/`(...)` pairs."""
     cleaned = _normalize_single_line(text)
@@ -223,10 +228,12 @@ def _trim_at_clause(text: str, max_chars: int) -> str:
                 candidate += sep
             return candidate
 
-    # 2. Next prefer top-level clause punctuation outside balanced parens.
+    # 2. Next prefer top-level clause punctuation outside balanced parens (never splitting numeric thousands commas).
     for sep in ("；", ";", "，", ",", "、"):
         for idx in range(len(window) - 1, min_cut - 1, -1):
             if window[idx] != sep:
+                continue
+            if sep == "," and _is_thousands_comma(cleaned, idx):
                 continue
             if _is_inside_balanced_parens(idx, spans) or _cut_splits_balanced_parens(idx, spans):
                 continue
@@ -294,6 +301,8 @@ def split_headline_two_lines(text: str) -> Tuple[str, str]:
         for idx, ch in enumerate(single[:-1]):
             if ch not in chars:
                 continue
+            if ch == "," and _is_thousands_comma(single, idx):
+                continue
             cut = idx + 1
             left = single[:cut].strip()
             right = single[cut:].strip()
@@ -323,13 +332,16 @@ def extract_vote_options(text: str) -> List[str]:
         return []
     cleaned = _sanitize_copy(text)
 
-    # Pattern matches inline or multi-line A ... B ... [C ...] options while ignoring words like AI/BGM.
+    # Pattern matches inline or multi-line A ... B ... [C ...] options while ignoring words like AI/BGM
+    # and preserving thousands-separator commas inside numbers (`(?<=\d),(?=\d)` e.g. `1,280 年` or `¥1,435`).
+    opt_char = r"(?:[^\n。！？!?；;、,，]|(?<=\d),(?=\d))"
+    opt_delim = r"(?:[、，；;\s/|]|(?!(?<=\d),(?=\d)),)+"
     opt_pattern = re.compile(
-        r"(?<![A-Za-z0-9])A(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))([^\n。！？!?；;、,，]{2,42}?)"
-        r"(?:[、,，；;\s/|]+)"
-        r"(?<![A-Za-z0-9])B(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))([^\n。！？!?；;、,，]{2,42}?)"
-        r"(?:(?:[、,，；;\s/|]+)(?<![A-Za-z0-9])C(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))([^\n。！？!?；;、,，]{2,42}?))?"
-        r"(?=$|[\n。！？!?；;，,])"
+        rf"(?<![A-Za-z0-9])A(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))({opt_char}{{2,42}}?)"
+        rf"{opt_delim}"
+        rf"(?<![A-Za-z0-9])B(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))({opt_char}{{2,42}}?)"
+        rf"(?:{opt_delim}(?<![A-Za-z0-9])C(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))({opt_char}{{2,42}}?))?"
+        r"(?=$|[\n。！？!?；;，]|(?!(?<=\d),(?=\d)),)"
     )
     spans = _find_balanced_paren_spans(cleaned)
     matches = list(opt_pattern.finditer(cleaned))
@@ -517,7 +529,8 @@ def _strip_vote_clause_for_cta_body(text: str) -> str:
         return ""
     spans = _find_balanced_paren_spans(cleaned)
     vote_list_re = re.compile(
-        r"(?:[：:]\s*)?(?<![A-Za-z0-9])A(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))[^\n。！？!?]{2,42}?[、,，；;\s/|]+(?<![A-Za-z0-9])B"
+        r"(?:[：:]\s*)?(?<![A-Za-z0-9])A(?:[\s.．:：)）]+|(?=[\u4e00-\u9fff]))[^\n。！？!?]{2,42}?"
+        r"(?:[、，；;\s/|]|(?!(?<=\d),(?=\d)),)+(?<![A-Za-z0-9])B"
     )
     matches = list(vote_list_re.finditer(cleaned))
     cut_match: Optional[re.Match[str]] = None

@@ -1039,3 +1039,123 @@ def test_build_sanitized_receipt_topic_fields_zero_pii(tmp_path: Path) -> None:
     for forbidden in ("SESSDATA", "SECRET_TOKEN", "@private_user", "hdslb.com"):
         assert forbidden not in raw_text
     assert stat.S_IMODE(os.stat(receipt_path).st_mode) == 0o600
+
+
+def test_assert_local_inputs_quality_gate_submit_vs_dry_and_skip_flag(tmp_path: Path) -> None:
+    proj_dir = tmp_path / "051_qc_gate_demo"
+    (proj_dir / "delivery").mkdir(parents=True)
+    (proj_dir / "delivery/bilibili.md").write_text(EP034_STYLE_MD, encoding="utf-8")
+    (proj_dir / "delivery/demo_final.mp4").write_bytes(b"mp4")
+    (proj_dir / "delivery/demo_cover.jpg").write_bytes(b"jpg169")
+    (proj_dir / "delivery/demo_cover_4x3.jpg").write_bytes(b"jpg43")
+    (proj_dir / "brief.json").write_text(
+        json.dumps(
+            {
+                "project_id": "051_qc_gate_demo",
+                "bilibili_web_category": "动画",
+                "deliverables": {
+                    "final_video": "delivery/demo_final.mp4",
+                    "cover_16x9": "delivery/demo_cover.jpg",
+                    "cover_4x3": "delivery/demo_cover_4x3.jpg",
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    storage_state = tmp_path / "storage_state.json"
+    storage_state.write_text('{"cookies": []}', encoding="utf-8")
+
+    # --help documents --skip-quality-gate
+    help_proc = subprocess.run(
+        ["node", str(SCRIPT_PATH), "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert help_proc.returncode == 0
+    assert "--skip-quality-gate" in help_proc.stdout
+
+    result = run_node_eval(
+        """
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const baseArgs = [
+          '--project', payload.projectDir,
+          '--schedule-at', '2026-12-20T18:30:00+08:00',
+          '--storage-state', payload.storageState,
+        ];
+        const qcPath = path.join(payload.projectDir, 'output', 'quality_check.json');
+
+        function tryAssert(extraArgs) {
+          const opts = mod.parseArgs([...baseArgs, ...extraArgs]);
+          const meta = mod.loadMeta(opts);
+          const warnings = [];
+          const origWarn = console.warn;
+          console.warn = (...a) => warnings.push(a.join(' '));
+          try {
+            mod.assertLocalInputs(opts, meta);
+            return { ok: true, error: null, warnings, skipQualityGate: opts.skipQualityGate };
+          } catch (err) {
+            return { ok: false, error: err.message, warnings, skipQualityGate: opts.skipQualityGate };
+          } finally {
+            console.warn = origWarn;
+          }
+        }
+
+        // 1. Missing quality_check.json: --dry warns gracefully, --submit fails, --submit --skip-quality-gate bypasses
+        const dryMissing = tryAssert(['--dry']);
+        const submitMissing = tryAssert(['--submit']);
+        const submitSkipped = tryAssert(['--submit', '--skip-quality-gate']);
+
+        // 2. Failing quality_check.json (score < 90, passed=false)
+        fs.mkdirSync(path.dirname(qcPath), { recursive: true });
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: false, total_score: 82.0, blockers: [] }));
+        const dryFail = tryAssert(['--dry']);
+        const submitFail = tryAssert(['--submit']);
+
+        // 3. Blocker present even with score >= 90 -> fails --submit
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: false, total_score: 94.0, blockers: ['duration_too_short'] }));
+        const submitBlocker = tryAssert(['--submit']);
+
+        // 4. Passing by passed === true
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: true, total_score: 95.0, blockers: [] }));
+        const submitPassFlag = tryAssert(['--submit']);
+
+        // 5. Passing by total_score >= 90 without passed key
+        fs.writeFileSync(qcPath, JSON.stringify({ total_score: 91.5 }));
+        const submitPassScore = tryAssert(['--submit']);
+
+        return {
+          dryMissing,
+          submitMissing,
+          submitSkipped,
+          dryFail,
+          submitFail,
+          submitBlocker,
+          submitPassFlag,
+          submitPassScore,
+        };
+        """,
+        {"projectDir": str(proj_dir), "storageState": str(storage_state)},
+    )
+
+    assert result["dryMissing"]["ok"] is True
+    assert any("QUALITY_GATE_WARNING" in w for w in result["dryMissing"]["warnings"])
+
+    assert result["submitMissing"]["ok"] is False
+    assert "quality_check.json" in result["submitMissing"]["error"]
+    assert "cli.py quality-check" in result["submitMissing"]["error"]
+
+    assert result["submitSkipped"]["ok"] is True
+    assert result["submitSkipped"]["skipQualityGate"] is True
+    assert any("QUALITY_GATE_SKIPPED" in w for w in result["submitSkipped"]["warnings"])
+
+    assert result["dryFail"]["ok"] is True
+    assert any("QUALITY_GATE_WARNING" in w for w in result["dryFail"]["warnings"])
+    assert result["submitFail"]["ok"] is False
+    assert result["submitBlocker"]["ok"] is False
+    assert result["submitPassFlag"]["ok"] is True
+    assert result["submitPassFlag"]["warnings"] == []
+    assert result["submitPassScore"]["ok"] is True

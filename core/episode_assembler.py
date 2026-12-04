@@ -39,6 +39,7 @@ class ActSpec:
     focus_y_ratio: float = 0.34
     beats_per_shot: int = 4
     punch_start_sec: float = 0.0
+    max_duration_sec: Optional[float] = None
 
 
 @dataclass
@@ -210,10 +211,19 @@ def stream_interpolated_60fps(
     target_fps: float = 60.0,
     target_w: int = 1920,
     target_h: int = 1080,
+    max_duration_sec: Optional[float] = None,
 ) -> Iterator[np.ndarray]:
     """Streams src_fps -> target_fps frames using an O(1) 2-frame sliding window (<45 MiB RAM)."""
     if n_in <= 0:
         return
+
+    max_frames: Optional[int] = None
+    if max_duration_sec is not None:
+        if max_duration_sec <= 0.0:
+            raise ValueError(f"max_duration_sec must be > 0, got {max_duration_sec}")
+        max_frames = int(round(max_duration_sec * target_fps))
+        if max_frames <= 0:
+            return
 
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -235,6 +245,8 @@ def stream_interpolated_60fps(
             return
 
         out_count = int(round((n_in - 1) * (target_fps / src_fps))) + 1
+        if max_frames is not None:
+            out_count = min(out_count, max_frames)
         gx, gy = np.meshgrid(np.arange(target_w, dtype=np.float32), np.arange(target_h, dtype=np.float32))
         cur_i0 = 0
         cached_idx = -1
@@ -642,8 +654,8 @@ def _assemble_with_stream_copy(spec: EpisodeSpec) -> Dict[str, Any]:
     if len(spec.acts) != 1 or spec.subtitle_srt_path or spec.hook_banner_text:
         raise ValueError("copy_video_stream requires one act without subtitles or a banner")
     act = spec.acts[0]
-    if act.transition_in != "none" or act.beat_punch_bpm is not None:
-        raise ValueError("copy_video_stream cannot apply transitions or camera moves")
+    if act.transition_in != "none" or act.beat_punch_bpm is not None or act.max_duration_sec is not None:
+        raise ValueError("copy_video_stream cannot apply transitions, camera moves, or max_duration_sec")
 
     video = _probe_stream(act.video_path, "v:0")
     aspect = Fraction(spec.width, spec.height)
@@ -763,18 +775,24 @@ class EpisodeAssembler:
             cand = Path(p)
             return cand if cand.is_absolute() else (base_dir / cand).resolve()
 
-        acts = [
-            ActSpec(
-                video_path=_resolve(a["video_path"]),
-                transition_in=str(a.get("transition_in") or "none"),
-                beat_punch_bpm=float(a["beat_punch_bpm"]) if a.get("beat_punch_bpm") is not None else None,
-                punch_scale=float(a.get("punch_scale") or 1.32),
-                focus_y_ratio=float(a.get("focus_y_ratio") or 0.34),
-                beats_per_shot=int(a.get("beats_per_shot") or 4),
-                punch_start_sec=float(a.get("punch_start_sec") or 0.0),
+        acts: List[ActSpec] = []
+        for a in data["acts"]:
+            raw_max_dur = a.get("max_duration_sec")
+            max_dur = float(raw_max_dur) if raw_max_dur is not None else None
+            if max_dur is not None and max_dur <= 0.0:
+                raise ValueError(f"max_duration_sec must be > 0, got {max_dur}")
+            acts.append(
+                ActSpec(
+                    video_path=_resolve(a["video_path"]),
+                    transition_in=str(a.get("transition_in") or "none"),
+                    beat_punch_bpm=float(a["beat_punch_bpm"]) if a.get("beat_punch_bpm") is not None else None,
+                    punch_scale=float(a.get("punch_scale") or 1.32),
+                    focus_y_ratio=float(a.get("focus_y_ratio") or 0.34),
+                    beats_per_shot=int(a.get("beats_per_shot") or 4),
+                    punch_start_sec=float(a.get("punch_start_sec") or 0.0),
+                    max_duration_sec=max_dur,
+                )
             )
-            for a in data["acts"]
-        ]
         srt_raw = data.get("subtitle_srt_path")
         raw_banner = data.get("hook_banner_text")
         hook_banner_text = str(raw_banner).strip() if raw_banner is not None and str(raw_banner).strip() else None
@@ -820,6 +838,10 @@ class EpisodeAssembler:
         for act in spec.acts:
             n_in, src_fps = probe_video_frame_info(act.video_path)
             n_out = int(round((n_in - 1) * (spec.target_fps / src_fps))) + 1
+            if act.max_duration_sec is not None:
+                if act.max_duration_sec <= 0.0:
+                    raise ValueError(f"max_duration_sec must be > 0, got {act.max_duration_sec}")
+                n_out = min(n_out, int(round(act.max_duration_sec * spec.target_fps)))
             act_infos.append((act, n_in, src_fps, n_out))
 
         banner_rgba: Optional[np.ndarray] = None
@@ -919,8 +941,11 @@ class EpisodeAssembler:
 
         out_idx = 0
         act_boundaries: List[float] = []
+        broken_pipe = False
         try:
             for act_idx, (act, n_in, src_fps, n_out) in enumerate(act_infos):
+                if broken_pipe:
+                    break
                 act_boundaries.append(round(out_idx / spec.target_fps, 3))
                 next_trans = act_infos[act_idx + 1][0].transition_in if act_idx + 1 < len(act_infos) else "none"
                 frame_stream = stream_interpolated_60fps(
@@ -931,8 +956,11 @@ class EpisodeAssembler:
                     target_fps=spec.target_fps,
                     target_w=spec.width,
                     target_h=spec.height,
+                    max_duration_sec=act.max_duration_sec,
                 )
                 for local_i, frm in enumerate(frame_stream):
+                    if local_i >= n_out:
+                        break
                     cur = frm
                     if act.beat_punch_bpm is not None:
                         cur = apply_beat_camera_framing(
@@ -958,10 +986,17 @@ class EpisodeAssembler:
                             hook_banner_sec=spec.hook_banner_sec,
                             top_y=banner_top_y,
                         )
-                    proc.stdin.write(cur.tobytes())
+                    try:
+                        proc.stdin.write(cur.tobytes())
+                    except BrokenPipeError:
+                        broken_pipe = True
+                        break
                     out_idx += 1
 
-            proc.stdin.close()
+            try:
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
             proc.stdin = None
             _, err = proc.communicate()
             if proc.returncode != 0:

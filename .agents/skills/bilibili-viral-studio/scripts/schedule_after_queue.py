@@ -388,6 +388,21 @@ def is_valid_open_elec(open_elec, noncommercial):
     return state == 0 if noncommercial else state in {0, 1}
 
 
+def expected_tag_sets(base_tags, topic_name=None, max_total=10):
+    """Mirror `official_web_submit.cjs` `prepareTagsForTopic`: up to 9 base tags + topic tag, deduplicated."""
+    unique = []
+    for raw in base_tags or []:
+        tag = str(raw or "").strip()
+        if tag and tag not in unique:
+            unique.append(tag)
+    capped = unique[:max_total]
+    clean_topic = str(topic_name or "").strip().strip("#").strip()
+    if not clean_topic:
+        return [sorted(capped)]
+    plain = [tag for tag in capped if tag != clean_topic][: max(0, max_total - 1)]
+    return [sorted(plain + [clean_topic]), sorted(plain)]
+
+
 def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=None, keep_cover=False):
     v = up.verify_archive_submission(aid)
     if v["code"] != 0 or not v.get("bvid"):
@@ -413,12 +428,14 @@ def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=Non
             "aigc_present",
         )
     }
+    topic_name = web_form.get("topic_name") if isinstance(web_form, dict) else None
+    actual_tags = sorted(t.strip() for t in (arc.get("tag") or "").split(",") if t.strip())
     record.update(
         verified_at=dt.datetime.now(BJ).isoformat(timespec="seconds"),
         requested_dtime=stamp,
         title_verified=arc.get("title") == meta["title"],
         description_verified=" ".join((arc.get("desc") or "").split()) == " ".join(meta["description"].split()),
-        tags_verified=sorted((arc.get("tag") or "").split(",")) == sorted(meta["tags"]),
+        tags_verified=actual_tags in expected_tag_sets(meta["tags"], topic_name),
         open_elec=(data.get("arc_elec") or {}).get("state"),
         no_reprint=arc.get("no_reprint"),
         schedule_verified=v["dtime"] == stamp if stamp else None,

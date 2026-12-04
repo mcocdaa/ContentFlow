@@ -23,6 +23,27 @@ from PIL import Image
 from config.settings import OUTPUT_DIR
 
 SUPPORTED_PLATFORMS: Tuple[str, ...] = ("bilibili", "douyin", "xiaohongshu", "wechat_mp")
+REDACTED_PLACEHOLDER = "<REDACTED>"
+
+
+def redact_status_info(info: Dict[str, Any]) -> Dict[str, Any]:
+    """Returns a copy of a platform auth status dict with raw PII fields redacted."""
+    sanitized = dict(info)
+    raw_tokens = [
+        str(sanitized[k]).strip()
+        for k in ("uname", "mid", "uid", "dede_userid")
+        if sanitized.get(k) and str(sanitized[k]).strip() != REDACTED_PLACEHOLDER
+    ]
+    for key in ("uname", "mid", "uid", "dede_userid"):
+        if sanitized.get(key):
+            sanitized[key] = REDACTED_PLACEHOLDER
+    if sanitized.get("verify_error") and raw_tokens:
+        err_text = str(sanitized["verify_error"])
+        for tok in raw_tokens:
+            err_text = err_text.replace(tok, REDACTED_PLACEHOLDER)
+        sanitized["verify_error"] = err_text
+    return sanitized
+
 
 DEFAULT_VAULT_DIR: Path = Path.home() / ".contentflow" / "accounts"
 DEFAULT_QR_OUTPUT_PATH: Path = OUTPUT_DIR / "auth" / "bilibili_qr.png"
@@ -523,8 +544,9 @@ class AuthVault:
         verify_online: bool = False,
         *,
         session: Optional[requests.Session] = None,
+        redact: bool = False,
     ) -> Dict[str, Any]:
-        """Returns login status, nickname/UID, and session file paths for a single platform."""
+        """Returns login status, nickname/UID (or redacted placeholders), and session file paths."""
         p_dir = self.get_platform_dir(platform, create=False)
         cookies_file = p_dir / "cookies.json"
         storage_file = p_dir / "storage_state.json"
@@ -541,7 +563,7 @@ class AuthVault:
                 except Exception:
                     pass
             logged_in = bool(appid and secret)
-            return {
+            wc_result: Dict[str, Any] = {
                 "platform": "wechat_mp",
                 "logged_in": logged_in,
                 "uname": f"AppID:{appid[:6]}***" if appid else None,
@@ -550,6 +572,7 @@ class AuthVault:
                 "session_file": str(cred_file if cred_file.exists() else p_dir),
                 "mode": "api_credentials",
             }
+            return redact_status_info(wc_result) if redact else wc_result
 
         has_cookies = cookies_file.exists() or storage_file.exists()
         uname: Optional[str] = None
@@ -601,11 +624,16 @@ class AuthVault:
             result["verify_error"] = verify_error
         if api_code is not None:
             result["api_code"] = api_code
-        return result
+        return redact_status_info(result) if redact else result
 
-    def get_all_statuses(self, verify_online: bool = False) -> Dict[str, Dict[str, Any]]:
+    def get_all_statuses(
+        self,
+        verify_online: bool = False,
+        *,
+        redact: bool = False,
+    ) -> Dict[str, Dict[str, Any]]:
         """Returns vault status across all supported platforms."""
-        return {p: self.get_platform_status(p, verify_online=verify_online) for p in SUPPORTED_PLATFORMS}
+        return {p: self.get_platform_status(p, verify_online=verify_online, redact=redact) for p in SUPPORTED_PLATFORMS}
 
 
 def generate_bilibili_qr(

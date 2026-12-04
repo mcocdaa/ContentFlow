@@ -1349,3 +1349,116 @@ def test_k21_open_source_cleanliness() -> None:
     assert "5200807" not in module_src
     assert "5200233" not in module_src
     assert "AI合租搞笑日常" not in module_src
+
+
+def test_run_daily_ops_cron_wrapper_flock_proxy_and_log_rotation(tmp_path: Path) -> None:
+    """Verifies scripts/run_daily_ops_cron.sh permissions, proxy defaults, flock guard, and log rotation."""
+    import fcntl
+    import os
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "run_daily_ops_cron.sh"
+    assert script.is_file()
+    assert os.access(script, os.X_OK), "scripts/run_daily_ops_cron.sh must be executable"
+    syntax = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True, check=False)
+    assert syntax.returncode == 0, syntax.stderr
+
+    src = script.read_text(encoding="utf-8")
+    assert "/home/" not in src
+    assert "DedeUserID" not in src
+    assert "SESSDATA" not in src
+    assert "/tmp/contentflow_daily_ops.lock" in src
+    assert "${BILIBILI_PROXY:-http://127.0.0.1:7890}" in src
+
+    capture_json = tmp_path / "captured.json"
+    stub_py = tmp_path / "stub_python.sh"
+    stub_py.write_text(
+        f"""#!/usr/bin/env bash
+"{sys.executable}" -c '
+import json, os, sys
+out = {{
+    "argv": sys.argv[1:],
+    "HTTP_PROXY": os.environ.get("HTTP_PROXY"),
+    "HTTPS_PROXY": os.environ.get("HTTPS_PROXY"),
+    "http_proxy": os.environ.get("http_proxy"),
+    "https_proxy": os.environ.get("https_proxy"),
+}}
+open(os.environ["CAPTURE_JSON"], "w", encoding="utf-8").write(json.dumps(out))
+print("STUB_DAILY_OPS_OK")
+' "$@"
+""",
+        encoding="utf-8",
+    )
+    stub_py.chmod(0o755)
+
+    lock_file = tmp_path / "daily_ops.lock"
+    log_file = tmp_path / "logs" / "daily_ops.log"
+    save_file = tmp_path / "analytics" / "daily_ops_latest.md"
+
+    base_env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in {"BILIBILI_PROXY", "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"}
+    }
+    base_env.update(
+        {
+            "CONTENTFLOW_PYTHON": str(stub_py),
+            "CONTENTFLOW_DAILY_OPS_LOCK": str(lock_file),
+            "CONTENTFLOW_DAILY_OPS_LOG": str(log_file),
+            "CONTENTFLOW_DAILY_OPS_SAVE": str(save_file),
+            "CAPTURE_JSON": str(capture_json),
+        }
+    )
+
+    # 1. Default proxy (http://127.0.0.1:7890) & exact daily-ops --apply --save argv
+    res1 = subprocess.run([str(script)], env=base_env, capture_output=True, text=True, check=False, timeout=15)
+    assert res1.returncode == 0, res1.stderr
+    cap1 = json.loads(capture_json.read_text(encoding="utf-8"))
+    assert cap1["argv"] == ["cli.py", "daily-ops", "--apply", "--save", str(save_file)]
+    assert cap1["HTTP_PROXY"] == "http://127.0.0.1:7890"
+    assert cap1["HTTPS_PROXY"] == "http://127.0.0.1:7890"
+    assert "STUB_DAILY_OPS_OK" in log_file.read_text(encoding="utf-8")
+
+    # 2. Custom BILIBILI_PROXY & BILIBILI_PROXY=none override
+    res2 = subprocess.run(
+        [str(script)],
+        env={**base_env, "BILIBILI_PROXY": "http://127.0.0.1:9876"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert res2.returncode == 0
+    assert json.loads(capture_json.read_text(encoding="utf-8"))["HTTPS_PROXY"] == "http://127.0.0.1:9876"
+
+    res3 = subprocess.run(
+        [str(script)],
+        env={**base_env, "BILIBILI_PROXY": "none"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert res3.returncode == 0
+    assert json.loads(capture_json.read_text(encoding="utf-8"))["HTTPS_PROXY"] is None
+
+    # 3. Flock guard skips cleanly when lock is already held
+    capture_json.unlink()
+    with lock_file.open("w", encoding="utf-8") as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            res_busy = subprocess.run(
+                [str(script)], env=base_env, capture_output=True, text=True, check=False, timeout=15
+            )
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+    assert res_busy.returncode == 0
+    assert not capture_json.exists()
+    assert "SKIP: daily-ops lock busy" in log_file.read_text(encoding="utf-8")
+
+    # 4. Log rotation moves oversized daily_ops.log to daily_ops.log.1
+    rot_env = {**base_env, "CONTENTFLOW_DAILY_OPS_LOG_MAX_BYTES": "64", "CONTENTFLOW_DAILY_OPS_LOG_BACKUPS": "2"}
+    res_rot = subprocess.run([str(script)], env=rot_env, capture_output=True, text=True, check=False, timeout=15)
+    assert res_rot.returncode == 0
+    assert (log_file.parent / "daily_ops.log.1").is_file()
+    assert "START: daily-ops" in log_file.read_text(encoding="utf-8")

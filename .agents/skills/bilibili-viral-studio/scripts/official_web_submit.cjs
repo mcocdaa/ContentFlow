@@ -80,6 +80,7 @@ Schedule, category & topic:
 Execution mode:
   --dry                           Fill and validate DOM without clicking 立即投稿 (default)
   --submit                        Perform strict pre-submit validation and submit ONCE
+  --skip-quality-gate             Bypass <project>/output/quality_check.json gate under --submit
 
 Runtime & environment options:
   --artifacts-dir <dir>           Optional directory for diagnostic screenshots (disabled by default)
@@ -267,6 +268,7 @@ function parseArgs(argv, env = process.env) {
     mode: 'dry',
     dry: true,
     submit: false,
+    skipQualityGate: false,
     metaPath: null,
     projectDir: null,
     scheduleAt: null,
@@ -318,6 +320,10 @@ function parseArgs(argv, env = process.env) {
     }
     if (token === '--submit') {
       explicitSubmit = true;
+      continue;
+    }
+    if (token === '--skip-quality-gate') {
+      opts.skipQualityGate = true;
       continue;
     }
 
@@ -1467,6 +1473,50 @@ async function selectActivityTopic(page, meta, getCurrentTags, artifactsDir = nu
   };
 }
 
+function checkProjectQualityGate(opts, meta) {
+  if (!opts || !opts.projectDir) {
+    return { checked: false, passed: true, warning: null };
+  }
+  const qcPath = path.join(meta.project, 'output', 'quality_check.json');
+  if (opts.submit && opts.skipQualityGate) {
+    const warning = 'QUALITY_GATE_SKIPPED: --skip-quality-gate explicitly bypassed quality_check.json';
+    console.warn(warning);
+    return { checked: false, passed: true, warning };
+  }
+
+  let failureReason = null;
+  if (!fs.existsSync(qcPath)) {
+    failureReason = `Missing quality gate report: ${qcPath}`;
+  } else {
+    try {
+      const qc = JSON.parse(fs.readFileSync(qcPath, 'utf8'));
+      const hasBlockers = Array.isArray(qc?.blockers) && qc.blockers.length > 0;
+      const score = typeof qc?.total_score === 'number' && Number.isFinite(qc.total_score) ? qc.total_score : null;
+      const passedByFlag = qc?.passed === true;
+      const passedByScore = qc?.passed !== false && score !== null && score >= 90;
+      if (hasBlockers || !(passedByFlag || passedByScore)) {
+        failureReason =
+          `Quality gate did not pass (${qcPath}: passed=${String(qc?.passed)}, ` +
+          `total_score=${score ?? 'null'}, blockers=${Array.isArray(qc?.blockers) ? qc.blockers.length : 0})`;
+      }
+    } catch (err) {
+      failureReason = `Invalid quality gate JSON (${qcPath}): ${err.message}`;
+    }
+  }
+
+  if (!failureReason) {
+    return { checked: true, passed: true, warning: null };
+  }
+  if (opts.submit) {
+    throw createError(
+      `${failureReason}. Run "./.venv/bin/python cli.py quality-check --project ${path.basename(meta.project)}" first (or pass --skip-quality-gate to bypass).`
+    );
+  }
+  const warning = `QUALITY_GATE_WARNING (--dry): ${failureReason}`;
+  console.warn(warning);
+  return { checked: true, passed: false, warning };
+}
+
 function assertLocalInputs(opts, meta) {
   const requiredFiles = [
     ['storageState', opts.storageState],
@@ -1482,6 +1532,8 @@ function assertLocalInputs(opts, meta) {
   if (!meta.title) throw createError('Submission title is empty');
   if (!meta.web_category) throw createError('Submission web_category is empty (pass --category or set brief.json bilibili_web_category)');
   if (!Array.isArray(meta.tags) || meta.tags.length === 0) throw createError('Submission tags are empty');
+
+  checkProjectQualityGate(opts, meta);
 
   const receiptPath = path.join(meta.project, 'output', 'creator-reconciliation', 'official-form.json');
   if (opts.submit && fs.existsSync(receiptPath)) {
@@ -2120,6 +2172,8 @@ if (require.main === module) {
     parseCalendarHeader,
     computeMonthDelta,
     loadMeta,
+    checkProjectQualityGate,
+    assertLocalInputs,
     validateFormDump,
     buildSanitizedReceipt,
     selectActivityTopic,

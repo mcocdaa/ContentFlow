@@ -1596,3 +1596,85 @@ def test_fetch_creator_archives_paginates_all_pages_and_deduplicates(tmp_path: P
     res_single = analytics.fetch_creator_archives(ps=2, fetch_all_pages=False, sleep_fn=lambda _s: None)
     assert [a["bvid"] for a in res_single["archives"]] == ["BV_A", "BV_B"]
     assert mock_session.get.call_count == 1
+
+
+def test_cmd_auth_status_redacts_pii_and_preserves_verify_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verifies cli.py auth status and AuthVault(redact=True) never leak uname/uid/appid while keeping status fields."""
+    import argparse
+
+    import core.auth_vault as auth_mod
+
+    vault = AuthVault(vault_dir=tmp_path / "vault")
+    vault.save_bilibili_session(
+        cookies={"SESSDATA": "secret_sess_tok", "bili_jct": "secret_csrf", "DedeUserID": "987654321"},
+        refresh_token="rt_secret",
+        profile={"uname": "secret_creator_handle", "mid": 987654321, "level": 6},
+    )
+    monkeypatch.setenv("WECHAT_MP_APPID", "wx_secret_appid_12345")
+    monkeypatch.setenv("WECHAT_MP_APPSECRET", "wx_secret_val_67890")
+
+    # 1. AuthVault.get_platform_status(redact=True) redacts PII while keeping verification metadata
+    redacted_status = vault.get_platform_status("bilibili", verify_online=False, redact=True)
+    assert redacted_status["logged_in"] is True
+    assert redacted_status["uname"] == "<REDACTED>"
+    assert redacted_status["mid"] == "<REDACTED>"
+    assert redacted_status["level"] == 6
+
+    redacted_wc = vault.get_platform_status("wechat_mp", verify_online=False, redact=True)
+    assert redacted_wc["logged_in"] is True
+    assert redacted_wc["uname"] == "<REDACTED>"
+    assert redacted_wc["mid"] == "<REDACTED>"
+
+    # 2. cmd_auth_status with verify=True (success) redacts uname/uid/appid and prints verified_online & api_code
+    monkeypatch.setattr(
+        auth_mod,
+        "verify_bilibili_session",
+        lambda **kwargs: {
+            "logged_in": True,
+            "verified_online": True,
+            "api_code": 0,
+            "attempts": 1,
+            "uname": "secret_creator_handle",
+            "mid": 987654321,
+            "level": 6,
+        },
+    )
+    rc = cli.cmd_auth_status(argparse.Namespace(vault_dir=tmp_path / "vault", verify=True))
+    assert rc == 0
+    out_ok = capsys.readouterr().out
+    assert "LOGGED IN" in out_ok
+    assert "logged_in=True" in out_ok
+    assert "uname=<REDACTED>" in out_ok
+    assert "uid=<REDACTED>" in out_ok
+    assert "verified_online=True" in out_ok
+    assert "api_code=0" in out_ok
+    for secret in ("secret_creator_handle", "987654321", "secret_sess_tok", "wx_secret_appid", "wx_secret_val"):
+        assert secret not in out_ok
+
+    # 3. cmd_auth_status with verify=True (failure) preserves verify_error & api_code while scrubbing PII
+    monkeypatch.setattr(
+        auth_mod,
+        "verify_bilibili_session",
+        lambda **kwargs: {
+            "logged_in": False,
+            "verified_online": False,
+            "api_code": -101,
+            "attempts": 1,
+            "uname": "secret_creator_handle",
+            "mid": "987654321",
+            "level": None,
+            "error": "session expired for secret_creator_handle (987654321)",
+        },
+    )
+    rc_err = cli.cmd_auth_status(argparse.Namespace(vault_dir=tmp_path / "vault", verify=True))
+    assert rc_err == 0
+    out_err = capsys.readouterr().out
+    assert "VERIFY ERROR" in out_err
+    assert "logged_in=False" in out_err
+    assert "verified_online=False" in out_err
+    assert "api_code=-101" in out_err
+    assert "Verify Error: session expired for <REDACTED> (<REDACTED>)" in out_err
+    assert "secret_creator_handle" not in out_err
+    assert "987654321" not in out_err
