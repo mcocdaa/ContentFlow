@@ -703,7 +703,8 @@ function loadMeta(opts) {
     const metaFile = path.resolve(opts.metaPath);
     const raw = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
     const metaDir = path.dirname(metaFile);
-    const project = raw.project ? resolveFilePath(metaDir, raw.project) : metaDir;
+    const hasExplicitProject = Boolean(raw.project && String(raw.project).trim());
+    const project = hasExplicitProject ? resolveFilePath(metaDir, String(raw.project).trim()) : metaDir;
 
     let sched = null;
     if (opts.scheduleAt) {
@@ -730,7 +731,7 @@ function loadMeta(opts) {
     const webCategory = opts.category || raw.web_category || inferWebCategory(raw.category);
     const topicCfg = resolveTopicConfig(opts, raw);
 
-    return {
+    const metaObj = {
       project,
       video_path: resolveFilePath(project, raw.video_path),
       cover_16x9_path: resolveFilePath(project, raw.cover_16x9_path),
@@ -748,6 +749,11 @@ function loadMeta(opts) {
       time: sched.time,
       schedule_iso_cst: sched.iso_cst,
     };
+    Object.defineProperty(metaObj, '_hasExplicitProject', {
+      value: hasExplicitProject,
+      enumerable: false,
+    });
+    return metaObj;
   }
 
   const projectDir = path.resolve(opts.projectDir);
@@ -1473,11 +1479,55 @@ async function selectActivityTopic(page, meta, getCurrentTags, artifactsDir = nu
   };
 }
 
+const QUALITY_GATE_FRESHNESS_TOLERANCE_MS = 10000;
+
+function parseEvaluatedAtMs(rawVal) {
+  if (rawVal === undefined || rawVal === null || rawVal === '') {
+    return null;
+  }
+  if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+    return rawVal < 1e12 ? rawVal * 1000 : rawVal;
+  }
+  if (typeof rawVal === 'string') {
+    const trimmed = rawVal.trim();
+    if (!trimmed) return null;
+    const parsed = Date.parse(trimmed);
+    return Number.isFinite(parsed) ? parsed : Number.NaN;
+  }
+  return Number.NaN;
+}
+
+function resolveQualityGatePath(opts, meta) {
+  if (!opts) return null;
+  const projectDir =
+    meta && meta.project
+      ? path.resolve(meta.project)
+      : opts.projectDir
+        ? path.resolve(opts.projectDir)
+        : null;
+  if (opts.projectDir && projectDir) {
+    return path.join(projectDir, 'output', 'quality_check.json');
+  }
+  if (opts.metaPath) {
+    const metaDir = path.dirname(path.resolve(opts.metaPath));
+    const hasExplicitProject = Boolean(meta && meta._hasExplicitProject);
+    const metaProjectDiffers = Boolean(projectDir && projectDir !== metaDir);
+    if (projectDir && (hasExplicitProject || metaProjectDiffers)) {
+      return path.join(projectDir, 'output', 'quality_check.json');
+    }
+    const siblingQc = path.join(metaDir, 'output', 'quality_check.json');
+    if (fs.existsSync(siblingQc) || fs.existsSync(path.join(metaDir, 'brief.json'))) {
+      return siblingQc;
+    }
+  }
+  return null;
+}
+
 function checkProjectQualityGate(opts, meta) {
-  if (!opts || !opts.projectDir) {
+  const qcPath = resolveQualityGatePath(opts, meta);
+  if (!qcPath) {
     return { checked: false, passed: true, warning: null };
   }
-  const qcPath = path.join(meta.project, 'output', 'quality_check.json');
   if (opts.submit && opts.skipQualityGate) {
     const warning = 'QUALITY_GATE_SKIPPED: --skip-quality-gate explicitly bypassed quality_check.json';
     console.warn(warning);
@@ -1490,14 +1540,41 @@ function checkProjectQualityGate(opts, meta) {
   } else {
     try {
       const qc = JSON.parse(fs.readFileSync(qcPath, 'utf8'));
-      const hasBlockers = Array.isArray(qc?.blockers) && qc.blockers.length > 0;
-      const score = typeof qc?.total_score === 'number' && Number.isFinite(qc.total_score) ? qc.total_score : null;
-      const passedByFlag = qc?.passed === true;
-      const passedByScore = qc?.passed !== false && score !== null && score >= 90;
-      if (hasBlockers || !(passedByFlag || passedByScore)) {
+      const isObj = Boolean(qc && typeof qc === 'object' && !Array.isArray(qc));
+      const score =
+        isObj && typeof qc.total_score === 'number' && Number.isFinite(qc.total_score) ? qc.total_score : null;
+      const blockersValid = isObj && Array.isArray(qc.blockers);
+      const blockersCount = blockersValid ? qc.blockers.length : null;
+      const strictPassed =
+        isObj && qc.passed === true && score !== null && score >= 90 && blockersValid && blockersCount === 0;
+      if (!strictPassed) {
+        const blockersDesc = blockersValid
+          ? String(blockersCount)
+          : `invalid(${qc && typeof qc === 'object' ? typeof qc.blockers : typeof qc})`;
         failureReason =
-          `Quality gate did not pass (${qcPath}: passed=${String(qc?.passed)}, ` +
-          `total_score=${score ?? 'null'}, blockers=${Array.isArray(qc?.blockers) ? qc.blockers.length : 0})`;
+          `Quality gate did not pass (${qcPath}: passed=${String(isObj ? qc.passed : undefined)}, ` +
+          `total_score=${score ?? 'null'}, blockers=${blockersDesc})`;
+      } else if (qc.evaluated_at !== undefined && qc.evaluated_at !== null && qc.evaluated_at !== '') {
+        const evaluatedAtMs = parseEvaluatedAtMs(qc.evaluated_at);
+        if (!Number.isFinite(evaluatedAtMs)) {
+          failureReason = `Invalid quality gate evaluated_at timestamp (${qcPath}): ${String(qc.evaluated_at)}`;
+        } else {
+          const mediaFiles = [
+            ['video_path', meta && meta.video_path],
+            ['cover_16x9_path', meta && meta.cover_16x9_path],
+            ['cover_4x3_path', meta && meta.cover_4x3_path],
+          ];
+          for (const [label, filePath] of mediaFiles) {
+            if (!filePath || !fs.existsSync(filePath)) continue;
+            const mtimeMs = fs.statSync(filePath).mtimeMs;
+            if (mtimeMs > evaluatedAtMs + QUALITY_GATE_FRESHNESS_TOLERANCE_MS) {
+              failureReason =
+                `Stale quality gate report (${qcPath}): ${label} modified after evaluated_at ` +
+                `(mtime=${new Date(mtimeMs).toISOString()}, evaluated_at=${new Date(evaluatedAtMs).toISOString()})`;
+              break;
+            }
+          }
+        }
       }
     } catch (err) {
       failureReason = `Invalid quality gate JSON (${qcPath}): ${err.message}`;
@@ -1507,9 +1584,10 @@ function checkProjectQualityGate(opts, meta) {
   if (!failureReason) {
     return { checked: true, passed: true, warning: null };
   }
+  const projectLabel = path.basename((meta && meta.project) || path.dirname(path.dirname(qcPath)) || 'project');
   if (opts.submit) {
     throw createError(
-      `${failureReason}. Run "./.venv/bin/python cli.py quality-check --project ${path.basename(meta.project)}" first (or pass --skip-quality-gate to bypass).`
+      `${failureReason}. Run "./.venv/bin/python cli.py quality-check --project ${projectLabel}" first (or pass --skip-quality-gate to bypass).`
     );
   }
   const warning = `QUALITY_GATE_WARNING (--dry): ${failureReason}`;

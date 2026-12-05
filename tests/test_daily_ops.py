@@ -1366,8 +1366,9 @@ def test_run_daily_ops_cron_wrapper_flock_proxy_and_log_rotation(tmp_path: Path)
     assert "/home/" not in src
     assert "DedeUserID" not in src
     assert "SESSDATA" not in src
-    assert "/tmp/contentflow_daily_ops.lock" in src
-    assert "${BILIBILI_PROXY:-http://127.0.0.1:7890}" in src
+    assert "/tmp/contentflow_daily_ops.lock" not in src
+    assert "${HOME}/.contentflow/logs/daily_ops.lock" in src
+    assert "${BILIBILI_PROXY-http://127.0.0.1:7890}" in src
 
     capture_json = tmp_path / "captured.json"
     stub_py = tmp_path / "stub_python.sh"
@@ -1381,6 +1382,8 @@ out = {{
     "HTTPS_PROXY": os.environ.get("HTTPS_PROXY"),
     "http_proxy": os.environ.get("http_proxy"),
     "https_proxy": os.environ.get("https_proxy"),
+    "ALL_PROXY": os.environ.get("ALL_PROXY"),
+    "all_proxy": os.environ.get("all_proxy"),
 }}
 open(os.environ["CAPTURE_JSON"], "w", encoding="utf-8").write(json.dumps(out))
 print("STUB_DAILY_OPS_OK")
@@ -1419,7 +1422,7 @@ print("STUB_DAILY_OPS_OK")
     assert cap1["HTTPS_PROXY"] == "http://127.0.0.1:7890"
     assert "STUB_DAILY_OPS_OK" in log_file.read_text(encoding="utf-8")
 
-    # 2. Custom BILIBILI_PROXY & BILIBILI_PROXY=none override
+    # 2. Custom BILIBILI_PROXY, BILIBILI_PROXY=none, and BILIBILI_PROXY="" (empty string disables proxy + ALL_PROXY)
     res2 = subprocess.run(
         [str(script)],
         env={**base_env, "BILIBILI_PROXY": "http://127.0.0.1:9876"},
@@ -1433,14 +1436,59 @@ print("STUB_DAILY_OPS_OK")
 
     res3 = subprocess.run(
         [str(script)],
-        env={**base_env, "BILIBILI_PROXY": "none"},
+        env={
+            **base_env,
+            "BILIBILI_PROXY": "none",
+            "ALL_PROXY": "socks5://127.0.0.1:7890",
+            "all_proxy": "socks5://127.0.0.1:7890",
+        },
         capture_output=True,
         text=True,
         check=False,
         timeout=15,
     )
     assert res3.returncode == 0
-    assert json.loads(capture_json.read_text(encoding="utf-8"))["HTTPS_PROXY"] is None
+    cap3 = json.loads(capture_json.read_text(encoding="utf-8"))
+    assert cap3["HTTPS_PROXY"] is None
+    assert cap3["ALL_PROXY"] is None
+    assert cap3["all_proxy"] is None
+
+    res_empty_proxy = subprocess.run(
+        [str(script)],
+        env={
+            **base_env,
+            "BILIBILI_PROXY": "",
+            "HTTP_PROXY": "http://127.0.0.1:7890",
+            "HTTPS_PROXY": "http://127.0.0.1:7890",
+            "ALL_PROXY": "socks5://127.0.0.1:7890",
+            "all_proxy": "socks5://127.0.0.1:7890",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert res_empty_proxy.returncode == 0
+    cap_empty = json.loads(capture_json.read_text(encoding="utf-8"))
+    for key in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"):
+        assert cap_empty[key] is None, f"BILIBILI_PROXY='' failed to unset {key}"
+
+    # 2b. Caller passing --offline or --dry-run must NOT get hardcoded --apply
+    res_offline = subprocess.run(
+        [str(script), "--offline"], env=base_env, capture_output=True, text=True, check=False, timeout=15
+    )
+    assert res_offline.returncode == 0
+    cap_offline = json.loads(capture_json.read_text(encoding="utf-8"))
+    assert "--apply" not in cap_offline["argv"]
+    assert cap_offline["argv"] == ["cli.py", "daily-ops", "--save", str(save_file), "--offline"]
+
+    res_dry = subprocess.run(
+        [str(script), "--dry-run"], env=base_env, capture_output=True, text=True, check=False, timeout=15
+    )
+    assert res_dry.returncode == 0
+    cap_dry = json.loads(capture_json.read_text(encoding="utf-8"))
+    assert "--apply" not in cap_dry["argv"]
+    assert cap_dry["argv"] == ["cli.py", "daily-ops", "--save", str(save_file), "--dry-run"]
 
     # 3. Flock guard skips cleanly when lock is already held
     capture_json.unlink()
@@ -1462,3 +1510,53 @@ print("STUB_DAILY_OPS_OK")
     assert res_rot.returncode == 0
     assert (log_file.parent / "daily_ops.log.1").is_file()
     assert "START: daily-ops" in log_file.read_text(encoding="utf-8")
+
+    # 4b. CONTENTFLOW_DAILY_OPS_LOG_BACKUPS=0 must NOT create .1 backup
+    zero_log = tmp_path / "logs_zero" / "daily_ops.log"
+    zero_log.parent.mkdir(parents=True, exist_ok=True)
+    zero_log.write_text("X" * 200 + "\n", encoding="utf-8")
+    zero_env = {
+        **base_env,
+        "CONTENTFLOW_DAILY_OPS_LOG": str(zero_log),
+        "CONTENTFLOW_DAILY_OPS_LOG_MAX_BYTES": "64",
+        "CONTENTFLOW_DAILY_OPS_LOG_BACKUPS": "0",
+    }
+    res_zero = subprocess.run([str(script)], env=zero_env, capture_output=True, text=True, check=False, timeout=15)
+    assert res_zero.returncode == 0
+    assert not (zero_log.parent / "daily_ops.log.1").exists()
+    assert "START: daily-ops" in zero_log.read_text(encoding="utf-8")
+
+    # 5. Default lock under $HOME/.contentflow/logs (0700) and home path masked to ~/ in logs
+    import stat
+
+    fake_home = tmp_path / "fake_user_home"
+    fake_home.mkdir()
+    home_env = {
+        k: v
+        for k, v in base_env.items()
+        if k not in {"CONTENTFLOW_DAILY_OPS_LOCK", "CONTENTFLOW_DAILY_OPS_LOG", "CONTENTFLOW_DAILY_OPS_SAVE"}
+    }
+    home_env["HOME"] = str(fake_home)
+    res_home = subprocess.run([str(script)], env=home_env, capture_output=True, text=True, check=False, timeout=15)
+    assert res_home.returncode == 0, res_home.stderr
+    default_lock = fake_home / ".contentflow" / "logs" / "daily_ops.lock"
+    default_log = fake_home / ".contentflow" / "logs" / "daily_ops.log"
+    assert default_lock.is_file()
+    assert stat.S_IMODE(default_lock.parent.stat().st_mode) == 0o700
+    log_text = default_log.read_text(encoding="utf-8")
+    assert str(fake_home) not in log_text
+    assert "~/.contentflow/accounts/analytics/daily_ops_latest.md" in log_text
+
+    # Also verify SKIP lock-busy log masks $HOME to ~/
+    with default_lock.open("w", encoding="utf-8") as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            res_home_busy = subprocess.run(
+                [str(script)], env=home_env, capture_output=True, text=True, check=False, timeout=15
+            )
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+    assert res_home_busy.returncode == 0
+    log_text_busy = default_log.read_text(encoding="utf-8")
+    assert str(fake_home) not in log_text_busy
+    assert "~/.contentflow/logs/daily_ops.lock" in log_text_busy

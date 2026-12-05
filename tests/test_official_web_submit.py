@@ -1119,13 +1119,43 @@ def test_assert_local_inputs_quality_gate_submit_vs_dry_and_skip_flag(tmp_path: 
         fs.writeFileSync(qcPath, JSON.stringify({ passed: false, total_score: 94.0, blockers: ['duration_too_short'] }));
         const submitBlocker = tryAssert(['--submit']);
 
-        // 4. Passing by passed === true
+        // 4. Passing by strict AND: passed === true && total_score >= 90 && Array.isArray(blockers) && blockers.length === 0
         fs.writeFileSync(qcPath, JSON.stringify({ passed: true, total_score: 95.0, blockers: [] }));
         const submitPassFlag = tryAssert(['--submit']);
 
-        // 5. Passing by total_score >= 90 without passed key
+        // 5. Missing passed/blockers even with total_score >= 90 MUST fail strict AND
         fs.writeFileSync(qcPath, JSON.stringify({ total_score: 91.5 }));
-        const submitPassScore = tryAssert(['--submit']);
+        const submitMissingFields = tryAssert(['--submit']);
+
+        // 6. passed === true with total_score < 90 MUST fail strict AND
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: true, total_score: 82.0, blockers: [] }));
+        const submitLowScorePassedTrue = tryAssert(['--submit']);
+        const dryLowScorePassedTrue = tryAssert(['--dry']);
+
+        // 7. Non-array / string blockers MUST fail strict AND
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: true, total_score: 95.0, blockers: 'audio_clipped' }));
+        const submitStringBlockers = tryAssert(['--submit']);
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: true, total_score: 95.0, blockers: 'none' }));
+        const submitStringNoneBlockers = tryAssert(['--submit']);
+        fs.writeFileSync(qcPath, JSON.stringify({ passed: true, total_score: 95.0, blockers: null }));
+        const submitNullBlockers = tryAssert(['--submit']);
+
+        // 8. Freshness check: media mtime > evaluated_at + 10000ms MUST fail --submit and warn --dry
+        const staleIso = new Date(Date.now() - 60_000).toISOString();
+        fs.writeFileSync(
+          qcPath,
+          JSON.stringify({ passed: true, total_score: 95.0, blockers: [], evaluated_at: staleIso })
+        );
+        const submitStale = tryAssert(['--submit']);
+        const dryStale = tryAssert(['--dry']);
+
+        // 9. Fresh evaluated_at (>= media mtime) MUST pass --submit
+        const freshIso = new Date(Date.now() + 5_000).toISOString();
+        fs.writeFileSync(
+          qcPath,
+          JSON.stringify({ passed: true, total_score: 95.0, blockers: [], evaluated_at: freshIso })
+        );
+        const submitFresh = tryAssert(['--submit']);
 
         return {
           dryMissing,
@@ -1135,7 +1165,15 @@ def test_assert_local_inputs_quality_gate_submit_vs_dry_and_skip_flag(tmp_path: 
           submitFail,
           submitBlocker,
           submitPassFlag,
-          submitPassScore,
+          submitMissingFields,
+          submitLowScorePassedTrue,
+          dryLowScorePassedTrue,
+          submitStringBlockers,
+          submitStringNoneBlockers,
+          submitNullBlockers,
+          submitStale,
+          dryStale,
+          submitFresh,
         };
         """,
         {"projectDir": str(proj_dir), "storageState": str(storage_state)},
@@ -1158,4 +1196,171 @@ def test_assert_local_inputs_quality_gate_submit_vs_dry_and_skip_flag(tmp_path: 
     assert result["submitBlocker"]["ok"] is False
     assert result["submitPassFlag"]["ok"] is True
     assert result["submitPassFlag"]["warnings"] == []
-    assert result["submitPassScore"]["ok"] is True
+
+    # Strict AND enforcement
+    assert result["submitMissingFields"]["ok"] is False
+    assert result["submitLowScorePassedTrue"]["ok"] is False
+    assert result["dryLowScorePassedTrue"]["ok"] is True
+    assert any("QUALITY_GATE_WARNING" in w for w in result["dryLowScorePassedTrue"]["warnings"])
+    assert result["submitStringBlockers"]["ok"] is False
+    assert result["submitStringNoneBlockers"]["ok"] is False
+    assert result["submitNullBlockers"]["ok"] is False
+
+    # Freshness enforcement
+    assert result["submitStale"]["ok"] is False
+    assert "Stale quality gate report" in result["submitStale"]["error"]
+    assert result["dryStale"]["ok"] is True
+    assert any("Stale quality gate report" in w for w in result["dryStale"]["warnings"])
+    assert result["submitFresh"]["ok"] is True
+    assert result["submitFresh"]["warnings"] == []
+
+
+def test_meta_mode_enforces_quality_gate_for_project_and_sibling_qc(tmp_path: Path) -> None:
+    proj_dir = tmp_path / "052_meta_qc_demo"
+    (proj_dir / "delivery").mkdir(parents=True)
+    video = proj_dir / "delivery/demo_final.mp4"
+    c169 = proj_dir / "delivery/demo_cover.jpg"
+    c43 = proj_dir / "delivery/demo_cover_4x3.jpg"
+    for media in (video, c169, c43):
+        media.write_bytes(b"media")
+    storage_state = tmp_path / "storage_state.json"
+    storage_state.write_text('{"cookies": []}', encoding="utf-8")
+
+    # 1. --meta JSON pointing to a resolvable project dir
+    meta_with_proj = tmp_path / "meta_with_proj.json"
+    meta_with_proj.write_text(
+        json.dumps(
+            {
+                "project": str(proj_dir),
+                "video_path": "delivery/demo_final.mp4",
+                "cover_16x9_path": "delivery/demo_cover.jpg",
+                "cover_4x3_path": "delivery/demo_cover_4x3.jpg",
+                "title": "Meta 模式门禁测试",
+                "description": "测试简介 " * 60 + "\n【AIGC 标识】GB 45438-2025",
+                "tags": ["原创动画"],
+                "tid": 47,
+                "web_category": "动画",
+                "schedule_at": "2026-12-20T18:30:00+08:00",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    # 2. --meta JSON without explicit project, but with sibling output/quality_check.json
+    sib_dir = tmp_path / "sibling_meta_dir"
+    (sib_dir / "output").mkdir(parents=True)
+    meta_sibling = sib_dir / "meta.json"
+    meta_sibling.write_text(
+        json.dumps(
+            {
+                "video_path": str(video),
+                "cover_16x9_path": str(c169),
+                "cover_4x3_path": str(c43),
+                "title": "Sibling QC 测试",
+                "description": "测试简介 " * 60 + "\n【AIGC 标识】GB 45438-2025",
+                "tags": ["原创动画"],
+                "tid": 47,
+                "web_category": "动画",
+                "schedule_at": "2026-12-20T18:30:00+08:00",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    # 3. Purely standalone --meta JSON without project or sibling QC
+    solo_dir = tmp_path / "solo_meta_dir"
+    solo_dir.mkdir(parents=True)
+    meta_solo = solo_dir / "meta.json"
+    meta_solo.write_text(
+        json.dumps(
+            {
+                "video_path": str(video),
+                "cover_16x9_path": str(c169),
+                "cover_4x3_path": str(c43),
+                "title": "纯独立 Meta 测试",
+                "description": "测试简介 " * 60 + "\n【AIGC 标识】GB 45438-2025",
+                "tags": ["原创动画"],
+                "tid": 47,
+                "web_category": "动画",
+                "schedule_at": "2026-12-20T18:30:00+08:00",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_node_eval(
+        """
+        const fs = require('node:fs');
+        const path = require('node:path');
+
+        function runAssert(metaFile, extraArgs) {
+          const opts = mod.parseArgs([
+            '--meta', metaFile,
+            '--storage-state', payload.storageState,
+            ...extraArgs,
+          ]);
+          const meta = mod.loadMeta(opts);
+          const warnings = [];
+          const origWarn = console.warn;
+          console.warn = (...a) => warnings.push(a.join(' '));
+          try {
+            mod.assertLocalInputs(opts, meta);
+            return { ok: true, error: null, warnings };
+          } catch (err) {
+            return { ok: false, error: err.message, warnings };
+          } finally {
+            console.warn = origWarn;
+          }
+        }
+
+        const projQc = path.join(payload.projDir, 'output', 'quality_check.json');
+        const projMissingSubmit = runAssert(payload.metaWithProj, ['--submit']);
+        const projMissingDry = runAssert(payload.metaWithProj, ['--dry']);
+
+        fs.mkdirSync(path.dirname(projQc), { recursive: true });
+        fs.writeFileSync(projQc, JSON.stringify({ passed: true, total_score: 85.0, blockers: [] }));
+        const projLowScoreSubmit = runAssert(payload.metaWithProj, ['--submit']);
+
+        fs.writeFileSync(projQc, JSON.stringify({ passed: true, total_score: 96.0, blockers: [] }));
+        const projPassSubmit = runAssert(payload.metaWithProj, ['--submit']);
+
+        const sibQc = path.join(payload.sibDir, 'output', 'quality_check.json');
+        fs.writeFileSync(sibQc, JSON.stringify({ passed: true, total_score: 80.0, blockers: [] }));
+        const sibFailSubmit = runAssert(payload.metaSibling, ['--submit']);
+        fs.writeFileSync(sibQc, JSON.stringify({ passed: true, total_score: 93.0, blockers: [] }));
+        const sibPassSubmit = runAssert(payload.metaSibling, ['--submit']);
+
+        const soloSubmit = runAssert(payload.metaSolo, ['--submit']);
+
+        return {
+          projMissingSubmit,
+          projMissingDry,
+          projLowScoreSubmit,
+          projPassSubmit,
+          sibFailSubmit,
+          sibPassSubmit,
+          soloSubmit,
+        };
+        """,
+        {
+            "projDir": str(proj_dir),
+            "sibDir": str(sib_dir),
+            "metaWithProj": str(meta_with_proj),
+            "metaSibling": str(meta_sibling),
+            "metaSolo": str(meta_solo),
+            "storageState": str(storage_state),
+        },
+    )
+
+    assert result["projMissingSubmit"]["ok"] is False
+    assert "Missing quality gate report" in result["projMissingSubmit"]["error"]
+    assert result["projMissingDry"]["ok"] is True
+    assert any("QUALITY_GATE_WARNING" in w for w in result["projMissingDry"]["warnings"])
+    assert result["projLowScoreSubmit"]["ok"] is False
+    assert result["projPassSubmit"]["ok"] is True
+    assert result["sibFailSubmit"]["ok"] is False
+    assert result["sibPassSubmit"]["ok"] is True
+    assert result["soloSubmit"]["ok"] is True

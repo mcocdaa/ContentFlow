@@ -19,7 +19,18 @@ from typing import Any, Callable, Dict, List, Optional, Set
 
 import requests
 
-from core.auth_vault import STANDARD_USER_AGENT, AuthVault
+from core.auth_vault import (
+    REDACTED_PLACEHOLDER,
+    STANDARD_USER_AGENT,
+    AuthVault,
+    _enforce_0700,
+    mask_home_path,
+    redact_status_info,
+    write_text_atomic_0600,
+)
+
+VIEWER_PLACEHOLDER = "<VIEWER>"
+CREATOR_PLACEHOLDER = "<CREATOR>"
 
 BILIBILI_NAV_STAT_URL = "https://api.bilibili.com/x/web-interface/nav/stat"
 BILIBILI_RELATION_STAT_URL = "https://api.bilibili.com/x/relation/stat"
@@ -65,7 +76,7 @@ class BilibiliAnalytics:
     def fetch_account_stats(self) -> Dict[str, Any]:
         """Fetches follower, following, and profile status for the authenticated Bilibili account."""
         uid = str(self.cookies.get("DedeUserID", "")).strip()
-        status_info = self.vault.get_platform_status("bilibili", verify_online=True)
+        status_info = self.vault.get_platform_status("bilibili", verify_online=True, redact=False)
 
         follower = 0
         following = 0
@@ -327,10 +338,11 @@ class BilibiliAnalytics:
             return {}
 
     def fetch_archive_comments(self, aid: int, ps: int = 10) -> List[Dict[str, Any]]:
-        """Fetches recent comments and sub-replies on an archive (`/x/v2/reply`)."""
+        """Fetches recent comments and sub-replies on an archive (`/x/v2/reply`) with Zero-PII redaction."""
         if not aid:
             return []
         comments: List[Dict[str, Any]] = []
+        owner_uid = str(self.cookies.get("DedeUserID", "")).strip()
         try:
             resp = self.session.get(
                 BILIBILI_REPLY_LIST_URL,
@@ -343,22 +355,32 @@ class BilibiliAnalytics:
                 return []
             replies = ((resp.json().get("data") or {}).get("replies")) or []
             for r in replies:
+                r_member = r.get("member") or {}
+                r_mid = str(r.get("mid") if r.get("mid") is not None else r_member.get("mid") or "").strip()
+                is_creator = bool(owner_uid and r_mid and r_mid == owner_uid)
+                raw_msg = str((r.get("content") or {}).get("message") or "")
                 comments.append(
                     {
                         "rpid": r.get("rpid"),
-                        "uname": (r.get("member") or {}).get("uname", ""),
-                        "message": (r.get("content") or {}).get("message", ""),
+                        "uname": CREATOR_PLACEHOLDER if is_creator else VIEWER_PLACEHOLDER,
+                        "is_upper": is_creator,
+                        "message": _MENTION_RE.sub("", raw_msg).strip(),
                         "like": r.get("like", 0),
                         "is_sub": False,
                     }
                 )
                 for sr in r.get("replies") or []:
+                    sr_member = sr.get("member") or {}
+                    sr_mid = str(sr.get("mid") if sr.get("mid") is not None else sr_member.get("mid") or "").strip()
+                    sr_is_creator = bool(owner_uid and sr_mid and sr_mid == owner_uid)
+                    sr_raw_msg = str((sr.get("content") or {}).get("message") or "")
                     comments.append(
                         {
                             "rpid": sr.get("rpid"),
                             "root_rpid": r.get("rpid"),
-                            "uname": (sr.get("member") or {}).get("uname", ""),
-                            "message": (sr.get("content") or {}).get("message", ""),
+                            "uname": CREATOR_PLACEHOLDER if sr_is_creator else VIEWER_PLACEHOLDER,
+                            "is_upper": sr_is_creator,
+                            "message": _MENTION_RE.sub("", sr_raw_msg).strip(),
                             "like": sr.get("like", 0),
                             "is_sub": True,
                         }
@@ -530,12 +552,13 @@ class BilibiliAnalytics:
     def _compact_rank_item(item: Dict[str, Any]) -> Dict[str, Any]:
         stat = item.get("stat") or {}
         owner = item.get("owner") or {}
+        has_author = bool(str(owner.get("name") or "").strip())
         return {
             "bvid": item.get("bvid"),
             "title": item.get("title"),
             "tname": item.get("tname"),
             "tid": item.get("tid"),
-            "author": owner.get("name"),
+            "author": CREATOR_PLACEHOLDER if has_author else None,
             "duration": item.get("duration"),
             "view": stat.get("view", 0),
             "like": stat.get("like", 0),
@@ -665,8 +688,17 @@ class BilibiliAnalytics:
 
             for cm in arc.get("recent_comments") or []:
                 uname = str(cm.get("uname") or "").strip()
-                msg = str(cm.get("message") or "").strip()
-                if not msg or (account_uname and uname == account_uname):
+                msg = _MENTION_RE.sub("", str(cm.get("message") or "")).strip()
+                is_creator = (
+                    bool(cm.get("is_upper"))
+                    or uname in (CREATOR_PLACEHOLDER, REDACTED_PLACEHOLDER)
+                    or (
+                        bool(account_uname)
+                        and account_uname not in (REDACTED_PLACEHOLDER, CREATOR_PLACEHOLDER)
+                        and uname == account_uname
+                    )
+                )
+                if not msg or is_creator:
                     continue
                 if any(k in msg for k in req_keywords):
                     directives.append(
@@ -674,9 +706,9 @@ class BilibiliAnalytics:
                             "priority": "P0",
                             "type": "viewer_request",
                             "bvid": bvid,
-                            "requester": uname,
+                            "requester": VIEWER_PLACEHOLDER,
                             "message": msg,
-                            "reason": f"评论区观众「{uname}」点菜需求：「{msg[:40]}」",
+                            "reason": f"评论区观众（{VIEWER_PLACEHOLDER}）点菜需求：「{msg[:40]}」",
                             "action": "独立策划全新一集兑现点单，发布后仅在该条原评论下单点礼貌回复一次（严禁群发艾特）",
                         }
                     )
@@ -699,17 +731,46 @@ class BilibiliAnalytics:
             account_uname=raw_account_uname,
         )
 
-        sanitized_account = dict(account)
-        sanitized_account["uid"] = "<REDACTED>"
-        sanitized_account["uname"] = "<REDACTED>"
+        sanitized_account = redact_status_info(account)
+        sanitized_account["uid"] = REDACTED_PLACEHOLDER
+        sanitized_account["uname"] = REDACTED_PLACEHOLDER
         if sanitized_account.get("mid") is not None:
-            sanitized_account["mid"] = "<REDACTED>"
+            sanitized_account["mid"] = REDACTED_PLACEHOLDER
+        if sanitized_account.get("verify_error"):
+            err_text = str(sanitized_account["verify_error"])
+            for cookie_val in self.cookies.values():
+                tok = str(cookie_val or "").strip()
+                if len(tok) >= 4:
+                    err_text = err_text.replace(tok, REDACTED_PLACEHOLDER)
+            err_text = _MENTION_RE.sub(REDACTED_PLACEHOLDER, err_text)
+            sanitized_account["verify_error"] = mask_home_path(err_text)
 
-        if raw_account_uname:
-            for arc in archives_data["archives"]:
-                for cm in arc.get("recent_comments") or []:
-                    if str(cm.get("uname") or "").strip() == raw_account_uname:
-                        cm["uname"] = "<REDACTED>"
+        for arc in archives_data["archives"]:
+            for cm in arc.get("recent_comments") or []:
+                cm_uname = str(cm.get("uname") or "").strip()
+                is_creator_cm = (
+                    bool(cm.get("is_upper"))
+                    or cm_uname in (CREATOR_PLACEHOLDER, REDACTED_PLACEHOLDER)
+                    or (
+                        bool(raw_account_uname)
+                        and raw_account_uname not in (REDACTED_PLACEHOLDER, CREATOR_PLACEHOLDER)
+                        and cm_uname == raw_account_uname
+                    )
+                )
+                cm["uname"] = CREATOR_PLACEHOLDER if is_creator_cm else VIEWER_PLACEHOLDER
+                cm["is_upper"] = is_creator_cm
+                if cm.get("message") is not None:
+                    cm["message"] = _MENTION_RE.sub("", str(cm["message"])).strip()
+
+        sanitized_radar: Dict[str, List[Dict[str, Any]]] = {}
+        for part_name, items in (radar or {}).items():
+            clean_items: List[Dict[str, Any]] = []
+            for item in items or []:
+                clean_item = dict(item)
+                if clean_item.get("author"):
+                    clean_item["author"] = CREATOR_PLACEHOLDER
+                clean_items.append(clean_item)
+            sanitized_radar[part_name] = clean_items
 
         report: Dict[str, Any] = {
             "timestamp": now_iso,
@@ -717,18 +778,18 @@ class BilibiliAnalytics:
             "archives_summary": archives_data["counts"],
             "totals": archives_data["totals"],
             "archives": archives_data["archives"],
-            "trending_radar": radar,
+            "trending_radar": sanitized_radar,
             "recommended_tracks": tracks,
             "optimization_directives": directives,
         }
 
         if save_snapshot:
-            self.analytics_dir.mkdir(parents=True, exist_ok=True)
+            _enforce_0700(self.analytics_dir)
             json_path = self.analytics_dir / "bilibili_latest.json"
-            json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            write_text_atomic_0600(json_path, json.dumps(report, ensure_ascii=False, indent=2))
 
             md_path = self.analytics_dir / "bilibili_growth_report.md"
-            md_path.write_text(self.format_markdown_report(report), encoding="utf-8")
+            write_text_atomic_0600(md_path, self.format_markdown_report(report))
             report["snapshot_json"] = str(json_path)
             report["snapshot_md"] = str(md_path)
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import time
 from pathlib import Path
@@ -25,9 +26,24 @@ from config.settings import OUTPUT_DIR
 SUPPORTED_PLATFORMS: Tuple[str, ...] = ("bilibili", "douyin", "xiaohongshu", "wechat_mp")
 REDACTED_PLACEHOLDER = "<REDACTED>"
 
+_SENSITIVE_KV_RE = re.compile(
+    r"(?i)\b(SESSDATA|bili_jct|DedeUserID(?:__ckMd5)?|qrcode_key|auth_key|refresh_token|csrf)=([^&\s;,'\"]+)"
+)
+
+
+def mask_home_path(text: str) -> str:
+    """Replaces the current user's home directory path with '~' to prevent host path leaks."""
+    if not text:
+        return text
+    home_str = str(Path.home()).rstrip(os.sep)
+    if not home_str:
+        return text
+    pattern = re.escape(home_str) + r"(?=" + re.escape(os.sep) + r"|$|[\s'\":;,)\]])"
+    return re.sub(pattern, "~", text)
+
 
 def redact_status_info(info: Dict[str, Any]) -> Dict[str, Any]:
-    """Returns a copy of a platform auth status dict with raw PII fields redacted."""
+    """Returns a copy of a platform auth status dict with raw PII fields and host home paths redacted."""
     sanitized = dict(info)
     raw_tokens = [
         str(sanitized[k]).strip()
@@ -37,11 +53,15 @@ def redact_status_info(info: Dict[str, Any]) -> Dict[str, Any]:
     for key in ("uname", "mid", "uid", "dede_userid"):
         if sanitized.get(key):
             sanitized[key] = REDACTED_PLACEHOLDER
-    if sanitized.get("verify_error") and raw_tokens:
+    for path_key in ("session_file", "storage_state_file"):
+        if sanitized.get(path_key):
+            sanitized[path_key] = mask_home_path(str(sanitized[path_key]))
+    if sanitized.get("verify_error"):
         err_text = str(sanitized["verify_error"])
         for tok in raw_tokens:
             err_text = err_text.replace(tok, REDACTED_PLACEHOLDER)
-        sanitized["verify_error"] = err_text
+        err_text = _SENSITIVE_KV_RE.sub(rf"\1={REDACTED_PLACEHOLDER}", err_text)
+        sanitized["verify_error"] = mask_home_path(err_text)
     return sanitized
 
 
@@ -401,8 +421,32 @@ def _enforce_0600(file_path: Path) -> None:
 
 def _enforce_0700(dir_path: Path) -> None:
     """Enforces strict 0700 (drwx------) permissions on vault directories."""
-    dir_path.mkdir(parents=True, exist_ok=True)
+    dir_path.mkdir(mode=stat.S_IRWXU, parents=True, exist_ok=True)
     os.chmod(dir_path, stat.S_IRWXU)
+
+
+def write_text_atomic_0600(file_path: Path, content: str) -> None:
+    """Atomically writes UTF-8 text via a 0o600 temp file and os.replace (eliminates 0644 TOCTOU)."""
+    target = Path(file_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target.parent / f".{target.name}.{os.getpid()}.{time.time_ns()}.tmp"
+    fd = os.open(str(tmp_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fd = -1
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(str(tmp_path), str(target))
+    except Exception:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 class AuthVault:
@@ -475,8 +519,7 @@ class AuthVault:
         if profile:
             cookies_payload["profile"] = profile
 
-        cookies_path.write_text(json.dumps(cookies_payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        _enforce_0600(cookies_path)
+        write_text_atomic_0600(cookies_path, json.dumps(cookies_payload, ensure_ascii=False, indent=2))
 
         # Playwright storage_state.json format
         playwright_cookies = [
@@ -501,8 +544,7 @@ class AuthVault:
                 }
             ],
         }
-        storage_path.write_text(json.dumps(storage_payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        _enforce_0600(storage_path)
+        write_text_atomic_0600(storage_path, json.dumps(storage_payload, ensure_ascii=False, indent=2))
 
         return {
             "cookies_path": cookies_path,
@@ -534,8 +576,7 @@ class AuthVault:
         """Saves a generic platform session or credential file with 0600 chmod."""
         p_dir = self.get_platform_dir(platform, create=True)
         target = p_dir / filename
-        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        _enforce_0600(target)
+        write_text_atomic_0600(target, json.dumps(payload, ensure_ascii=False, indent=2))
         return target
 
     def get_platform_status(
@@ -544,7 +585,7 @@ class AuthVault:
         verify_online: bool = False,
         *,
         session: Optional[requests.Session] = None,
-        redact: bool = False,
+        redact: bool = True,
     ) -> Dict[str, Any]:
         """Returns login status, nickname/UID (or redacted placeholders), and session file paths."""
         p_dir = self.get_platform_dir(platform, create=False)
@@ -630,7 +671,7 @@ class AuthVault:
         self,
         verify_online: bool = False,
         *,
-        redact: bool = False,
+        redact: bool = True,
     ) -> Dict[str, Dict[str, Any]]:
         """Returns vault status across all supported platforms."""
         return {p: self.get_platform_status(p, verify_online=verify_online, redact=redact) for p in SUPPORTED_PLATFORMS}
@@ -669,8 +710,8 @@ def generate_bilibili_qr(
     if print_terminal:
         print("\n=== Bilibili Passport QR Code (WSL-Friendly Dual Renderer) ===")
         print(terminal_qr)
-        print(f"[+] QR PNG saved to: {out_png}")
-        print(f"[+] Scan with Bilibili Mobile App (qrcode_key={qrcode_key})\n")
+        print(f"[+] QR PNG saved to: {mask_home_path(str(out_png))}")
+        print(f"[+] Scan with Bilibili Mobile App (qrcode_key={REDACTED_PLACEHOLDER})\n")
 
     return {
         "url": qr_url,

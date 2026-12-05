@@ -187,17 +187,17 @@
       "archetype": "dual_ratio_cover_crop_blind_comparison",
       "setting": "以纸飞机与星形发饰为定位点的双比例封面裁切工作台",
       "meme_source": "024 面试纸飞机画面进入不同展示比例后，一枚星形发饰从边缘消失。",
-      "status": "scheduled",
+      "status": "published",
       "bvid": "BV1Pc1EzsEUj",
       "schedule_at": "2026-12-02T18:30:00+08:00",
       "date": "2026-12-02"
     },
     {
       "project_id": "027_whale_focus_timer",
-      "date": "2026-12-03",
+      "date": "2026-12-13",
       "status": "scheduled",
       "bvid": "BV1Cw1EzXEF7",
-      "schedule_at": "2026-12-03T18:30:00+08:00",
+      "schedule_at": "2026-12-13T18:30:00+08:00",
       "archetype": "real_time_ten_minute_guided_writing_timer",
       "setting": "海岸写作室，一只青绿色专注钟和一张每阶段翻页的手边工作单。",
       "meme_source": "延续023切屏监工讨论的写作启动难题，改成能跟完一轮的海边陪伴练习。"
@@ -205,7 +205,7 @@
     {
       "project_id": "028_haku_same_character",
       "date": "2026-12-04",
-      "status": "scheduled",
+      "status": "published",
       "archetype": "cross_episode_character_recognition_replay",
       "setting": "从便利店账台切到法庭审判席，同一位角色在双画面对看片中推眼镜、举槌。",
       "meme_source": "《四毛钱关东煮》和《赛博法庭》评论区各有一位观众询问角色辨认，其中一位也问了补帧对动作节奏的影响。",
@@ -215,10 +215,10 @@
     {
       "project_id": "029_moe_cat_bakery_ep1",
       "series_id": "midnight_cat_bakery",
-      "date": "2026-12-05",
+      "date": "2026-12-07",
       "status": "scheduled",
       "bvid": "BV1yb1YzhEud",
-      "schedule_at": "2026-12-05T18:30:00+08:00",
+      "schedule_at": "2026-12-07T18:30:00+08:00",
       "archetype": "original_moe_cat_bakery_healing_anime_ep1",
       "setting": "暖金阳光与细雨巷口的原创毛绒甜品屋吧台，女店长糯米与傲娇橘猫主厨营业日常",
       "meme_source": "原创治愈反差萌短剧试播集（融合甜品美食特写与萌宠主厨轻喜剧互动）"
@@ -226,23 +226,23 @@
     {
       "project_id": "030_rules_horror_roommate_ep1",
       "series_id": "roommate_rules_2am",
-      "date": "2026-12-06",
+      "date": "2026-12-05",
       "status": "scheduled",
       "bvid": "BV1y21azcEeq",
-      "schedule_at": "2026-12-06T18:30:00+08:00",
+      "schedule_at": "2026-12-05T18:30:00+08:00",
       "archetype": "hybrid_rules_horror_suspense_ep1",
       "setting": "冷白高明度都市公寓玄关、荧光灯走廊与 60FPS 手机规则备忘录 / 门铃监控 UI 混插片场",
       "meme_source": "第一人称规则怪谈 × 伪人悬疑短剧（AI 视频主镜 + 智谱免费空镜 + 60FPS HTML Canvas UI 混合制片，无血腥恐怖画面）"
     },
     {
       "project_id": "031_trio_laundry_last_minute",
-      "date": "2026-12-07",
-      "status": "scheduled",
+      "date": "2026-12-03",
+      "status": "published",
       "archetype": "shared_laundry_countdown_bet",
       "setting": "合租洗衣房里并排的 03、04 号滚筒机，洗衣篮贴着机号，杯面搁在旁边。",
       "meme_source": "工作室原创合租日常喜剧，取材于等洗衣机最后一分钟的生活经验。",
       "bvid": "BV1Ca1vzTED9",
-      "schedule_at": "2026-12-07T18:30:00+08:00"
+      "schedule_at": "2026-12-03T18:30:00+08:00"
     },
     {
       "project_id": "032_glasses_frame_workshop",

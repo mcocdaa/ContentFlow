@@ -372,6 +372,7 @@ def test_verify_open_elec_differentiated_noncommercial_vs_original(
         state_desc="通过审核，等待发布",
         desc="原创简介 【借物表】 【AIGC 标识】GB 45438-2025",
         tag="系统流,原创动画",
+        topic_id=1186234,
         dtime=1797134400,
         no_reprint=no_reprint,
         cover="cover",
@@ -418,27 +419,38 @@ def test_verify_open_elec_differentiated_noncommercial_vs_original(
 
 
 @pytest.mark.parametrize(
-    ("base_tags", "topic_name", "returned_tag_str", "expected_tags_ok"),
+    ("base_tags", "topic_name", "returned_tag_str", "arc_topic_id", "expected_tags_ok"),
     [
         # 10 base tags without topic + topic selected -> 9 base + topic (10 total) passes
         (
             ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
             "UP动画剧场",
             "UP动画剧场,t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            1186234,
             True,
         ),
-        # 10 base tags without topic + topic in dedicated widget slot -> 9 base tags passes
+        # 10 base tags without topic + topic in dedicated widget slot (topic_id confirmed) -> 9 base tags passes
         (
             ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
             "UP动画剧场",
             "t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            1186234,
             True,
+        ),
+        # 10 base tags without topic + topic silently dropped (no topic tag AND no topic_id) -> MUST FAIL
+        (
+            ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+            "UP动画剧场",
+            "t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            None,
+            False,
         ),
         # 10 base tags without topic + topic selected -> returning trimmed t10 without topic fails
         (
             ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
             "UP动画剧场",
             "t1,t2,t3,t4,t5,t6,t7,t8,t9,t10",
+            1186234,
             False,
         ),
         # 10 base tags without topic + topic selected -> extra unexpected tag fails
@@ -446,6 +458,7 @@ def test_verify_open_elec_differentiated_noncommercial_vs_original(
             ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
             "UP动画剧场",
             "UP动画剧场,t1,t2,t3,t4,t5,t6,t7,t8,无关标签",
+            1186234,
             False,
         ),
         # 10 base tags already including topic -> deduplicated 10 tags passes
@@ -453,6 +466,7 @@ def test_verify_open_elec_differentiated_noncommercial_vs_original(
             ["UP动画剧场", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"],
             "UP动画剧场",
             "t9,t8,t7,t6,t5,t4,t3,t2,t1,UP动画剧场",
+            None,
             True,
         ),
         # Topic not selected (topic_name=None) -> exact 10 base tags required
@@ -460,12 +474,14 @@ def test_verify_open_elec_differentiated_noncommercial_vs_original(
             ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
             None,
             "t1,t2,t3,t4,t5,t6,t7,t8,t9,t10",
+            None,
             True,
         ),
         (
             ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
             None,
             "t1,t2,t3,t4,t5,t6,t7,t8,t9",
+            None,
             False,
         ),
     ],
@@ -476,6 +492,7 @@ def test_verify_topic_adjusted_tags_readback(
     base_tags: list[str],
     topic_name: str | None,
     returned_tag_str: str,
+    arc_topic_id: int | None,
     expected_tags_ok: bool,
 ) -> None:
     (tmp_path / "brief.json").write_text(json.dumps({"bilibili_web_category": "动画"}), encoding="utf-8")
@@ -501,6 +518,8 @@ def test_verify_topic_adjusted_tags_readback(
         creation_statement={"id": 1, "content": "含AI生成内容"},
         neutral_mark="含AI生成内容",
     )
+    if arc_topic_id is not None:
+        arc["topic_id"] = arc_topic_id
     monkeypatch.setattr(
         up, "get_archive_view", lambda _: {"code": 0, "data": {"archive": arc, "arc_elec": {"state": 0}}}
     )
@@ -520,3 +539,109 @@ def test_verify_topic_adjusted_tags_readback(
     result = guard.verify(up, ARCHIVE["aid"], ARCHIVE["bvid"], meta, 1797134400, False, form, tmp_path)
     assert result["tags_verified"] is expected_tags_ok
     assert (result["status"] == "verified") is expected_tags_ok
+
+
+def test_expected_tag_sets_slice_before_dedupe_parity_with_official_web_submit() -> None:
+    """Verifies schedule_after_queue mirrors official_web_submit.cjs slice(0, 10)-before-dedupe order."""
+    import subprocess
+
+    dup_tags = ["t1", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"]
+    # Without topic: slice(0, 10) drops t10 BEFORE dedupe -> 9 unique tags (t1..t9)
+    assert guard.expected_tag_sets(dup_tags, topic_name=None) == [
+        sorted(["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"])
+    ]
+    # With topic: t10 stays excluded, plain set is t1..t9
+    assert guard.expected_tag_sets(dup_tags, topic_name="UP动画剧场") == [
+        sorted(["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "UP动画剧场"]),
+        sorted(["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"]),
+    ]
+
+    # Cross-check exact parity against official_web_submit.cjs directly via Node
+    js_script = (
+        Path(__file__).resolve().parents[1] / ".agents/skills/bilibili-viral-studio/scripts/official_web_submit.cjs"
+    )
+    proc = subprocess.run(
+        [
+            "node",
+            "-e",
+            (
+                f"const mod = require({json.dumps(str(js_script))});"
+                f"const raw = {json.dumps(dup_tags)};"
+                "const sliced = raw.map(t => String(t).trim()).filter(Boolean).slice(0, 10);"
+                "const noTopic = mod.prepareTagsForTopic(sliced, null, { topicSelected: false });"
+                "const withTopic = mod.prepareTagsForTopic(sliced, 'UP动画剧场', { topicSelected: true });"
+                "process.stdout.write(JSON.stringify({ noTopic: noTopic.plainTags, withTopic: withTopic.plainTags }));"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    js_out = json.loads(proc.stdout)
+    assert guard.expected_tag_sets(dup_tags, topic_name=None) == [sorted(js_out["noTopic"])]
+    assert guard.expected_tag_sets(dup_tags, topic_name="UP动画剧场") == [
+        sorted(js_out["withTopic"] + ["UP动画剧场"]),
+        sorted(js_out["withTopic"]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("arc_tags", "arc_topic_id", "expected_verified", "expected_topic_ok"),
+    [
+        ("UP动画剧场,t1,t2,t3,t4,t5,t6,t7,t8,t9", None, True, True),
+        ("t1,t2,t3,t4,t5,t6,t7,t8,t9", 1186234, True, True),
+        ("t1,t2,t3,t4,t5,t6,t7,t8,t9", None, False, False),
+        ("t1,t2,t3,t4,t5,t6,t7,t8,t9", 0, False, False),
+        ("UP动画剧场,t1,t2,t3,t4,t5,t6,t7,t8,t9", 999999, False, False),
+    ],
+)
+def test_verify_brief_topic_fallback_when_official_form_absent(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    arc_tags: str,
+    arc_topic_id: int | None,
+    expected_verified: bool,
+    expected_topic_ok: bool,
+) -> None:
+    """When official-form.json is absent, verify() falls back to brief.json topic and rejects silent drops."""
+    (tmp_path / "brief.json").write_text(
+        json.dumps(
+            {
+                "bilibili_web_category": "动画",
+                "bilibili_topic_name": "#UP动画剧场#",
+                "bilibili_topic_id": 1186234,
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    up = guard.BilibiliUploader(cookies={"SESSDATA": "fake", "bili_jct": "fake"})
+    meta = {
+        "tid": 47,
+        "title": "无回执文件话题回读校验",
+        "description": "原创简介\n\n【借物表】\n【AIGC 标识】GB 45438-2025",
+        "tags": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"],
+    }
+    arc = dict(
+        ARCHIVE,
+        title=meta["title"],
+        tid=47,
+        state_desc="通过审核，等待发布",
+        desc="原创简介 【借物表】 【AIGC 标识】GB 45438-2025",
+        tag=arc_tags,
+        dtime=1797134400,
+        no_reprint=0,
+        cover="cover",
+        creation_statement={"id": 1, "content": "含AI生成内容"},
+        neutral_mark="含AI生成内容",
+    )
+    if arc_topic_id is not None:
+        arc["topic_id"] = arc_topic_id
+    monkeypatch.setattr(
+        up, "get_archive_view", lambda _: {"code": 0, "data": {"archive": arc, "arc_elec": {"state": 0}}}
+    )
+    result = guard.verify(up, ARCHIVE["aid"], ARCHIVE["bvid"], meta, 1797134400, False, None, tmp_path)
+    assert result["topic_expected"] == "UP动画剧场"
+    assert result["topic_verified"] is expected_topic_ok
+    assert (result["status"] == "verified") is expected_verified

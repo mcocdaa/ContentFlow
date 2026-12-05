@@ -170,8 +170,15 @@ def test_bilibili_qr_generate_poll_and_verify_0600_vault(tmp_path: Path) -> None
     storage_json = json.loads(storage_path.read_text(encoding="utf-8"))
     assert any(c["name"] == "SESSDATA" and c["domain"] == ".bilibili.com" for c in storage_json["cookies"])
 
-    statuses = vault.get_all_statuses(verify_online=False)
-    assert set(statuses.keys()) == set(SUPPORTED_PLATFORMS)
+    # Default redact=True protects PII automatically
+    redacted_statuses = vault.get_all_statuses(verify_online=False)
+    assert set(redacted_statuses.keys()) == set(SUPPORTED_PLATFORMS)
+    assert redacted_statuses["bilibili"]["logged_in"] is True
+    assert redacted_statuses["bilibili"]["uname"] == "<REDACTED>"
+    assert redacted_statuses["bilibili"]["mid"] == "<REDACTED>"
+
+    # Explicit redact=False returns raw stored profile fields for internal callers
+    statuses = vault.get_all_statuses(verify_online=False, redact=False)
     assert statuses["bilibili"]["logged_in"] is True
     assert statuses["bilibili"]["uname"] == "NoshiroCommander"
     assert statuses["bilibili"]["mid"] == "34567890"
@@ -829,7 +836,7 @@ def test_edit_archive_dtime_timeout_fallback_and_analytics_directives(tmp_path: 
                 "title": "干声教程",
                 "diagnose": {"crash_rate_pct": 63.63, "crash_p50_pct": 27.35, "tm_stars": 3.3},
                 "recent_comments": [
-                    {"uname": "白的黑板", "message": "有没有翻唱司凤版雨爱[doge]"},
+                    {"uname": "@example_viewer", "message": "有没有翻唱司凤版雨爱[doge]"},
                     {"uname": "creator_bot", "message": "有没有想看的下期"},
                 ],
             },
@@ -845,7 +852,8 @@ def test_edit_archive_dtime_timeout_fallback_and_analytics_directives(tmp_path: 
     types = {d["type"] for d in directives}
     assert types == {"hook_and_bgm_upgrade", "viewer_request", "cover_hero_contrast_upgrade"}
     req = next(d for d in directives if d["type"] == "viewer_request")
-    assert req["requester"] == "白的黑板"
+    assert req["requester"] == "<VIEWER>"
+    assert "@example_viewer" not in req["reason"]
 
 
 def test_bilibili_analytics_redacts_mid_and_self_comments_after_directives(tmp_path: Path, monkeypatch) -> None:
@@ -900,22 +908,29 @@ def test_bilibili_analytics_redacts_mid_and_self_comments_after_directives(tmp_p
     assert report["account"]["mid"] == "<REDACTED>"
     assert report["account"]["uname"] == "<REDACTED>"
 
-    # Only the non-creator viewer comment should generate a viewer_request directive
+    # Only the non-creator viewer comment should generate a viewer_request directive (with redacted requester)
     viewer_reqs = [d for d in report["optimization_directives"] if d["type"] == "viewer_request"]
     assert len(viewer_reqs) == 1
-    assert viewer_reqs[0]["requester"] == "热心观众A"
+    assert viewer_reqs[0]["requester"] == "<VIEWER>"
+    assert "热心观众A" not in viewer_reqs[0]["reason"]
 
-    # Creator's own comment uname must be redacted in report and saved snapshots
+    # Both creator and viewer unames must be redacted to <CREATOR>/<VIEWER> in report and saved snapshots
     comments = report["archives"][0]["recent_comments"]
-    assert comments[0]["uname"] == "<REDACTED>"
-    assert comments[1]["uname"] == "热心观众A"
+    assert comments[0]["uname"] == "<CREATOR>"
+    assert comments[0]["is_upper"] is True
+    assert comments[1]["uname"] == "<VIEWER>"
+    assert comments[1]["is_upper"] is False
 
-    json_text = Path(report["snapshot_json"]).read_text(encoding="utf-8")
-    md_text = Path(report["snapshot_md"]).read_text(encoding="utf-8")
-    assert "99887766" not in json_text
-    assert "secret_creator_name" not in json_text
-    assert "99887766" not in md_text
-    assert "secret_creator_name" not in md_text
+    json_path = Path(report["snapshot_json"])
+    md_path = Path(report["snapshot_md"])
+    assert stat.S_IMODE(json_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(md_path.stat().st_mode) == 0o600
+
+    json_text = json_path.read_text(encoding="utf-8")
+    md_text = md_path.read_text(encoding="utf-8")
+    for forbidden in ("99887766", "secret_creator_name", "热心观众A"):
+        assert forbidden not in json_text
+        assert forbidden not in md_text
 
 
 def test_submit_archive_neutral_mark_and_21001_fallback() -> None:
@@ -1678,3 +1693,242 @@ def test_cmd_auth_status_redacts_pii_and_preserves_verify_fields(
     assert "Verify Error: session expired for <REDACTED> (<REDACTED>)" in out_err
     assert "secret_creator_handle" not in out_err
     assert "987654321" not in out_err
+
+
+def test_auth_vault_zero_qrcode_key_leak_masked_home_path_and_atomic_0600(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verifies QR stdout never leaks qrcode_key or home dir, status masks ~ paths, and saves use atomic 0o600."""
+    import os
+
+    from core.auth_vault import redact_status_info
+
+    fake_home = tmp_path / "fake_home_user"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+
+    # 1. generate_bilibili_qr(print_terminal=True) must NOT print raw qrcode_key or raw $HOME
+    qr_png = fake_home / "output" / "auth" / "bilibili_qr.png"
+    mock_session = MagicMock()
+    mock_session.get.return_value = _DummyResponse(
+        {
+            "code": 0,
+            "data": {
+                "url": "https://passport.bilibili.com/h5-app/passport/login/scan?qrcode_key=SUPER_SECRET_QR_TOKEN_987",
+                "qrcode_key": "SUPER_SECRET_QR_TOKEN_987",
+            },
+        }
+    )
+    qr_info = generate_bilibili_qr(qr_image_path=qr_png, session=mock_session, print_terminal=True)
+    out = capsys.readouterr().out
+    assert qr_info["qrcode_key"] == "SUPER_SECRET_QR_TOKEN_987"
+    assert "SUPER_SECRET_QR_TOKEN_987" not in out
+    assert str(fake_home) not in out
+    assert "~/output/auth/bilibili_qr.png" in out
+
+    # 2. Atomic 0o600 file creation (os.open with 0o600 + os.replace)
+    opened_modes: List[int] = []
+    real_open = os.open
+
+    def _spy_open(path: Any, flags: int, mode: int = 0o777, *args: Any, **kwargs: Any) -> int:
+        if flags & os.O_CREAT:
+            opened_modes.append(mode)
+        return real_open(path, flags, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", _spy_open)
+    vault = AuthVault(vault_dir=fake_home / ".contentflow" / "accounts")
+    saved = vault.save_bilibili_session(
+        cookies={"SESSDATA": "secret_sess_123", "bili_jct": "secret_jct_456", "DedeUserID": "55667788"},
+        refresh_token="rt_secret_789",
+        profile={"uname": "private_owner", "mid": 55667788, "level": 6},
+    )
+    cred_path = vault.save_platform_session("wechat_mp", {"appid": "wx_id", "appsecret": "wx_sec"}, "credentials.json")
+    assert opened_modes == [0o600, 0o600, 0o600]
+    for p in (saved["cookies_path"], saved["storage_state_path"], cred_path):
+        assert stat.S_IMODE(p.stat().st_mode) == 0o600
+
+    # 3. Default redact=True masks home prefix with ~ in session_file, storage_state_file, and verify_error
+    default_status = vault.get_platform_status("bilibili", verify_online=False)
+    assert default_status["uname"] == "<REDACTED>"
+    assert default_status["mid"] == "<REDACTED>"
+    assert default_status["session_file"] == "~/.contentflow/accounts/bilibili/cookies.json"
+    assert default_status["storage_state_file"] == "~/.contentflow/accounts/bilibili/storage_state.json"
+    assert str(fake_home) not in json.dumps(default_status)
+
+    redacted_err = redact_status_info(
+        {
+            "uname": "private_owner",
+            "mid": "55667788",
+            "session_file": f"{fake_home}/.contentflow/accounts/bilibili/cookies.json",
+            "storage_state_file": f"{fake_home}/.contentflow/accounts/bilibili/storage_state.json",
+            "verify_error": (
+                f"cannot open {fake_home}/.contentflow/accounts/bilibili/cookies.json "
+                "for private_owner SESSDATA=tok_abc_999"
+            ),
+        }
+    )
+    assert str(fake_home) not in redacted_err["verify_error"]
+    assert "~/.contentflow/accounts/bilibili/cookies.json" in redacted_err["verify_error"]
+    assert "private_owner" not in redacted_err["verify_error"]
+    assert "tok_abc_999" not in redacted_err["verify_error"]
+
+
+def test_analytics_redacts_viewer_uname_trending_author_verify_error_and_writes_0600(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verifies BilibiliAnalytics redacts viewer handles, radar authors, verify_error, and writes 0o600 snapshots."""
+    from core.analytics import BilibiliAnalytics
+
+    fake_home = tmp_path / "analytics_home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+
+    vault = AuthVault(vault_dir=fake_home / ".contentflow" / "accounts")
+    mock_session = MagicMock()
+    analytics = BilibiliAnalytics(
+        vault=vault,
+        cookies={"SESSDATA": "secret_sess_tok_999", "bili_jct": "csrf_tok", "DedeUserID": "99887766"},
+        session=mock_session,
+        analytics_dir=fake_home / ".contentflow" / "accounts" / "analytics",
+    )
+
+    # 1. fetch_archive_comments redacts creator/viewer/sub-reply handles and strips @mentions
+    mock_session.get.return_value = _DummyResponse(
+        {
+            "code": 0,
+            "data": {
+                "replies": [
+                    {
+                        "rpid": 101,
+                        "mid": 99887766,
+                        "member": {"mid": "99887766", "uname": "secret_creator_handle"},
+                        "content": {"message": "下期想看哪一集？"},
+                        "like": 5,
+                        "replies": [
+                            {
+                                "rpid": 102,
+                                "mid": 1234567,
+                                "member": {"mid": "1234567", "uname": "raw_sub_viewer_handle"},
+                                "content": {"message": "回复 @another_third_party :想看下期整活"},
+                                "like": 2,
+                            }
+                        ],
+                    },
+                    {
+                        "rpid": 103,
+                        "mid": 7654321,
+                        "member": {"mid": "7654321", "uname": "raw_root_viewer_handle"},
+                        "content": {"message": "求翻唱雨爱"},
+                        "like": 3,
+                        "replies": [],
+                    },
+                ]
+            },
+        }
+    )
+    fetched_comments = analytics.fetch_archive_comments(aid=55555)
+    assert len(fetched_comments) == 3
+    assert fetched_comments[0]["uname"] == "<CREATOR>"
+    assert fetched_comments[0]["is_upper"] is True
+    assert fetched_comments[1]["uname"] == "<VIEWER>"
+    assert fetched_comments[1]["is_upper"] is False
+    assert "@another_third_party" not in fetched_comments[1]["message"]
+    assert fetched_comments[2]["uname"] == "<VIEWER>"
+    raw_comments_json = json.dumps(fetched_comments, ensure_ascii=False)
+    for forbidden in (
+        "secret_creator_handle",
+        "raw_sub_viewer_handle",
+        "raw_root_viewer_handle",
+        "another_third_party",
+    ):
+        assert forbidden not in raw_comments_json
+
+    # 2. _compact_rank_item redacts third-party creator author handle
+    compact = BilibiliAnalytics._compact_rank_item(
+        {
+            "bvid": "BV1RankDemo",
+            "title": "热门动画",
+            "owner": {"name": "famous_third_party_up"},
+            "stat": {"view": 99999},
+        }
+    )
+    assert compact["author"] == "<CREATOR>"
+    assert "famous_third_party_up" not in json.dumps(compact, ensure_ascii=False)
+
+    # 3. Full generate_report scrubs verify_error, comments, directives, radar, and writes 0o600 files
+    monkeypatch.setattr(
+        analytics,
+        "fetch_account_stats",
+        lambda: {
+            "uid": "99887766",
+            "mid": "99887766",
+            "uname": "secret_creator_handle",
+            "level": 5,
+            "logged_in": False,
+            "verified_online": False,
+            "verify_error": (
+                f"nav failed at {fake_home}/.contentflow/accounts/bilibili/cookies.json "
+                "for secret_creator_handle (99887766) SESSDATA=secret_sess_tok_999 @leaked_handle"
+            ),
+            "follower": 10,
+            "following": 2,
+            "dynamic_count": 1,
+        },
+    )
+    monkeypatch.setattr(
+        analytics,
+        "fetch_creator_archives",
+        lambda: {
+            "counts": {"pubed": 1, "is_pubing": 0, "not_pubed": 0, "total": 1},
+            "totals": {"view": 500, "like": 20, "coin": 5, "favorite": 8, "danmaku": 4, "reply": 3, "share": 1},
+            "archives": [
+                {
+                    "bvid": "BV1FullPiiCheck",
+                    "aid": 55555,
+                    "title": "隐私脱敏检查",
+                    "tid": 47,
+                    "state": 0,
+                    "state_desc": "开放浏览",
+                    "stat": {"view": 500, "like": 20, "coin": 5, "favorite": 8, "danmaku": 4, "reply": 3, "share": 1},
+                    "diagnose": {},
+                    "recent_comments": fetched_comments,
+                }
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        analytics,
+        "fetch_trending_radar",
+        lambda limit=5: {
+            "popular": [{"bvid": "BV1Pop", "title": "热门", "author": "raw_radar_author_leak", "view": 1000}]
+        },
+    )
+
+    report = analytics.generate_report(save_snapshot=True)
+    json_path = Path(report["snapshot_json"])
+    md_path = Path(report["snapshot_md"])
+    assert stat.S_IMODE(json_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(md_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(json_path.parent.stat().st_mode) == 0o700
+
+    assert report["trending_radar"]["popular"][0]["author"] == "<CREATOR>"
+    assert "~/.contentflow/accounts/bilibili/cookies.json" in report["account"]["verify_error"]
+    viewer_directives = [d for d in report["optimization_directives"] if d["type"] == "viewer_request"]
+    assert len(viewer_directives) == 2
+    assert all(d["requester"] == "<VIEWER>" for d in viewer_directives)
+
+    persisted_json = json_path.read_text(encoding="utf-8")
+    persisted_md = md_path.read_text(encoding="utf-8")
+    for forbidden in (
+        str(fake_home),
+        "99887766",
+        "secret_creator_handle",
+        "secret_sess_tok_999",
+        "leaked_handle",
+        "raw_sub_viewer_handle",
+        "raw_root_viewer_handle",
+        "another_third_party",
+        "raw_radar_author_leak",
+    ):
+        assert forbidden not in persisted_json, f"Leaked {forbidden!r} into bilibili_latest.json"
+        assert forbidden not in persisted_md, f"Leaked {forbidden!r} into bilibili_growth_report.md"

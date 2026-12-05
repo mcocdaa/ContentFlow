@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 import time
+from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
 import requests
@@ -283,23 +284,28 @@ def submission_options(up, project):
 
 
 class GuardedSession(requests.Session):
-    before_add = None
-    record_add = None
-    attempted = False
+    before_add: Optional[Callable[[Dict[str, Any]], None]] = None
+    record_add: Optional[Callable[[Dict[str, Any]], None]] = None
+    attempted: bool = False
 
-    def request(self, method, url, **kwargs):
-        mutation = method.upper() not in ("GET", "HEAD") or url == BILIBILI_PREUPLOAD_URL
+    def request(self, method: Any, url: Any, *args: Any, **kwargs: Any) -> requests.Response:  # type: ignore[override]
+        mutation = str(method).upper() not in ("GET", "HEAD") or url == BILIBILI_PREUPLOAD_URL
         if mutation:
             require(self.before_add is not None, "只读模式拦截了写请求。")
             kwargs["allow_redirects"] = False
         if url == BILIBILI_ADD_V3_URL:
+            before_add = self.before_add
             require(
-                method.upper() == "POST" and self.record_add is not None and not self.attempted,
+                str(method).upper() == "POST"
+                and before_add is not None
+                and self.record_add is not None
+                and not self.attempted,
                 "该次提交只允许一个 POST。",
             )
-            self.before_add(kwargs["json"])
+            assert before_add is not None
+            before_add(kwargs["json"])
         try:
-            result = super().request(method, url, **kwargs)
+            result = super().request(method, url, *args, **kwargs)
         except requests.RequestException:
             if url == BILIBILI_ADD_V3_URL and not self.attempted:
                 raise GuardError("稿件请求未进入发送步骤，请检查请求配置。") from None
@@ -310,20 +316,22 @@ class GuardedSession(requests.Session):
         return result
 
     def send(self, request, **kwargs):
-        if request.url.partition("?")[0] != BILIBILI_ADD_V3_URL:
+        if request.url is None or request.url.partition("?")[0] != BILIBILI_ADD_V3_URL:
             return super().send(request, **kwargs)
+        record_add = self.record_add
         # JSON, headers and cookies have been prepared. Persist before handing the POST to the adapter.
-        require(request.method == "POST" and self.record_add is not None and not self.attempted, "禁止重复投稿。")
-        self.record_add({"status": "pending", "reason": "已准备发送，尚无有效平台回包"})
+        require(request.method == "POST" and record_add is not None and not self.attempted, "禁止重复投稿。")
+        assert record_add is not None
+        record_add({"status": "pending", "reason": "已准备发送，尚无有效平台回包"})
         self.attempted = True
         try:
             response = super().send(request, **kwargs)
         except requests.RequestException as exc:
             reason = "等待平台回包超时" if isinstance(exc, requests.Timeout) else "连接中断，未取得有效平台回包"
-            self.record_add({"status": "pending", "reason": reason})
+            record_add({"status": "pending", "reason": reason})
             raise GuardError(reason) from None
         outcome = add_outcome(response)
-        self.record_add(outcome)
+        record_add(outcome)
         if outcome["status"] == "rejected":
             raise AddRejected(f"平台拒绝投稿（{outcome['code']}）：{outcome['reason']}。") from None
         if outcome["status"] == "pending":
@@ -388,18 +396,42 @@ def is_valid_open_elec(open_elec, noncommercial):
     return state == 0 if noncommercial else state in {0, 1}
 
 
+def _clean_topic_name(value: Any) -> Optional[str]:
+    if value is None or isinstance(value, bool):
+        return None
+    cleaned = re.sub(r"\s+", " ", str(value).strip().strip("#").strip())
+    if not cleaned or cleaned.lower() in {"none", "off", "false"}:
+        return None
+    if re.search(r"@|https?://|SESSDATA|DedeUserID|bili_jct|auth_key|cookie|hdslb\.com", cleaned, re.I):
+        return None
+    if re.fullmatch(r"\d{5,}", cleaned):
+        return None
+    return cleaned[:40]
+
+
+def _parse_positive_int(value: Any) -> Optional[int]:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if isinstance(value, str) and re.fullmatch(r"[1-9][0-9]*", value.strip()):
+        return int(value.strip())
+    return None
+
+
 def expected_tag_sets(base_tags, topic_name=None, max_total=10):
-    """Mirror `official_web_submit.cjs` `prepareTagsForTopic`: up to 9 base tags + topic tag, deduplicated."""
+    """Mirror `official_web_submit.cjs`: slice(0, 10) BEFORE dedupe, then up to 9 plain tags + topic tag."""
+    limit = max(0, int(max_total))
+    cleaned = [str(raw or "").strip() for raw in (base_tags or [])]
+    sliced = [tag for tag in cleaned if tag][:limit]
     unique = []
-    for raw in base_tags or []:
-        tag = str(raw or "").strip()
-        if tag and tag not in unique:
+    for tag in sliced:
+        if tag not in unique:
             unique.append(tag)
-    capped = unique[:max_total]
-    clean_topic = str(topic_name or "").strip().strip("#").strip()
+    clean_topic = _clean_topic_name(topic_name)
     if not clean_topic:
-        return [sorted(capped)]
-    plain = [tag for tag in capped if tag != clean_topic][: max(0, max_total - 1)]
+        return [sorted(unique)]
+    plain = [tag for tag in unique if tag != clean_topic][: max(0, limit - 1)]
     return [sorted(plain + [clean_topic]), sorted(plain)]
 
 
@@ -428,14 +460,47 @@ def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=Non
             "aigc_present",
         )
     }
-    topic_name = web_form.get("topic_name") if isinstance(web_form, dict) else None
+    brief = optional_json(project / "brief.json") if project is not None else {}
+    if isinstance(web_form, dict) and web_form and ("topic_name" in web_form or "topic_id" in web_form):
+        raw_topic_name = web_form.get("topic_name")
+        raw_topic_id = web_form.get("topic_id")
+    else:
+        raw_topic_name = brief.get("bilibili_topic_name")
+        raw_topic_id = brief.get("bilibili_topic_id")
+    clean_topic = _clean_topic_name(raw_topic_name)
+    expected_topic_id = _parse_positive_int(raw_topic_id)
+    raw_arc_topic_id = arc.get("topic_id") if arc.get("topic_id") is not None else data.get("topic_id")
+    actual_topic_id = _parse_positive_int(raw_arc_topic_id)
+
     actual_tags = sorted(t.strip() for t in (arc.get("tag") or "").split(",") if t.strip())
+    tag_candidates = expected_tag_sets(meta["tags"], clean_topic)
+    topic_expected = bool(clean_topic or expected_topic_id is not None)
+    topic_tag_present = bool(clean_topic and clean_topic in actual_tags)
+    topic_id_ok = actual_topic_id == expected_topic_id if expected_topic_id is not None else actual_topic_id is not None
+    if topic_expected:
+        if actual_topic_id is not None and expected_topic_id is not None and actual_topic_id != expected_topic_id:
+            topic_verified: Optional[bool] = False
+        else:
+            topic_verified = bool(topic_id_ok or topic_tag_present)
+        if topic_tag_present:
+            tags_verified = actual_tags == tag_candidates[0]
+        elif topic_id_ok:
+            tags_verified = actual_tags in tag_candidates
+        else:
+            tags_verified = False
+    else:
+        topic_verified = None
+        tags_verified = actual_tags in tag_candidates
+
     record.update(
         verified_at=dt.datetime.now(BJ).isoformat(timespec="seconds"),
         requested_dtime=stamp,
         title_verified=arc.get("title") == meta["title"],
         description_verified=" ".join((arc.get("desc") or "").split()) == " ".join(meta["description"].split()),
-        tags_verified=actual_tags in expected_tag_sets(meta["tags"], topic_name),
+        tags_verified=tags_verified,
+        topic_id=actual_topic_id,
+        topic_expected=clean_topic,
+        topic_verified=topic_verified,
         open_elec=(data.get("arc_elec") or {}).get("state"),
         no_reprint=arc.get("no_reprint"),
         schedule_verified=v["dtime"] == stamp if stamp else None,
@@ -452,6 +517,8 @@ def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=Non
             "aigc_present",
         )
     ]
+    if topic_expected:
+        checks.append(bool(record["topic_verified"]))
     record["legacy_tid_expected"] = meta["tid"]
     if web_form:
         require(
@@ -464,7 +531,7 @@ def verify(up, aid, bvid, meta, stamp, noncommercial, web_form=None, project=Non
         )
         category = arc.get("human_type2")
         category = category if isinstance(category, dict) else {}
-        expected = optional_json(project / "brief.json").get("bilibili_web_category")
+        expected = brief.get("bilibili_web_category")
         statement = arc.get("creation_statement") or data.get("creation_statement") or {}
         # Store only known public platform labels, never a free-form user statement.
         label = statement.get("content") if isinstance(statement, dict) else None
