@@ -23,6 +23,7 @@ import requests
 
 from core.cheap_video_providers import (
     ZHIPU_IMAGE_MODELS,
+    clean_corner_badge,
     estimate_clip_cost_cny,
     estimate_image_cost_cny,
     generate_zhipu_image,
@@ -30,6 +31,9 @@ from core.cheap_video_providers import (
     submit_zhipu_video_task,
     validate_zhipu_image_size,
 )
+
+_ZHIPU_IMAGE_PROVIDERS = frozenset({"zhipu", "zhipu_image"})
+_ZHIPU_I2V_ENGINES = frozenset({"zhipu", "zhipu_cogvideo"})
 
 FORBIDDEN_ASPECT_TERMS: tuple[str, ...] = (
     "十六比九",
@@ -336,6 +340,15 @@ def lint_prompt_manifest(
     errors: List[Dict[str, Any]] = []
     warnings: List[Dict[str, Any]] = []
 
+    if not keyframes and not i2v_jobs:
+        errors.append(
+            {
+                "code": "EMPTY_MANIFEST",
+                "target": "manifest",
+                "message": "Prompt manifest declares 0 keyframe jobs and 0 i2v jobs.",
+            }
+        )
+
     seen_kf_ids: set[str] = set()
     declared_anchors: set[str] = set()
 
@@ -393,11 +406,34 @@ def lint_prompt_manifest(
                     }
                 )
 
-        if kf["provider"] == "zhipu" and kf["model"] in ZHIPU_IMAGE_MODELS:
-            try:
-                validate_zhipu_image_size(kf["size"], model=kf["model"])
-            except ValueError as exc:
-                errors.append({"code": "INVALID_IMAGE_SIZE", "target": target, "message": f"{target}: {exc}"})
+        if kf["provider"] in _ZHIPU_IMAGE_PROVIDERS:
+            if kf["model"] not in ZHIPU_IMAGE_MODELS:
+                errors.append(
+                    {
+                        "code": "INVALID_IMAGE_MODEL",
+                        "target": target,
+                        "message": (
+                            f"{target}: unsupported Zhipu image model '{kf['model']}'. "
+                            f"Supported: {', '.join(ZHIPU_IMAGE_MODELS)}"
+                        ),
+                    }
+                )
+            else:
+                try:
+                    validate_zhipu_image_size(kf["size"], model=kf["model"])
+                except ValueError as exc:
+                    errors.append({"code": "INVALID_IMAGE_SIZE", "target": target, "message": f"{target}: {exc}"})
+        else:
+            warnings.append(
+                {
+                    "code": "NON_ZHIPU_PROVIDER",
+                    "target": target,
+                    "message": (
+                        f"{target} declares non-Zhipu provider '{kf['provider']}'; "
+                        "Zhipu render_manifest_keyframes will skip it unless explicitly targeted."
+                    ),
+                }
+            )
 
     seen_i2v_ids: set[str] = set()
     for job in i2v_jobs:
@@ -490,7 +526,7 @@ def lint_prompt_manifest(
         else:
             norm_anchor = Path(anchor).as_posix()
             anchor_disk = _resolve_project_path(project_dir, anchor)
-            if norm_anchor not in declared_anchors and not anchor_disk.exists():
+            if norm_anchor not in declared_anchors and not anchor_disk.is_file():
                 errors.append(
                     {
                         "code": "UNRESOLVED_SOURCE_ANCHOR",
@@ -502,12 +538,39 @@ def lint_prompt_manifest(
                     }
                 )
 
-        if job["last_frame_anchor"] and "flash" in job["model"].lower():
-            errors.append(
+        last_anchor = job["last_frame_anchor"]
+        if last_anchor:
+            norm_last = Path(last_anchor).as_posix()
+            last_disk = _resolve_project_path(project_dir, last_anchor)
+            if norm_last not in declared_anchors and not last_disk.is_file():
+                errors.append(
+                    {
+                        "code": "UNRESOLVED_LAST_FRAME_ANCHOR",
+                        "target": target,
+                        "message": (
+                            f"{target} references last_frame_anchor '{last_anchor}', which is neither declared by any "
+                            "keyframe job nor present on disk."
+                        ),
+                    }
+                )
+            if "flash" in job["model"].lower():
+                errors.append(
+                    {
+                        "code": "FLASH_NO_LAST_FRAME",
+                        "target": target,
+                        "message": f"{target} sets last_frame_anchor with '{job['model']}'; use 'cogvideox-3'.",
+                    }
+                )
+
+        if job["engine"] not in _ZHIPU_I2V_ENGINES:
+            warnings.append(
                 {
-                    "code": "FLASH_NO_LAST_FRAME",
+                    "code": "NON_ZHIPU_ENGINE",
                     "target": target,
-                    "message": f"{target} sets last_frame_anchor with '{job['model']}'; use 'cogvideox-3'.",
+                    "message": (
+                        f"{target} declares non-Zhipu engine '{job['engine']}'; "
+                        "Zhipu I2V runner will skip it unless explicitly targeted."
+                    ),
                 }
             )
 
@@ -569,6 +632,7 @@ def render_manifest_keyframes(
     force: bool = False,
     keyframe_ids: Optional[Sequence[str]] = None,
     bypass_proxy: bool = True,
+    base_url: Optional[str] = None,
     generator_fn: Optional[Callable[..., Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Lints the manifest and idempotently renders missing/forced keyframes via Zhipu image API."""
@@ -590,6 +654,7 @@ def render_manifest_keyframes(
     manifest = load_normalized_manifest(manifest_path)
     project_dir: Path = manifest["project_dir"]
     project_id: str = manifest["project_id"]
+    explicit_selection = bool(keyframe_ids)
     jobs = _select_jobs(manifest["keyframes"], keyframe_ids, "keyframe")
     gen = generator_fn or generate_zhipu_image
 
@@ -599,10 +664,33 @@ def render_manifest_keyframes(
 
     for job in jobs:
         kf_id = job["id"]
+        provider = job["provider"]
+        if provider not in _ZHIPU_IMAGE_PROVIDERS:
+            if explicit_selection:
+                raise ValueError(
+                    f"Keyframe '{kf_id}' declares provider='{provider}'; "
+                    "render_manifest_keyframes only supports Zhipu ('zhipu') jobs."
+                )
+            skipped.append(
+                {
+                    "id": kf_id,
+                    "provider": provider,
+                    "reason": "non_zhipu_provider",
+                }
+            )
+            continue
+
+        model = job["model"]
+        if model not in ZHIPU_IMAGE_MODELS:
+            raise ValueError(
+                f"Keyframe '{kf_id}' specifies unsupported Zhipu image model '{model}'. "
+                f"Supported: {', '.join(ZHIPU_IMAGE_MODELS)}"
+            )
+
         clean_path = _resolve_project_path(project_dir, job["output_clean"])
         raw_path = _resolve_project_path(project_dir, job["output_raw"]) if job["output_raw"] else None
 
-        if not force and clean_path.exists() and clean_path.stat().st_size > 0:
+        if not force and clean_path.is_file() and clean_path.stat().st_size > 0:
             skipped.append(
                 {
                     "id": kf_id,
@@ -612,33 +700,60 @@ def render_manifest_keyframes(
             )
             continue
 
-        model = job["model"] if job["model"] in ZHIPU_IMAGE_MODELS else "glm-image"
+        want_norm = bool(job["normalize_1080p"])
+        want_clean_badge = bool(job["clean_badge"])
+        distinct_raw = raw_path is not None and raw_path.resolve() != clean_path.resolve()
+
         est_cny = estimate_image_cost_cny(model, count=1)
         total_cny += est_cny
 
-        with _proxy_bypass_context(bypass_proxy):
-            res = gen(
-                api_key=api_key,
-                prompt=job["prompt"],
-                model=model,
-                size=job["size"],
-                quality=job["quality"],
-                output_path=clean_path,
-                normalize_1080p=True,
-                clean_badge=True,
-                dry_run=dry_run,
-            )
+        # Keep output_raw pre-badge-clean when both output_raw and output_clean are requested.
+        if distinct_raw:
+            assert raw_path is not None
+            gen_target = raw_path
+            gen_clean_badge = False
+        else:
+            gen_target = clean_path
+            gen_clean_badge = want_clean_badge
 
-        if not dry_run and raw_path is not None and raw_path.resolve() != clean_path.resolve():
-            if clean_path.exists() and (force or not raw_path.exists()):
-                raw_path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(clean_path, raw_path)
+        gen_kwargs: Dict[str, Any] = {
+            "api_key": api_key,
+            "prompt": job["prompt"],
+            "model": model,
+            "size": job["size"],
+            "quality": job["quality"],
+            "output_path": gen_target,
+            "normalize_1080p": want_norm,
+            "clean_badge": gen_clean_badge,
+            "dry_run": dry_run,
+        }
+        if base_url:
+            gen_kwargs["base_url"] = base_url
+
+        try:
+            with _proxy_bypass_context(bypass_proxy):
+                res = gen(**gen_kwargs)
+        except Exception as exc:
+            if api_key and str(api_key).strip() and str(api_key).strip() in str(exc):
+                raise RuntimeError(_scrub_secret(str(exc), api_key)) from None
+            raise
+
+        if not dry_run and distinct_raw:
+            assert raw_path is not None
+            if raw_path.is_file() and raw_path.stat().st_size > 0:
+                clean_path.parent.mkdir(parents=True, exist_ok=True)
+                if want_clean_badge:
+                    clean_corner_badge(raw_path, clean_path, preset="zhipu")
+                else:
+                    shutil.copy2(raw_path, clean_path)
 
         rendered.append(
             {
                 "id": kf_id,
                 "model": model,
                 "size": job["size"],
+                "normalize_1080p": want_norm,
+                "clean_badge": want_clean_badge,
                 "output_clean": _display_rel_path(project_dir, clean_path),
                 "output_raw": _display_rel_path(project_dir, raw_path) if raw_path is not None else None,
                 "status": str(res.get("status") or ("dry_run" if dry_run else "succeeded")),
@@ -663,7 +778,7 @@ def _tasks_state_path(project_dir: Path) -> Path:
 
 
 def _load_tasks_state(tasks_path: Path) -> Dict[str, Dict[str, Any]]:
-    if not tasks_path.exists():
+    if not tasks_path.is_file():
         return {}
     loaded = json.loads(tasks_path.read_text(encoding="utf-8"))
     if not isinstance(loaded, dict):
@@ -686,6 +801,7 @@ def submit_manifest_i2v(
     dry_run: bool = False,
     force: bool = False,
     bypass_proxy: bool = True,
+    base_url: Optional[str] = None,
     submit_fn: Optional[Callable[..., Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Lints the manifest and submits missing I2V tasks asynchronously, persisting `<project>/assets/zhipu_tasks.json`."""
@@ -707,6 +823,7 @@ def submit_manifest_i2v(
     manifest = load_normalized_manifest(manifest_path)
     project_dir: Path = manifest["project_dir"]
     project_id: str = manifest["project_id"]
+    explicit_selection = bool(shot_ids)
     jobs = _select_jobs(manifest["i2v_jobs"], shot_ids, "i2v shot")
     tasks_path = _tasks_state_path(project_dir)
     tasks = _load_tasks_state(tasks_path)
@@ -718,13 +835,23 @@ def submit_manifest_i2v(
 
     for job in jobs:
         shot_id = job["id"]
+        engine = job["engine"]
+        if engine not in _ZHIPU_I2V_ENGINES:
+            if explicit_selection:
+                raise ValueError(
+                    f"I2V shot '{shot_id}' declares engine='{engine}'; "
+                    "submit_manifest_i2v only supports Zhipu ('zhipu') jobs."
+                )
+            skipped.append({"id": shot_id, "engine": engine, "reason": "non_zhipu_engine"})
+            continue
+
         clean_path = _resolve_project_path(project_dir, job["clean_output_path"])
         anchor_path = _resolve_project_path(project_dir, job["source_anchor"])
         last_frame_path = (
             _resolve_project_path(project_dir, job["last_frame_anchor"]) if job["last_frame_anchor"] else None
         )
 
-        if not force and clean_path.exists() and clean_path.stat().st_size > 0:
+        if not force and clean_path.is_file() and clean_path.stat().st_size > 0:
             skipped.append({"id": shot_id, "reason": "clean_exists"})
             continue
 
@@ -756,36 +883,45 @@ def submit_manifest_i2v(
                     "model": job["model"],
                     "duration_sec": dur_sec,
                     "source_anchor": job["source_anchor"],
-                    "anchor_exists": anchor_path.exists(),
+                    "anchor_exists": anchor_path.is_file(),
                     "estimated_cny": est_cny,
                     "status": "dry_run",
                 }
             )
             continue
 
-        if not anchor_path.exists():
+        if not anchor_path.is_file():
             raise FileNotFoundError(
                 f"I2V shot '{shot_id}' requires source_anchor '{job['source_anchor']}' on disk; "
                 "run render_manifest_keyframes first."
             )
-        if last_frame_path is not None and not last_frame_path.exists():
+        if last_frame_path is not None and not last_frame_path.is_file():
             raise FileNotFoundError(f"I2V shot '{shot_id}' last_frame_anchor not found: {job['last_frame_anchor']}")
 
         if not str(api_key or "").strip():
             raise ValueError("Zhipu API key is required for submit_manifest_i2v (or pass dry_run=True).")
 
-        with _proxy_bypass_context(bypass_proxy):
-            resp = submitter(
-                api_key=api_key,
-                prompt=job["prompt"],
-                image_input=anchor_path,
-                last_frame_input=last_frame_path,
-                model=job["model"],
-                duration=int(round(dur_sec)),
-                fps=int(job["fps"]),
-                quality=job["quality"],
-                with_audio=bool(job["with_audio"]),
-            )
+        sub_kwargs: Dict[str, Any] = {
+            "api_key": api_key,
+            "prompt": job["prompt"],
+            "image_input": anchor_path,
+            "last_frame_input": last_frame_path,
+            "model": job["model"],
+            "duration": int(round(dur_sec)),
+            "fps": int(job["fps"]),
+            "quality": job["quality"],
+            "with_audio": bool(job["with_audio"]),
+        }
+        if base_url:
+            sub_kwargs["base_url"] = base_url
+
+        try:
+            with _proxy_bypass_context(bypass_proxy):
+                resp = submitter(**sub_kwargs)
+        except Exception as exc:
+            if api_key and str(api_key).strip() and str(api_key).strip() in str(exc):
+                raise RuntimeError(_scrub_secret(str(exc), api_key)) from None
+            raise
 
         record = {
             "provider": str(resp.get("provider") or "zhipu_cogvideo"),
@@ -814,27 +950,31 @@ def submit_manifest_i2v(
 
 def _download_video_file(url: str, dest: Path, *, bypass_proxy: bool = True, api_key: str = "") -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    proxies: Optional[Dict[str, Any]] = {"http": None, "https": None} if bypass_proxy else None
     fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".part", dir=str(dest.parent))
     tmp_path = Path(tmp_name)
     try:
-        with os.fdopen(fd, "wb") as handle:
-            resp = requests.get(url, stream=True, timeout=180.0, proxies=proxies)
-            if resp.status_code != 200:
-                raise RuntimeError(
-                    f"Zhipu video download HTTP {resp.status_code}: {_scrub_secret(resp.text[:300], api_key)}"
-                )
-            written = 0
-            for chunk in resp.iter_content(chunk_size=1024 * 256):
-                if chunk:
-                    handle.write(chunk)
-                    written += len(chunk)
-            if written == 0:
-                raise RuntimeError("Zhipu video download returned empty payload")
+        with _proxy_bypass_context(bypass_proxy), os.fdopen(fd, "wb") as handle:
+            try:
+                with requests.get(url, stream=True, timeout=180.0) as resp:
+                    if resp.status_code != 200:
+                        raise RuntimeError(
+                            f"Zhipu video download HTTP {resp.status_code}: {_scrub_secret(resp.text[:300], api_key)}"
+                        )
+                    written = 0
+                    for chunk in resp.iter_content(chunk_size=1024 * 256):
+                        if chunk:
+                            handle.write(chunk)
+                            written += len(chunk)
+                    if written == 0:
+                        raise RuntimeError("Zhipu video download returned empty payload")
+            except requests.RequestException as exc:
+                raise RuntimeError(f"Zhipu video download failed: {_scrub_secret(str(exc), api_key)}") from None
         os.replace(tmp_path, dest)
-    except Exception:
+    except Exception as exc:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
+        if api_key and str(api_key).strip() and str(api_key).strip() in str(exc):
+            raise RuntimeError(_scrub_secret(str(exc), api_key)) from None
         raise
 
 
@@ -944,7 +1084,7 @@ def build_i2v_contact_sheet(
     valid_frames: List[tuple[str, Image.Image]] = []
     try:
         for label, clip_path in clip_entries:
-            if not clip_path.exists() or clip_path.stat().st_size == 0:
+            if not clip_path.is_file() or clip_path.stat().st_size == 0:
                 continue
             frame = _extract_mid_frame(clip_path, tile_size)
             if frame is not None:
@@ -984,8 +1124,10 @@ def pull_manifest_i2v(
     shot_ids: Optional[Sequence[str]] = None,
     crop_badge: bool = True,
     build_contact_sheet: bool = True,
+    dry_run: bool = False,
     force: bool = False,
     bypass_proxy: bool = True,
+    base_url: Optional[str] = None,
     query_fn: Optional[Callable[..., Dict[str, Any]]] = None,
     download_fn: Optional[Callable[[str, Path], None]] = None,
     ffmpeg_runner: Optional[Callable[[List[str]], None]] = None,
@@ -994,6 +1136,7 @@ def pull_manifest_i2v(
     manifest = load_normalized_manifest(manifest_path)
     project_dir: Path = manifest["project_dir"]
     project_id: str = manifest["project_id"]
+    explicit_selection = bool(shot_ids)
     jobs = _select_jobs(manifest["i2v_jobs"], shot_ids, "i2v shot")
     tasks_path = _tasks_state_path(project_dir)
     tasks = _load_tasks_state(tasks_path)
@@ -1010,74 +1153,87 @@ def pull_manifest_i2v(
     already_clean: List[Dict[str, Any]] = []
     pending: List[Dict[str, Any]] = []
     failed: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
     missing_tasks: List[str] = []
-    tasks_dirty = False
+    planned_actions: List[Dict[str, Any]] = []
 
     for job in jobs:
         shot_id = job["id"]
+        engine = job["engine"]
+        if engine not in _ZHIPU_I2V_ENGINES:
+            if explicit_selection:
+                raise ValueError(
+                    f"I2V shot '{shot_id}' declares engine='{engine}'; "
+                    "pull_manifest_i2v only supports Zhipu ('zhipu') jobs."
+                )
+            skipped.append({"id": shot_id, "engine": engine, "reason": "non_zhipu_engine"})
+            planned_actions.append({"id": shot_id, "action": "skip_non_zhipu", "engine": engine})
+            continue
+
+        if not job["clean_output_path"]:
+            raise ValueError(f"I2V shot '{shot_id}' is missing clean_output_path.")
+        if not job["raw_output_path"]:
+            raise ValueError(f"I2V shot '{shot_id}' is missing raw_output_path.")
+
         raw_path = _resolve_project_path(project_dir, job["raw_output_path"])
         clean_path = _resolve_project_path(project_dir, job["clean_output_path"])
         dur_sec = float(job["duration_sec"] if job["duration_sec"] is not None else 5.0)
 
-        if not force and clean_path.exists() and clean_path.stat().st_size > 0:
-            already_clean.append({"id": shot_id, "clean_output_path": _display_rel_path(project_dir, clean_path)})
+        if not force and clean_path.is_file() and clean_path.stat().st_size > 0:
+            rel_clean = _display_rel_path(project_dir, clean_path)
+            already_clean.append({"id": shot_id, "clean_output_path": rel_clean})
+            planned_actions.append(
+                {
+                    "id": shot_id,
+                    "action": "skip_clean_exists",
+                    "clean_output_path": rel_clean,
+                }
+            )
             continue
 
         task = tasks.get(shot_id)
         task_id = str(task.get("task_id") or "").strip() if isinstance(task, dict) else ""
         if not task_id:
             missing_tasks.append(shot_id)
+            planned_actions.append({"id": shot_id, "action": "missing_task"})
             continue
 
-        if not force and raw_path.exists() and raw_path.stat().st_size > 0 and task is not None:
-            if str(task.get("status") or "").lower() == "succeeded":
-                clean_path.parent.mkdir(parents=True, exist_ok=True)
-                run_ffmpeg(
-                    _build_i2v_clean_ffmpeg_cmd(raw_path, clean_path, duration_sec=dur_sec, crop_badge=crop_badge)
-                )
-                completed.append(
+        assert task is not None
+        has_local_raw = not force and raw_path.is_file() and raw_path.stat().st_size > 0
+        task_status_lower = str(task.get("status") or "pending").lower()
+
+        if dry_run:
+            if has_local_raw and task_status_lower == "succeeded":
+                planned_actions.append(
                     {
                         "id": shot_id,
                         "task_id": task_id,
+                        "action": "crop_local_raw",
                         "raw_output_path": _display_rel_path(project_dir, raw_path),
                         "clean_output_path": _display_rel_path(project_dir, clean_path),
-                        "cropped_badge": bool(crop_badge),
+                        "crop_badge": bool(crop_badge),
                     }
                 )
-                continue
-
-        if not str(api_key or "").strip():
-            raise ValueError("Zhipu API key is required for pull_manifest_i2v when querying remote tasks.")
-
-        with _proxy_bypass_context(bypass_proxy):
-            status_resp = querier(api_key=api_key, task_id=task_id)
-
-        state = str(status_resp.get("status") or "pending").lower()
-        assert task is not None
-        task["status"] = state
-        if "raw_status" in status_resp:
-            task["raw_status"] = str(status_resp["raw_status"])
-        tasks_dirty = True
-
-        if state == "pending":
-            pending.append({"id": shot_id, "task_id": task_id, "raw_status": task.get("raw_status")})
+            else:
+                planned_actions.append(
+                    {
+                        "id": shot_id,
+                        "task_id": task_id,
+                        "task_status": task_status_lower,
+                        "action": "query_and_pull",
+                        "raw_output_path": _display_rel_path(project_dir, raw_path),
+                        "clean_output_path": _display_rel_path(project_dir, clean_path),
+                        "crop_badge": bool(crop_badge),
+                    }
+                )
             continue
 
-        if state == "failed":
-            err_msg = _scrub_secret(str(status_resp.get("error") or "unknown error"), api_key)
-            task["error"] = err_msg
-            failed.append({"id": shot_id, "task_id": task_id, "error": err_msg})
-            continue
-
-        if state == "succeeded":
-            video_url = str(status_resp.get("video_url") or "").strip()
-            if not video_url:
-                raise RuntimeError(f"I2V task '{shot_id}' ({task_id}) succeeded without video_url")
-            downloader(video_url, raw_path)
+        if has_local_raw and task_status_lower == "succeeded":
             clean_path.parent.mkdir(parents=True, exist_ok=True)
             run_ffmpeg(_build_i2v_clean_ffmpeg_cmd(raw_path, clean_path, duration_sec=dur_sec, crop_badge=crop_badge))
             task["raw_path"] = job["raw_output_path"]
             task["clean_path"] = job["clean_output_path"]
+            _atomic_write_json(tasks_path, tasks)
             completed.append(
                 {
                     "id": shot_id,
@@ -1087,21 +1243,86 @@ def pull_manifest_i2v(
                     "cropped_badge": bool(crop_badge),
                 }
             )
+            continue
 
-    if tasks_dirty:
+        if not str(api_key or "").strip():
+            raise ValueError("Zhipu API key is required for pull_manifest_i2v when querying remote tasks.")
+
+        query_kwargs: Dict[str, Any] = {"api_key": api_key, "task_id": task_id}
+        if base_url:
+            query_kwargs["base_url"] = base_url
+
+        try:
+            with _proxy_bypass_context(bypass_proxy):
+                status_resp = querier(**query_kwargs)
+        except Exception as exc:
+            if api_key and str(api_key).strip() and str(api_key).strip() in str(exc):
+                raise RuntimeError(_scrub_secret(str(exc), api_key)) from None
+            raise
+
+        state = str(status_resp.get("status") or "pending").lower()
+        task["status"] = state
+        if "raw_status" in status_resp:
+            task["raw_status"] = str(status_resp["raw_status"])
+
+        if state == "pending":
+            _atomic_write_json(tasks_path, tasks)
+            pending.append({"id": shot_id, "task_id": task_id, "raw_status": task.get("raw_status")})
+            continue
+
+        if state == "failed":
+            err_msg = _scrub_secret(str(status_resp.get("error") or "unknown error"), api_key)
+            task["error"] = err_msg
+            _atomic_write_json(tasks_path, tasks)
+            failed.append({"id": shot_id, "task_id": task_id, "error": err_msg})
+            continue
+
+        if state == "succeeded":
+            video_url = str(status_resp.get("video_url") or "").strip()
+            if not video_url:
+                raise RuntimeError(f"I2V task '{shot_id}' ({task_id}) succeeded without video_url")
+            downloader(video_url, raw_path)
+            task["raw_path"] = job["raw_output_path"]
+            _atomic_write_json(tasks_path, tasks)
+            clean_path.parent.mkdir(parents=True, exist_ok=True)
+            run_ffmpeg(_build_i2v_clean_ffmpeg_cmd(raw_path, clean_path, duration_sec=dur_sec, crop_badge=crop_badge))
+            task["clean_path"] = job["clean_output_path"]
+            _atomic_write_json(tasks_path, tasks)
+            completed.append(
+                {
+                    "id": shot_id,
+                    "task_id": task_id,
+                    "raw_output_path": _display_rel_path(project_dir, raw_path),
+                    "clean_output_path": _display_rel_path(project_dir, clean_path),
+                    "cropped_badge": bool(crop_badge),
+                }
+            )
+            continue
+
         _atomic_write_json(tasks_path, tasks)
 
     contact_sheet_rel: Optional[str] = None
-    if build_contact_sheet:
-        clip_pairs = [(j["id"], _resolve_project_path(project_dir, j["clean_output_path"])) for j in jobs]
+    if not dry_run and build_contact_sheet:
+        clip_pairs = [
+            (j["id"], _resolve_project_path(project_dir, j["clean_output_path"]))
+            for j in jobs
+            if j["engine"] in _ZHIPU_I2V_ENGINES and j["clean_output_path"]
+        ]
         sheet_out = project_dir / "output" / "i2v_audit_sheet.jpg"
         built = build_i2v_contact_sheet(clip_pairs, sheet_out)
         if built is not None:
             contact_sheet_rel = _display_rel_path(project_dir, built)
 
-    all_done = not pending and not failed and not missing_tasks
+    if dry_run:
+        has_work = any(a["action"] in {"crop_local_raw", "query_and_pull", "missing_task"} for a in planned_actions)
+        all_done = not has_work
+    else:
+        all_done = not pending and not failed and not missing_tasks
+
     return {
         "ok": len(failed) == 0,
+        "status": "dry_run" if dry_run else ("completed" if all_done else "in_progress"),
+        "dry_run": bool(dry_run),
         "all_completed": all_done,
         "project_id": project_id,
         "tasks_path": _display_rel_path(project_dir, tasks_path),
@@ -1109,6 +1330,8 @@ def pull_manifest_i2v(
         "already_clean": already_clean,
         "pending": pending,
         "failed": failed,
+        "skipped": skipped,
         "missing_tasks": missing_tasks,
+        "planned_actions": planned_actions,
         "contact_sheet_path": contact_sheet_rel,
     }

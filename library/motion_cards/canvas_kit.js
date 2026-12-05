@@ -17,93 +17,124 @@
 
   function rrect(ctx, x, y, w, h, r) {
     const rad = Math.max(0, Math.min(Number(r) || 0, Math.min(w, h) / 2));
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') { ctx.roundRect(x, y, w, h, rad); return; }
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
+    if (typeof ctx.save === 'function') ctx.save();
+    try {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, rad);
+        return;
+      }
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    } finally {
+      if (typeof ctx.restore === 'function') ctx.restore();
+    }
   }
 
   function txt(ctx, text, x, y, sizeOrOpts = 28, weight = '700', color = '#0F172A', align = 'left', baseline = 'alphabetic') {
     const o = typeof sizeOrOpts === 'object' && sizeOrOpts !== null
       ? sizeOrOpts
       : { size: sizeOrOpts, weight, color, align, baseline };
-    ctx.fillStyle = o.color || '#0F172A';
-    ctx.font = `${o.weight || '700'} ${o.size || 28}px ${o.fontFamily || DEFAULT_FONT}`;
-    ctx.textAlign = o.align || 'left';
-    ctx.textBaseline = o.baseline || 'alphabetic';
-    if (o.maxWidth) ctx.fillText(String(text), x, y, o.maxWidth);
-    else ctx.fillText(String(text), x, y);
+    if (typeof ctx.save === 'function') ctx.save();
+    try {
+      ctx.fillStyle = o.color || '#0F172A';
+      ctx.font = `${o.weight || '700'} ${o.size || 28}px ${o.fontFamily || DEFAULT_FONT}`;
+      ctx.textAlign = o.align || 'left';
+      ctx.textBaseline = o.baseline || 'alphabetic';
+      if (o.maxWidth) ctx.fillText(String(text), x, y, o.maxWidth);
+      else ctx.fillText(String(text), x, y);
+    } finally {
+      if (typeof ctx.restore === 'function') ctx.restore();
+    }
   }
 
   function badge(ctx, x, y, w, h, label, opts = {}) {
-    rrect(ctx, x, y, w, h, opts.radius !== undefined ? opts.radius : Math.min(18, h / 2));
-    ctx.fillStyle = opts.fill || '#059669';
-    ctx.fill();
-    if (opts.stroke) {
-      ctx.lineWidth = opts.lineWidth || 2.5;
-      ctx.strokeStyle = opts.stroke;
-      ctx.stroke();
+    if (typeof ctx.save === 'function') ctx.save();
+    try {
+      rrect(ctx, x, y, w, h, opts.radius !== undefined ? opts.radius : Math.min(18, h / 2));
+      ctx.fillStyle = opts.fill || '#059669';
+      ctx.fill();
+      if (opts.stroke) {
+        ctx.lineWidth = opts.lineWidth || 2.5;
+        ctx.strokeStyle = opts.stroke;
+        ctx.stroke();
+      }
+      txt(ctx, label, x + w / 2, y + h / 2 + 1, {
+        size: opts.fontSize || Math.round(h * 0.5),
+        weight: opts.weight || '900',
+        color: opts.color || '#FFFFFF',
+        align: 'center',
+        baseline: 'middle',
+        maxWidth: Math.max(24, w - 20),
+      });
+    } finally {
+      if (typeof ctx.restore === 'function') ctx.restore();
     }
-    txt(ctx, label, x + w / 2, y + h / 2 + 1, {
-      size: opts.fontSize || Math.round(h * 0.5),
-      weight: opts.weight || '900',
-      color: opts.color || '#FFFFFF',
-      align: 'center',
-      baseline: 'middle',
-      maxWidth: Math.max(24, w - 20),
-    });
   }
 
   function progressBar(ctx, x, y, w, h, ratio, opts = {}) {
     const pct = clamp01(ratio);
     const radius = opts.radius !== undefined ? opts.radius : h / 2;
-    rrect(ctx, x, y, w, h, radius);
-    ctx.fillStyle = opts.trackColor || 'rgba(15, 23, 42, 0.08)';
-    ctx.fill();
-    const fillW = pct > 0 ? Math.min(w, Math.max(opts.minFillWidth || h, w * pct)) : 0;
-    if (fillW > 0) {
-      rrect(ctx, x, y, fillW, h, radius);
-      ctx.fillStyle = opts.fillColor || '#059669';
+    if (typeof ctx.save === 'function') ctx.save();
+    try {
+      rrect(ctx, x, y, w, h, radius);
+      ctx.fillStyle = opts.trackColor || 'rgba(15, 23, 42, 0.08)';
       ctx.fill();
-    }
-    if (opts.showPercent) {
-      txt(ctx, `${Math.round(pct * 100)}%`, opts.labelX !== undefined ? opts.labelX : x + w + 16, y + h - 2, {
-        size: opts.labelSize || 26,
-        weight: opts.labelWeight || '900',
-        color: opts.labelColor || opts.fillColor || '#059669',
-        align: opts.labelAlign || 'left',
-      });
+      const fillW = pct > 0 ? Math.min(w, Math.max(opts.minFillWidth || h, w * pct)) : 0;
+      if (fillW > 0) {
+        rrect(ctx, x, y, fillW, h, radius);
+        ctx.fillStyle = opts.fillColor || '#059669';
+        ctx.fill();
+      }
+      if (opts.showPercent) {
+        txt(ctx, `${Math.round(pct * 100)}%`, opts.labelX !== undefined ? opts.labelX : x + w + 16, y + h - 2, {
+          size: opts.labelSize || 26,
+          weight: opts.labelWeight || '900',
+          color: opts.labelColor || opts.fillColor || '#059669',
+          align: opts.labelAlign || 'left',
+        });
+      }
+    } finally {
+      if (typeof ctx.restore === 'function') ctx.restore();
     }
   }
 
   function fillCard(ctx, x, y, w, h, r, stroke, shadow = 'rgba(15, 23, 42, 0.08)') {
-    rrect(ctx, x, y, w, h, r);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.shadowColor = shadow;
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 8;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
+    if (typeof ctx.save === 'function') ctx.save();
+    try {
+      rrect(ctx, x, y, w, h, r);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = shadow;
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    } finally {
+      if (typeof ctx.restore === 'function') ctx.restore();
+    }
   }
 
   function mountMotionCard(spec) {
     const {
       fps = 60, durationSec, width = 1920, height = 1080,
-      canvas: explicitCanvas = null, canvasId = 'stage', sound = null, ready = null, draw,
+      canvas: explicitCanvas = null, canvasId = 'stage', sound, ready = null, draw,
     } = spec || {};
     if (typeof draw !== 'function') throw new TypeError('mountMotionCard requires a draw(ctx, t, meta) function');
     const duration = Number(durationSec);
     if (!Number.isFinite(duration) || duration <= 0) throw new RangeError('mountMotionCard requires positive durationSec');
 
-    const doc = typeof document !== 'undefined' ? document : null;
+    const host = (spec && spec.windowObj) || (typeof window !== 'undefined' ? window : root);
+    const doc = (spec && spec.documentObj)
+      || (host && host.document)
+      || (typeof document !== 'undefined' ? document : null);
     const canvas = explicitCanvas || (doc && (doc.getElementById(canvasId) || doc.querySelector('canvas')));
     if (!canvas) throw new Error(`Canvas element '#${canvasId}' not found`);
     canvas.width = width;
@@ -114,15 +145,27 @@
     const drawAt = (t) => draw(ctx, Math.max(0, Math.min(duration, Number(t) || 0)), meta);
     const renderFrame = (frameIdx, frameFps = fps) => drawAt((Number(frameIdx) || 0) / (Number(frameFps) || fps));
 
-    const host = (spec && spec.windowObj) || (typeof window !== 'undefined' ? window : root);
+    const fontsReady = doc && doc.fonts && doc.fonts.ready
+      ? Promise.resolve(doc.fonts.ready)
+      : Promise.resolve();
+    const userReady = typeof ready === 'function'
+      ? Promise.resolve().then(() => ready())
+      : Promise.resolve(ready);
+    const readyPromise = Promise.all([fontsReady, userReady]).then(() => {
+      drawAt(0);
+    });
+
     if (host) {
-      host.story = { sound: sound || null };
-      host.motionCardsReady = Promise.resolve(ready);
+      const existingStory = host.story && typeof host.story === 'object' ? host.story : {};
+      const resolvedSound = sound !== undefined
+        ? sound
+        : (existingStory.sound !== undefined ? existingStory.sound : null);
+      host.story = Object.assign({}, existingStory, { sound: resolvedSound });
+      host.motionCardsReady = readyPromise;
       host.motionCards = { duration, fps, width, height, draw: drawAt, renderFrame };
       host.__RENDER_FRAME__ = renderFrame;
     }
-    drawAt(0);
-    return { canvas, ctx, duration, fps, width, height, draw: drawAt, renderFrame };
+    return { canvas, ctx, duration, fps, width, height, draw: drawAt, renderFrame, ready: readyPromise };
   }
 
   function renderVoteCard(ctx, t, config = {}) {

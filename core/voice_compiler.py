@@ -62,6 +62,15 @@ def _atomic_write_text(path: Path, text: str) -> None:
         raise
 
 
+def _is_unsafe_line_id(lid: str) -> bool:
+    """Returns True if `lid` is empty or contains path separators/traversal tokens."""
+    if not lid or lid in {".", ".."}:
+        return True
+    if "/" in lid or "\\" in lid or "\x00" in lid or ".." in lid:
+        return True
+    return Path(lid).name != lid
+
+
 def format_srt_timestamp(seconds: float) -> str:
     """Formats seconds into SubRip `HH:MM:SS,mmm` timestamp format."""
     ms = max(0, int(round(float(seconds) * 1000.0)))
@@ -78,15 +87,31 @@ def render_srt(
 ) -> str:
     """Renders ordered timeline entries into clean UTF-8 SubRip (`.srt`) content."""
     blocks: List[str] = []
-    cap = float(total_duration_sec) - 0.1 if total_duration_sec is not None else None
+    max_t = max(0.0, float(total_duration_sec)) if total_duration_sec is not None else None
+    soft_cap = max(0.0, max_t - 0.1) if max_t is not None else None
     for idx, entry in enumerate(entries, start=1):
         start = max(0.0, float(entry["start"]))
         end = float(entry["end"])
-        if cap is not None and cap > start:
-            end = min(cap, end)
-        if end <= start:
+        if max_t is not None:
+            if start > max_t:
+                start = max(0.0, max_t - 0.05)
+            if soft_cap is not None and soft_cap > start:
+                end = min(soft_cap, end)
+            else:
+                end = min(max_t, end)
+            if end <= start:
+                end = min(max_t, start + 0.05)
+                if end <= start and max_t > 0.0:
+                    start = max(0.0, max_t - 0.05)
+                    end = max_t
+        elif end <= start:
             end = start + 0.05
-        subtitle = str(entry.get("subtitle") or entry.get("text") or "").strip()
+
+        raw_sub = entry.get("subtitle")
+        sub_cand = str(raw_sub).strip() if raw_sub is not None else ""
+        raw_txt = entry.get("text")
+        txt_cand = str(raw_txt).strip() if raw_txt is not None else ""
+        subtitle = sub_cand or txt_cand
         blocks.append(f"{idx}\n{format_srt_timestamp(start)} --> {format_srt_timestamp(end)}\n{subtitle}\n")
     return "\n".join(blocks)
 
@@ -104,12 +129,14 @@ def compute_shot_atempo(
     end = float(window_end)
     if end <= start:
         raise ValueError(f"Shot window [{start:.2f}, {end:.2f}] must have end > start.")
+    gap = float(gap_sec)
+    if gap < 0.0:
+        raise ValueError(f"gap_sec={gap} must be >= 0.0.")
     if not raw_durations:
         return 1.0
     if any(float(d) <= 0.0 for d in raw_durations):
         raise ValueError(f"Shot [{start:.2f}, {end:.2f}] has non-positive raw line duration: {list(raw_durations)}")
 
-    gap = max(0.0, float(gap_sec))
     avail_speech = (end - start) - gap * max(0, len(raw_durations) - 1)
     if avail_speech <= 0.0:
         raise ValueError(
@@ -201,6 +228,7 @@ def validate_dialogue_manifest(
     manifest_path: Path | str,
     *,
     max_tempo_ratio: Optional[float] = None,
+    gap_sec: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Validates a declarative `dialogue.json` manifest before synthesizing any audio."""
     _, base_dir, raw = _load_manifest_raw(manifest_path)
@@ -233,17 +261,47 @@ def validate_dialogue_manifest(
                     }
                 )
 
-    eff_tempo = float(
-        max_tempo_ratio if max_tempo_ratio is not None else raw.get("max_tempo_ratio", DEFAULT_MAX_TEMPO_RATIO)
-    )
-    if not (1.0 < eff_tempo <= 2.0):
+    raw_tempo = max_tempo_ratio if max_tempo_ratio is not None else raw.get("max_tempo_ratio", DEFAULT_MAX_TEMPO_RATIO)
+    try:
+        eff_tempo = float(raw_tempo)
+    except (TypeError, ValueError):
         errors.append(
             {
                 "code": "INVALID_MAX_TEMPO",
                 "target": "root",
-                "message": f"max_tempo_ratio={eff_tempo} must be within (1.0, 2.0].",
+                "message": f"max_tempo_ratio must be numeric, got {raw_tempo!r}.",
             }
         )
+    else:
+        if not (1.0 < eff_tempo <= 2.0):
+            errors.append(
+                {
+                    "code": "INVALID_MAX_TEMPO",
+                    "target": "root",
+                    "message": f"max_tempo_ratio={eff_tempo} must be within (1.0, 2.0].",
+                }
+            )
+
+    raw_gap = gap_sec if gap_sec is not None else raw.get("gap_sec", DEFAULT_LINE_GAP_SEC)
+    try:
+        eff_gap = float(raw_gap)
+    except (TypeError, ValueError):
+        errors.append(
+            {
+                "code": "INVALID_GAP_SEC",
+                "target": "root",
+                "message": f"gap_sec must be numeric, got {raw_gap!r}.",
+            }
+        )
+    else:
+        if eff_gap < 0.0:
+            errors.append(
+                {
+                    "code": "INVALID_GAP_SEC",
+                    "target": "root",
+                    "message": f"gap_sec={eff_gap} must be >= 0.0.",
+                }
+            )
 
     output_wav = str(raw.get("output_wav") or "").strip()
     output_srt = str(raw.get("output_srt") or "").strip()
@@ -256,7 +314,7 @@ def validate_dialogue_manifest(
     has_bgm = bool(str(bgm_raw or "").strip())
     if has_bgm:
         bgm_file = _resolve_rel_path(base_dir, str(bgm_raw).strip())
-        if not bgm_file.exists():
+        if not bgm_file.is_file():
             warnings.append(
                 {
                     "code": "BGM_NOT_ON_DISK",
@@ -370,6 +428,14 @@ def validate_dialogue_manifest(
                 lid = str(line.get("id") or "").strip()
                 if not lid:
                     errors.append({"code": "MISSING_LINE_ID", "target": l_target, "message": f"{l_target} missing id."})
+                elif _is_unsafe_line_id(lid):
+                    errors.append(
+                        {
+                            "code": "INVALID_LINE_ID",
+                            "target": l_target,
+                            "message": f"{l_target} id '{lid}' must not contain path separators or traversal segments.",
+                        }
+                    )
                 elif lid in seen_line_ids:
                     errors.append(
                         {"code": "DUPLICATE_LINE_ID", "target": l_target, "message": f"Duplicate line id '{lid}'."}
@@ -433,7 +499,7 @@ def compile_episode_voice(
     ffmpeg_runner: Optional[Callable[[List[str]], None]] = None,
 ) -> Dict[str, Any]:
     """Compiles a declarative `dialogue.json` into a 48kHz stereo timeline WAV, UTF-8 SRT, and ducked BGM mix."""
-    validation = validate_dialogue_manifest(manifest_path, max_tempo_ratio=max_tempo_ratio)
+    validation = validate_dialogue_manifest(manifest_path, max_tempo_ratio=max_tempo_ratio, gap_sec=gap_sec)
     if not validation["ok"]:
         if dry_run:
             return {
@@ -452,6 +518,8 @@ def compile_episode_voice(
         max_tempo_ratio if max_tempo_ratio is not None else raw.get("max_tempo_ratio", DEFAULT_MAX_TEMPO_RATIO)
     )
     eff_gap = float(gap_sec if gap_sec is not None else raw.get("gap_sec", DEFAULT_LINE_GAP_SEC))
+    if eff_gap < 0.0:
+        raise ValueError(f"gap_sec={eff_gap} must be >= 0.0.")
     bgm_db = float(raw.get("bgm_db", DEFAULT_BGM_DB))
     target_lufs = float(raw.get("target_lufs", DEFAULT_TARGET_LUFS))
     voice_lufs = float(raw.get("voice_lufs", DEFAULT_VOICE_LUFS))
@@ -489,19 +557,20 @@ def compile_episode_voice(
             "output_wav": _display_rel_path(base_dir, output_wav),
             "output_srt": _display_rel_path(base_dir, output_srt),
             "bgm_path": _display_rel_path(base_dir, bgm_path) if bgm_path is not None else None,
-            "bgm_exists": bgm_path.exists() if bgm_path is not None else None,
+            "bgm_exists": bgm_path.is_file() if bgm_path is not None else None,
             "shot_count": validation["shot_count"],
             "line_count": validation["line_count"],
             "validation": validation,
         }
 
-    if bgm_path is not None and not bgm_path.exists():
+    if bgm_path is not None and not bgm_path.is_file():
         raise FileNotFoundError(
             f"BGM file not found: '{bgm_raw}'. Fetch a royalty-free track via `cli.py fetch-bgm` first."
         )
 
     output_wav.parent.mkdir(parents=True, exist_ok=True)
     lines_dir.mkdir(parents=True, exist_ok=True)
+    lines_dir_resolved = lines_dir.resolve()
     output_srt.parent.mkdir(parents=True, exist_ok=True)
 
     synth_fn = synthesizer or _make_default_synthesizer(eff_proxy)
@@ -519,16 +588,28 @@ def compile_episode_voice(
 
         for line in shot["lines"]:
             lid = str(line["id"]).strip()
+            if _is_unsafe_line_id(lid):
+                raise ValueError(f"Unsafe dialogue line id '{lid}': path separators and traversal are forbidden.")
             speaker = str(line.get("speaker") or "").strip()
             voice_spec = voices_map.get(speaker, {})
             voice_name = str(line.get("voice") or voice_spec.get("voice") or "").strip()
             rate = str(line.get("rate") or voice_spec.get("rate") or "+0%").strip()
             pitch = str(line.get("pitch") or voice_spec.get("pitch") or "+0Hz").strip()
-            spoken_text = str(line.get("spoken") or line["text"]).strip()
-            subtitle_text = str(line.get("subtitle") or line["text"]).strip()
+            base_text = str(line["text"]).strip()
+            raw_spoken = line.get("spoken")
+            spoken_cand = str(raw_spoken).strip() if raw_spoken is not None else ""
+            spoken_text = spoken_cand or base_text
+            raw_subtitle = line.get("subtitle")
+            subtitle_cand = str(raw_subtitle).strip() if raw_subtitle is not None else ""
+            subtitle_text = subtitle_cand or base_text
 
-            raw_audio = lines_dir / f"{lid}.mp3"
+            raw_audio = (lines_dir_resolved / f"{lid}.mp3").resolve()
+            if raw_audio.parent != lines_dir_resolved:
+                raise ValueError(f"Dialogue line id '{lid}' resolves outside lines_dir.")
+            raw_audio.unlink(missing_ok=True)
             _invoke_synthesizer(synth_fn, spoken_text, voice_name, rate, pitch, raw_audio)
+            if not raw_audio.is_file() or raw_audio.stat().st_size == 0:
+                raise RuntimeError(f"Synthesizer produced missing or 0-byte audio for line '{lid}': {raw_audio.name}")
             raw_dur = float(probe_fn(raw_audio))
             raw_items.append(
                 {
@@ -551,11 +632,23 @@ def compile_episode_voice(
         max_atempo_used = max(max_atempo_used, atempo)
 
         cursor = s_start
-        for item in raw_items:
-            line_wav = lines_dir / f"{item['id']}.wav"
-            af = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
-            if atempo > 1.005:
-                af = f"atempo={atempo:.4f}," + af
+        n_lines = len(raw_items)
+        for l_idx, item in enumerate(raw_items):
+            line_wav = (lines_dir_resolved / f"{item['id']}.wav").resolve()
+            if line_wav.parent != lines_dir_resolved:
+                raise ValueError(f"Dialogue line id '{item['id']}' resolves outside lines_dir.")
+            remaining_after = n_lines - 1 - l_idx
+            reserved_tail = sum(r["raw_dur"] / atempo for r in raw_items[l_idx + 1 :]) + remaining_after * eff_gap
+            max_line_dur = max(0.0, (s_end - cursor) - reserved_tail)
+
+            af_parts: List[str] = []
+            if atempo > 1.0:
+                af_parts.append(f"atempo={atempo:.6f}")
+            af_parts.append("aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo")
+            if max_line_dur > 0.0:
+                af_parts.append(f"atrim=0:{max_line_dur:.6f},asetpts=PTS-STARTPTS")
+            af = ",".join(af_parts)
+
             run_ffmpeg(
                 [
                     "ffmpeg",
@@ -575,8 +668,10 @@ def compile_episode_voice(
                     str(line_wav),
                 ]
             )
-            final_dur = float(probe_fn(line_wav)) if line_wav.exists() else (item["raw_dur"] / atempo)
-            end_t = cursor + final_dur
+            measured_dur = float(probe_fn(line_wav)) if line_wav.is_file() else (item["raw_dur"] / atempo)
+            final_dur = min(measured_dur, max_line_dur)
+            end_t = min(s_end, cursor + final_dur)
+            final_dur = max(0.0, end_t - cursor)
             meta.append(
                 {
                     "id": item["id"],
@@ -592,7 +687,7 @@ def compile_episode_voice(
                     "subtitle": item["subtitle"],
                 }
             )
-            cursor = end_t + eff_gap
+            cursor = min(s_end, end_t + eff_gap)
 
     # Build exact 48kHz stereo voiceover timeline
     inputs: List[str] = ["-f", "lavfi", "-t", f"{total_duration:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
@@ -601,7 +696,11 @@ def compile_episode_voice(
     for idx, entry in enumerate(meta, start=1):
         inputs.extend(["-i", str(entry["wav_abs"])])
         delay_ms = max(0, int(round(float(entry["start"]) * 1000.0)))
-        filters.append(f"[{idx}:a]adelay={delay_ms}|{delay_ms},volume={voice_volume:.3f}[a{idx}]")
+        line_dur = max(0.0, float(entry["duration"]))
+        filters.append(
+            f"[{idx}:a]atrim=0:{line_dur:.6f},asetpts=PTS-STARTPTS,"
+            f"adelay={delay_ms}|{delay_ms},volume={voice_volume:.3f}[a{idx}]"
+        )
         labels.append(f"[a{idx}]")
 
     vo_target = voice_lufs if bgm_path is not None else target_lufs

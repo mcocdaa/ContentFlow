@@ -223,3 +223,162 @@ def test_compile_episode_voice_end_to_end_real_ffmpeg_with_bgm_and_voice_only(tm
     vo_wav = proj_no_bgm / "assets/audio/ep_mix.wav"
     assert vo_wav.exists()
     assert abs(ffprobe_duration(vo_wav) - 6.0) < 0.08
+
+
+def test_voice_compiler_small_atempo_and_strict_shot_boundary_clamp(tmp_path: Path) -> None:
+    """Never skips atempo in (1.0, 1.005] and strictly clamps end_t <= s_end across adjacent shots."""
+    proj = tmp_path / "ep_clamp"
+    manifest = {
+        "total_duration_sec": 4.0,
+        "output_wav": "assets/audio/clamp_mix.wav",
+        "output_srt": "delivery/clamp.srt",
+        "voices": {"主角": {"voice": "zh-CN-YunxiNeural", "rate": "+0%", "pitch": "+0Hz"}},
+        "shots": [
+            {"window": [0.00, 2.00], "lines": [{"id": "L01", "speaker": "主角", "text": "紧贴边界第一句"}]},
+            {"window": [2.00, 4.00], "lines": [{"id": "L02", "speaker": "主角", "text": "无缝衔接第二句"}]},
+        ],
+    }
+    mpath = _write_dialogue(proj, manifest)
+
+    # 1. Mock FFmpeg: raw_dur=2.006s inside [0.00, 2.00] -> atempo=1.003 (must NOT be skipped!),
+    #    and even if probed WAV slightly overshoots (2.04s), metadata end_t clamps strictly <= 2.00.
+    ffmpeg_cmds: List[List[str]] = []
+
+    def fake_synth(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> None:
+        out_path.write_bytes(b"audio-bytes")
+
+    def fake_probe(path: Path) -> float:
+        if path.suffix == ".mp3":
+            return 2.006 if path.stem == "L01" else 1.50
+        return 2.04 if path.stem == "L01" else 1.50
+
+    def record_ffmpeg(cmd: List[str]) -> None:
+        ffmpeg_cmds.append(cmd)
+        out_p = Path(cmd[-1])
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_bytes(b"wav-bytes")
+
+    res = compile_episode_voice(
+        mpath,
+        dry_run=False,
+        synthesizer=fake_synth,
+        probe_duration_fn=fake_probe,
+        ffmpeg_runner=record_ffmpeg,
+    )
+    assert res["ok"] is True
+    l1_cmd = " ".join(ffmpeg_cmds[0])
+    assert "atempo=1.003000" in l1_cmd
+    assert "atrim=0:2.000000" in l1_cmd
+    assert res["lines"][0]["end"] <= 2.00
+    assert res["lines"][0]["end"] <= res["lines"][1]["start"]
+
+    # 2. Real FFmpeg check with 2.006s WAV inside [0.00, 2.00] adjacent to [2.00, 4.00]
+    proj_real = tmp_path / "ep_clamp_real"
+    mpath_real = _write_dialogue(proj_real, manifest)
+
+    def real_synth(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> None:
+        dur = 2.006 if out_path.stem == "L01" else 1.20
+        _write_sine_wav(out_path, duration_sec=dur, freq_hz=440.0)
+
+    real_res = compile_episode_voice(mpath_real, dry_run=False, synthesizer=real_synth)
+    assert real_res["ok"] is True
+    assert real_res["lines"][0]["end"] <= 2.00
+    assert real_res["lines"][0]["end"] <= real_res["lines"][1]["start"]
+
+
+def test_voice_compiler_rejects_negative_gap_sec_and_unsafe_inputs(tmp_path: Path) -> None:
+    """Validates negative gap_sec rejection, whitespace spoken/subtitle fallback, SRT clamp, bgm.is_file, lid sanitize, 0-byte guard."""
+    with pytest.raises(ValueError, match="gap_sec"):
+        compute_shot_atempo(0.0, 2.0, [0.5, 0.5], gap_sec=-0.1)
+
+    proj = tmp_path / "ep_neg_gap"
+    data = _sample_dialogue_manifest(with_bgm=False)
+    data["gap_sec"] = -0.05
+    neg_path = _write_dialogue(proj, data)
+
+    val_neg = validate_dialogue_manifest(neg_path)
+    assert val_neg["ok"] is False
+    assert any(e["code"] == "INVALID_GAP_SEC" for e in val_neg["errors"])
+
+    dry_neg = compile_episode_voice(neg_path, dry_run=True)
+    assert dry_neg["ok"] is False
+    assert dry_neg["status"] == "validation_failed"
+
+    with pytest.raises(ValueError, match="gap_sec"):
+        compile_episode_voice(neg_path, dry_run=False)
+
+    # Render SRT clamps timestamps strictly <= total_duration_sec even when start >= total - 0.1 or start > total
+    srt = render_srt(
+        [
+            {"start": 5.95, "end": 6.20, "subtitle": "   ", "text": "  尾帧回退文本  "},
+            {"start": 6.15, "end": 6.50, "subtitle": "超界保护"},
+        ],
+        total_duration_sec=6.0,
+    )
+    assert "00:00:05,950 --> 00:00:06,000\n尾帧回退文本" in srt
+    assert "00:00:06,200" not in srt
+    assert "00:00:06,500" not in srt
+    assert "00:00:05,950 --> 00:00:06,000\n超界保护" in srt
+
+    # Unsafe lid containing path separators rejected
+    bad_lid = _sample_dialogue_manifest(with_bgm=False)
+    bad_lid["shots"][0]["lines"][0]["id"] = "../escape"
+    bad_lid_path = _write_dialogue(tmp_path / "ep_bad_lid", bad_lid)
+    val_lid = validate_dialogue_manifest(bad_lid_path)
+    assert val_lid["ok"] is False
+    assert any(e["code"] == "INVALID_LINE_ID" for e in val_lid["errors"])
+
+    # bgm_path pointing to a directory (not a file) is flagged and rejected
+    proj_dir_bgm = tmp_path / "ep_dir_bgm"
+    (proj_dir_bgm / "assets/bgm").mkdir(parents=True, exist_ok=True)
+    dir_bgm = _sample_dialogue_manifest(with_bgm=False)
+    dir_bgm["bgm_path"] = "assets/bgm"
+    dir_bgm_path = _write_dialogue(proj_dir_bgm, dir_bgm)
+    assert any(w["code"] == "BGM_NOT_ON_DISK" for w in validate_dialogue_manifest(dir_bgm_path)["warnings"])
+    assert compile_episode_voice(dir_bgm_path, dry_run=True)["bgm_exists"] is False
+    with pytest.raises(FileNotFoundError, match="BGM file not found"):
+        compile_episode_voice(dir_bgm_path, dry_run=False)
+
+    # Whitespace-only spoken/subtitle falls back to text, and 0-byte synthesized output fails BEFORE probe_fn
+    proj_ws = tmp_path / "ep_ws"
+    ws_data = _sample_dialogue_manifest(with_bgm=False)
+    ws_data["shots"][0]["lines"][0]["spoken"] = "   \t  "
+    ws_data["shots"][0]["lines"][0]["subtitle"] = "  "
+    ws_path = _write_dialogue(proj_ws, ws_data)
+
+    seen_spoken: List[str] = []
+
+    def synth_empty(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> None:
+        seen_spoken.append(text)
+        out_path.write_bytes(b"")  # 0-byte output
+
+    def fail_probe(p: Path) -> float:
+        raise AssertionError("probe_duration_fn must not be called on 0-byte output")
+
+    with pytest.raises(RuntimeError, match="0-byte"):
+        compile_episode_voice(ws_path, dry_run=False, synthesizer=synth_empty, probe_duration_fn=fail_probe)
+    assert seen_spoken == ["别急，我刷学生医保卡。"]
+
+
+def test_cli_render_voice_dry_run_human_and_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import cli
+
+    proj = tmp_path / "cli_voice_proj"
+    manifest_path = _write_dialogue(proj, _sample_dialogue_manifest(with_bgm=False))
+    parser = cli.build_parser()
+
+    rc_human = cli.cmd_render_voice(parser.parse_args(["render-voice", "--manifest", str(manifest_path), "--dry-run"]))
+    out_human = capsys.readouterr().out
+    assert rc_human == 0
+    assert "render-voice [DRY_RUN]" in out_human
+    assert "Output WAV:" in out_human
+    assert not out_human.lstrip().startswith("{")
+
+    rc_json = cli.cmd_render_voice(
+        parser.parse_args(["render-voice", "--manifest", str(manifest_path), "--dry-run", "--json"])
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert rc_json == 0
+    assert payload["ok"] is True
+    assert payload["status"] == "dry_run"
+    assert payload["line_count"] == 3

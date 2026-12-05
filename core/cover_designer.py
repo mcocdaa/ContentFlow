@@ -181,28 +181,37 @@ def _shift_anchor_with_feathered_mirror(img: Image.Image, shift_x_px: int) -> Im
 
 
 def _inpaint_zhipu_corner_badge(img: Image.Image) -> Image.Image:
-    """Removes the bottom-right Zhipu glm-image badge region on a 1920x1080 anchor."""
-    rgb = img.convert("RGB")
-    w, h = rgb.size
-    x0 = max(0, int(round(w * (1716.0 / 1920.0))))
-    y0 = max(0, int(round(h * (984.0 / 1080.0))))
-    try:
-        import cv2
+    """Removes the bottom-right Zhipu glm-image badge by delegating to `clean_corner_badge`."""
+    import tempfile
 
-        arr_rgb = np.asarray(rgb, dtype=np.uint8)
-        arr_bgr = np.ascontiguousarray(arr_rgb[:, :, ::-1])
-        mask = np.zeros((h, w), dtype=np.uint8)
-        mask[y0:h, x0:w] = 255
-        cleaned_bgr = cv2.inpaint(arr_bgr, mask, 5.0, int(getattr(cv2, "INPAINT_TELEA", 1)))
-        return Image.fromarray(np.ascontiguousarray(cleaned_bgr[:, :, ::-1]), mode="RGB")
-    except Exception:
-        arr = np.asarray(rgb, dtype=np.uint8).copy()
-        if y0 > 0:
-            arr[y0:h, x0:w] = arr[y0 - 1 : y0, x0:w]
-        patch = Image.fromarray(arr[y0:h, x0:w], mode="RGB").filter(ImageFilter.GaussianBlur(radius=4))
-        out = rgb.copy()
-        out.paste(patch, (x0, y0))
-        return out
+    from core.cheap_video_providers import clean_corner_badge
+
+    rgb = img.convert("RGB")
+    with tempfile.TemporaryDirectory(prefix="cf_cover_badge_") as tmpdir:
+        src_path = Path(tmpdir) / "in.png"
+        dst_path = Path(tmpdir) / "out.png"
+        rgb.save(src_path, format="PNG")
+        clean_corner_badge(src_path, dst_path, preset="zhipu")
+        with Image.open(dst_path) as cleaned:
+            return cleaned.convert("RGB")
+
+
+def _safe_int(raw: Any, default: int) -> int:
+    if raw is None or isinstance(raw, bool):
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(raw: Any, default: float) -> float:
+    if raw is None or isinstance(raw, bool):
+        return default
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return default
 
 
 @dataclass
@@ -286,28 +295,33 @@ class DaylightAnchorOptions:
         crop_4x3_x0_override: Optional[int] = None,
     ) -> "DaylightAnchorOptions":
         data = spec if isinstance(spec, dict) else {}
-        shift_x_px = int(data.get("shift_x_px", 0) or 0)
-        text_x = max(0, min(TARGET_WIDTH - 120, int(data.get("text_x", DAYLIGHT_DEFAULT_TEXT_X))))
-        max_text_w = max(120, min(TARGET_WIDTH - text_x, int(data.get("max_text_w", DAYLIGHT_DEFAULT_MAX_TEXT_W))))
-        raw_crop_x0 = (
-            crop_4x3_x0_override if crop_4x3_x0_override is not None else data.get("crop_4x3_x0", SAFE_ZONE_X_MIN)
+        shift_x_px = _safe_int(data.get("shift_x_px"), 0)
+        text_x = max(0, min(TARGET_WIDTH - 120, _safe_int(data.get("text_x"), DAYLIGHT_DEFAULT_TEXT_X)))
+        max_text_w = max(
+            120,
+            min(TARGET_WIDTH - text_x, _safe_int(data.get("max_text_w"), DAYLIGHT_DEFAULT_MAX_TEXT_W)),
         )
-        crop_4x3_x0 = max(0, min(TARGET_WIDTH - CROP_4X3_WIDTH, int(raw_crop_x0)))
+        raw_crop_x0 = crop_4x3_x0_override if crop_4x3_x0_override is not None else data.get("crop_4x3_x0")
+        crop_4x3_x0 = max(0, min(TARGET_WIDTH - CROP_4X3_WIDTH, _safe_int(raw_crop_x0, SAFE_ZONE_X_MIN)))
         scrim_alpha = _normalize_scrim_alpha(data.get("scrim_alpha", 0))
         raw_scrim_w = data.get("scrim_width")
-        scrim_width = max(120, min(TARGET_WIDTH, int(raw_scrim_w))) if raw_scrim_w is not None else None
+        parsed_scrim_w = _safe_int(raw_scrim_w, -1)
+        scrim_width = max(120, min(TARGET_WIDTH, parsed_scrim_w)) if parsed_scrim_w > 0 else None
         palette = DaylightPalette.from_dict(data.get("palette"))
         clean_badge = bool(data.get("clean_badge", False))
-        busyness_threshold = float(data.get("busyness_warn_threshold", DAYLIGHT_DEFAULT_BUSYNESS_THRESHOLD))
-        badge_y = int(data.get("badge_y", 106))
-        headline_y = int(data.get("headline_y", 234))
-        tags_y = int(data.get("tags_y", 860))
+        busyness_threshold = _safe_float(
+            data.get("busyness_warn_threshold"),
+            DAYLIGHT_DEFAULT_BUSYNESS_THRESHOLD,
+        )
+        badge_y = _safe_int(data.get("badge_y"), 106)
+        headline_y = _safe_int(data.get("headline_y"), 234)
+        tags_y = _safe_int(data.get("tags_y"), 860)
 
         raw_sizes = data.get("headline_sizes")
         sizes = [104, 104, 98]
         if isinstance(raw_sizes, (list, tuple)) and raw_sizes:
             for idx in range(3):
-                sizes[idx] = max(44, min(140, int(raw_sizes[idx % len(raw_sizes)])))
+                sizes[idx] = max(44, min(140, _safe_int(raw_sizes[idx % len(raw_sizes)], sizes[idx])))
 
         return cls(
             shift_x_px=shift_x_px,
@@ -542,39 +556,97 @@ class CoverDesigner:
         tags: List[str],
         pill_accents: Optional[List[Tuple[int, int, int, int]]] = None,
         pill_bg: Tuple[int, int, int, int] = (10, 22, 42, 230),
+        max_width: Optional[int] = None,
     ) -> None:
-        """Draws sleek highlight pill tags at the bottom of the safe zone."""
-        draw = ImageDraw.Draw(canvas)
-        font = self._load_font(34)
-        accents = pill_accents if pill_accents else [(0, 240, 255, 255), (255, 215, 0, 255)]
-        cur_x = int(x)
-        for idx, tag in enumerate(tags):
-            bbox = draw.textbbox((0, 0), tag, font=font)
-            tw = int(bbox[2] - bbox[0])
-            th = int(bbox[3] - bbox[1])
-            pad_x, pad_y = 24, 12
-            w = int(tw + pad_x * 2)
-            h = int(th + pad_y * 2)
+        """Draws sleek highlight pill tags at the bottom of the safe zone, constrained within `max_width` if given."""
+        clean_tags = [str(t).strip() for t in tags if str(t).strip()]
+        if not clean_tags:
+            return
 
+        draw = ImageDraw.Draw(canvas)
+        accents = pill_accents if pill_accents else [(0, 240, 255, 255), (255, 215, 0, 255)]
+
+        def _measure_row(
+            fsize: int,
+            px: int,
+            py: int,
+            gap_px: int,
+        ) -> Tuple[
+            Union[ImageFont.FreeTypeFont, ImageFont.ImageFont],
+            List[Tuple[str, Tuple[int, int, int, int], int, int, int, int]],
+            int,
+        ]:
+            fnt = self._load_font(fsize)
+            items: List[Tuple[str, Tuple[int, int, int, int], int, int, int, int]] = []
+            total = 0
+            for i, tag in enumerate(clean_tags):
+                bb = draw.textbbox((0, 0), tag, font=fnt)
+                tw_i = int(bb[2] - bb[0])
+                th_i = int(bb[3] - bb[1])
+                w_i = int(tw_i + px * 2)
+                h_i = int(th_i + py * 2)
+                items.append((tag, (int(bb[0]), int(bb[1]), int(bb[2]), int(bb[3])), tw_i, th_i, w_i, h_i))
+                total += w_i + (gap_px if i > 0 else 0)
+            return fnt, items, total
+
+        font_size = 34
+        pad_x, pad_y, gap = 24, 12, 20
+        font, measured, total_w = _measure_row(font_size, pad_x, pad_y, gap)
+
+        if max_width is not None and max_width > 0 and total_w > max_width:
+            while font_size > 16 and total_w > max_width:
+                font_size -= 2
+                pad_x = max(10, int(round(24 * (font_size / 34.0))))
+                pad_y = max(6, int(round(12 * (font_size / 34.0))))
+                gap = max(10, int(round(20 * (font_size / 34.0))))
+                font, measured, total_w = _measure_row(font_size, pad_x, pad_y, gap)
+
+        cur_x = int(x)
+        cur_y = int(y)
+        limit_x = (int(x) + int(max_width)) if (max_width is not None and max_width > 0) else None
+
+        for idx, (tag, bbox, tw, th, w, h) in enumerate(measured):
+            pill_font = font
+            pill_bbox = bbox
+            pill_tw, pill_th, pill_w, pill_h = tw, th, w, h
+
+            if limit_x is not None and max_width is not None and pill_w > max_width:
+                sub_size = font_size
+                while sub_size > 12 and pill_w > max_width:
+                    sub_size -= 2
+                    sub_pad_x = max(8, int(round(24 * (sub_size / 34.0))))
+                    pill_font = self._load_font(sub_size)
+                    bb = draw.textbbox((0, 0), tag, font=pill_font)
+                    pill_bbox = (int(bb[0]), int(bb[1]), int(bb[2]), int(bb[3]))
+                    pill_tw = int(bb[2] - bb[0])
+                    pill_th = int(bb[3] - bb[1])
+                    pill_w = int(pill_tw + sub_pad_x * 2)
+                    pill_h = int(pill_th + pad_y * 2)
+
+            if limit_x is not None and cur_x > int(x) and (cur_x + pill_w) > limit_x:
+                cur_x = int(x)
+                cur_y += pill_h + 10
+
+            draw_w = min(pill_w, max(1, limit_x - cur_x)) if limit_x is not None else pill_w
             accent = accents[idx % len(accents)]
             draw.rounded_rectangle(
-                [cur_x, y, cur_x + w, y + h],
-                radius=14,
+                [cur_x, cur_y, cur_x + draw_w, cur_y + pill_h],
+                radius=min(14, max(2, pill_h // 2)),
                 fill=pill_bg,
                 outline=accent,
                 width=3,
             )
-            tx = int(cur_x + (w - tw) // 2 - bbox[0])
-            ty = int(y + (h - th) // 2 - bbox[1])
+            tx = int(cur_x + (draw_w - pill_tw) // 2 - pill_bbox[0])
+            ty = int(cur_y + (pill_h - pill_th) // 2 - pill_bbox[1])
             draw.text(
                 (tx, ty),
                 tag,
-                font=font,
+                font=pill_font,
                 fill=accent,
                 stroke_width=2,
                 stroke_fill=(0, 0, 0, 220),
             )
-            cur_x += w + 20
+            cur_x += draw_w + gap
 
     @staticmethod
     def _fit_subject_panel(
@@ -1114,6 +1186,7 @@ class CoverDesigner:
                 bottom_tags,
                 pill_accents=options.palette.pills,
                 pill_bg=options.palette.pill_bg,
+                max_width=options.max_text_w,
             )
 
         rgb_sharp = base.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.4, percent=140, threshold=1))
@@ -1391,10 +1464,10 @@ class CoverDesigner:
     def _resolve_asset_candidate(project_dir: Path, raw_path: Union[str, Path]) -> Optional[Path]:
         cand = Path(raw_path)
         if cand.is_absolute():
-            return cand if cand.exists() else None
+            return cand if cand.is_file() else None
         for root in (project_dir, CONTENTFLOW_ROOT):
             resolved = root / cand
-            if resolved.exists():
+            if resolved.is_file():
                 return resolved
         return None
 
@@ -1448,6 +1521,7 @@ class CoverDesigner:
         cover_spec: Optional[Dict[str, Any]] = None,
         studio_pack: Optional[Union[StudioPack, str, Path]] = None,
         output_4x3_path: Optional[Union[str, Path]] = None,
+        base_image_override: Optional[Union[str, Path]] = None,
     ) -> CoverDesignResult:
         """Auto-detects project cover config (`brief.json` / `StudioPack`) and renders a 16:9 + 4:3 viral cover."""
         pdir = Path(project_dir)
@@ -1459,7 +1533,7 @@ class CoverDesigner:
 
         brief_data: Dict[str, Any] = {}
         brief_file = pdir / "brief.json"
-        if brief_file.exists():
+        if brief_file.is_file():
             try:
                 loaded_brief = json.loads(brief_file.read_text(encoding="utf-8"))
                 if isinstance(loaded_brief, dict):
@@ -1483,54 +1557,75 @@ class CoverDesigner:
             else:
                 resolved_style = "tech_split"
 
+        raw_keyframe_anchor = assets_dir / "keyframes" / "cover_anchor.png"
         base_candidates: List[Path] = []
-        if resolved_style == "daylight_anchor":
-            explicit_anchor = spec.get("anchor_path")
-            if explicit_anchor:
-                resolved_anchor = self._resolve_asset_candidate(pdir, str(explicit_anchor))
-                if resolved_anchor is None:
-                    raise FileNotFoundError(f"Cover anchor not found: {explicit_anchor}")
-                base_candidates.append(resolved_anchor)
+        if base_image_override is not None:
+            raw_override = Path(base_image_override)
+            resolved_override = self._resolve_asset_candidate(pdir, raw_override)
+            if resolved_override is None and raw_override.is_file():
+                resolved_override = raw_override
+            if resolved_override is None:
+                raise FileNotFoundError(f"Base image not found: {base_image_override}")
+            base_candidates.append(resolved_override)
+        else:
+            if resolved_style == "daylight_anchor":
+                explicit_anchor = spec.get("anchor_path")
+                if explicit_anchor:
+                    resolved_anchor = self._resolve_asset_candidate(pdir, str(explicit_anchor))
+                    if resolved_anchor is None:
+                        raise FileNotFoundError(f"Cover anchor not found: {explicit_anchor}")
+                    base_candidates.append(resolved_anchor)
+
+            explicit_base_image = spec.get("base_image")
+            if explicit_base_image:
+                resolved_base = self._resolve_asset_candidate(pdir, str(explicit_base_image))
+                if resolved_base is not None:
+                    base_candidates.append(resolved_base)
+
+            if resolved_style == "daylight_anchor":
+                base_candidates.extend(
+                    [
+                        assets_dir / "clean_anchors" / "cover_anchor_clean.png",
+                        raw_keyframe_anchor,
+                    ]
+                )
+
+            for raw_cand in list(spec.get("base_image_candidates") or []):
+                resolved = self._resolve_asset_candidate(pdir, str(raw_cand))
+                if resolved is not None:
+                    base_candidates.append(resolved)
+
             base_candidates.extend(
                 [
-                    assets_dir / "clean_anchors" / "cover_anchor_clean.png",
-                    assets_dir / "keyframes" / "cover_anchor.png",
+                    assets_dir / "character_anchor.jpg",
+                    assets_dir / "character_anchor.png",
+                    assets_dir / "scene_cover.jpg",
+                    assets_dir / "scene_cover.png",
+                    pdir / "images" / "scene_1.jpg",
                 ]
             )
+            keyframes_dir = assets_dir / "keyframes"
+            if keyframes_dir.is_dir():
+                base_candidates.extend(
+                    sorted(keyframes_dir.glob("*cover*.png")) + sorted(keyframes_dir.glob("*cover*.jpg"))
+                )
+            if assets_dir.exists():
+                base_candidates.extend(
+                    p
+                    for p in sorted(assets_dir.glob("*.jpg")) + sorted(assets_dir.glob("*.png"))
+                    if p.name != "cover.jpg"
+                )
 
-        for raw_cand in ([spec["base_image"]] if spec.get("base_image") else []) + list(
-            spec.get("base_image_candidates") or []
-        ):
-            resolved = self._resolve_asset_candidate(pdir, str(raw_cand))
-            if resolved is not None:
-                base_candidates.append(resolved)
-
-        base_candidates.extend(
-            [
-                assets_dir / "character_anchor.jpg",
-                assets_dir / "character_anchor.png",
-                assets_dir / "scene_cover.jpg",
-                assets_dir / "scene_cover.png",
-                pdir / "images" / "scene_1.jpg",
-            ]
-        )
-        keyframes_dir = assets_dir / "keyframes"
-        if keyframes_dir.is_dir():
-            base_candidates.extend(
-                sorted(keyframes_dir.glob("*cover*.png")) + sorted(keyframes_dir.glob("*cover*.jpg"))
-            )
-        if assets_dir.exists():
-            base_candidates.extend(
-                p for p in sorted(assets_dir.glob("*.jpg")) + sorted(assets_dir.glob("*.png")) if p.name != "cover.jpg"
-            )
-
-        base_img = next((cand for cand in base_candidates if cand.exists()), None)
+        base_img = next((cand for cand in base_candidates if cand.is_file()), None)
         if base_img is None:
-            existing_covers = sorted(delivery_dir.glob("*_cover.jpg"))
-            if existing_covers:
-                base_img = existing_covers[0]
-            else:
-                raise FileNotFoundError(f"No suitable base image found in {pdir}")
+            raise FileNotFoundError(f"No suitable base image found in {pdir}")
+
+        if (
+            resolved_style == "daylight_anchor"
+            and spec.get("clean_badge") is None
+            and base_img.resolve() == raw_keyframe_anchor.resolve()
+        ):
+            spec["clean_badge"] = True
 
         raw_deliverables = brief_data.get("deliverables")
         deliverables: Dict[str, Any] = raw_deliverables if isinstance(raw_deliverables, dict) else {}
@@ -1552,7 +1647,7 @@ class CoverDesigner:
         hero_crop: Optional[Tuple[float, float, float]] = None
         if isinstance(raw_crop, (list, tuple)) and len(raw_crop) == 3:
             hero_crop = (float(raw_crop[0]), float(raw_crop[1]), float(raw_crop[2]))
-        hero_top_ratio = float(spec.get("hero_top_ratio", 0.68))
+        hero_top_ratio = _safe_float(spec.get("hero_top_ratio"), 0.68)
 
         transparent_hero: Optional[Path] = None
         if resolved_style != "daylight_anchor":

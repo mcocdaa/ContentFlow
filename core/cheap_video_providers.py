@@ -27,6 +27,15 @@ DEFAULT_DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com/api/v1"
 DEFAULT_VIDU_BASE_URL = "https://api.vidu.cn/ent/v2"
 
 
+def _scrub_secret(text: str, secret: str) -> str:
+    """Replaces any accidental occurrences of a raw API key in error/log strings."""
+    cleaned = str(text or "")
+    token = str(secret or "").strip()
+    if token:
+        cleaned = cleaned.replace(token, "<REDACTED>")
+    return cleaned
+
+
 @dataclass(frozen=True)
 class VideoPricingSpec:
     """Verified pricing & capability entry for one cloud/local video backend model."""
@@ -343,19 +352,31 @@ def submit_zhipu_video_task(
     if last_frame_input is not None:
         payload["last_frame_url"] = resolve_media_input_to_url_or_data_uri(last_frame_input)
 
+    cleaned_key = str(api_key or "").strip()
     url = f"{base_url.rstrip('/')}/videos/generations"
-    resp = requests.post(
-        url,
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        json=payload,
-        timeout=http_timeout,
-    )
+    try:
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {cleaned_key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=http_timeout,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Zhipu submit request failed: {_scrub_secret(str(exc), cleaned_key)}") from None
     if resp.status_code not in (200, 201):
-        raise RuntimeError(f"Zhipu submit HTTP {resp.status_code}: {resp.text[:300]}")
-    body = resp.json()
+        raise RuntimeError(f"Zhipu submit HTTP {resp.status_code}: {_scrub_secret(resp.text[:300], cleaned_key)}")
+    try:
+        body = resp.json()
+    except ValueError:
+        raise RuntimeError(
+            f"Zhipu submit returned invalid JSON (HTTP {resp.status_code}): "
+            f"{_scrub_secret(resp.text[:300], cleaned_key)}"
+        ) from None
+    if not isinstance(body, dict):
+        raise RuntimeError(f"Zhipu submit returned unexpected payload: {_scrub_secret(str(body)[:300], cleaned_key)}")
     task_id = str(body.get("id") or body.get("task_id") or "").strip()
     if not task_id:
-        raise RuntimeError(f"Zhipu submit response missing task id: {body}")
+        raise RuntimeError(f"Zhipu submit response missing task id: {_scrub_secret(str(body)[:300], cleaned_key)}")
     return {
         "provider": "zhipu_cogvideo",
         "model": selected_model,
@@ -373,25 +394,49 @@ def query_zhipu_video_task(
     http_timeout: float = 60.0,
 ) -> Dict[str, Any]:
     """Queries a Zhipu BigModel video task (`GET /async-result/{id}`) once."""
+    cleaned_key = str(api_key or "").strip()
     url = f"{base_url.rstrip('/')}/async-result/{task_id}"
-    resp = requests.get(
-        url,
-        headers={"Authorization": f"Bearer {api_key}"},
-        timeout=http_timeout,
-    )
+    try:
+        resp = requests.get(
+            url,
+            headers={"Authorization": f"Bearer {cleaned_key}"},
+            timeout=http_timeout,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Zhipu query request failed: {_scrub_secret(str(exc), cleaned_key)}") from None
     if resp.status_code != 200:
-        raise RuntimeError(f"Zhipu query HTTP {resp.status_code}: {resp.text[:300]}")
-    body = resp.json()
+        raise RuntimeError(f"Zhipu query HTTP {resp.status_code}: {_scrub_secret(resp.text[:300], cleaned_key)}")
+    try:
+        body = resp.json()
+    except ValueError:
+        raise RuntimeError(
+            f"Zhipu query returned invalid JSON (HTTP {resp.status_code}): "
+            f"{_scrub_secret(resp.text[:300], cleaned_key)}"
+        ) from None
+    if not isinstance(body, dict):
+        raise RuntimeError(f"Zhipu query returned unexpected payload: {_scrub_secret(str(body)[:300], cleaned_key)}")
     raw_status = str(body.get("task_status") or "").upper()
     if raw_status == "SUCCESS":
-        results = body.get("video_result") or []
-        video_url = str(results[0].get("url") or "") if results and isinstance(results[0], dict) else ""
+        results = body.get("video_result")
+        video_url = (
+            str(results[0].get("url") or "").strip()
+            if isinstance(results, list) and results and isinstance(results[0], dict)
+            else ""
+        )
         if not video_url:
-            raise RuntimeError(f"Zhipu task {task_id} succeeded without video_result url")
+            raise RuntimeError(
+                f"Zhipu task {task_id} succeeded without video_result url: "
+                f"{_scrub_secret(str(body)[:300], cleaned_key)}"
+            )
         return {"provider": "zhipu_cogvideo", "task_id": task_id, "status": "succeeded", "video_url": video_url}
     if raw_status in {"FAIL", "FAILED", "ERROR", "CANCELLED"}:
         err = body.get("error") or body.get("message") or raw_status
-        return {"provider": "zhipu_cogvideo", "task_id": task_id, "status": "failed", "error": str(err)}
+        return {
+            "provider": "zhipu_cogvideo",
+            "task_id": task_id,
+            "status": "failed",
+            "error": _scrub_secret(str(err), cleaned_key),
+        }
     return {"provider": "zhipu_cogvideo", "task_id": task_id, "status": "pending", "raw_status": raw_status}
 
 
@@ -699,15 +744,6 @@ _IMAGE_PRICING_INDEX: Dict[tuple[str, str], ImagePricingSpec] = {
 }
 _IMAGE_MODEL_INDEX: Dict[str, ImagePricingSpec] = {spec.model: spec for spec in ZHIPU_IMAGE_PRICING}
 _SIZE_PATTERN = re.compile(r"^\s*(\d+)\s*[xX]\s*(\d+)\s*$")
-
-
-def _scrub_secret(text: str, secret: str) -> str:
-    """Replaces any accidental occurrences of a raw API key in error/log strings."""
-    cleaned = str(text or "")
-    token = str(secret or "").strip()
-    if token:
-        cleaned = cleaned.replace(token, "<REDACTED>")
-    return cleaned
 
 
 def get_image_pricing_spec(

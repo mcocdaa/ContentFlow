@@ -433,18 +433,19 @@ def cmd_human_score(args):
     return 0
 
 
-def cmd_design_cover(args):
+def cmd_design_cover(args: Any) -> int:
     """Renders a 1920x1080 (16:9) high-CTR Bilibili cover and 1440x1080 (4:3) safe crop."""
     from core.cover_designer import CoverDesigner
 
-    proj_dir = resolve_project_dir(args.project)
-    if not proj_dir.exists():
+    raw_proj = Path(str(args.project)).expanduser()
+    proj_dir = raw_proj.resolve() if raw_proj.is_dir() else resolve_project_dir(str(args.project))
+    if not proj_dir.exists() or not proj_dir.is_dir():
         print(f"[-] Project directory '{args.project}' not found (searched in {PROJECTS_DIR}).")
         return 1
 
     designer = CoverDesigner(font_path=getattr(args, "font", None))
     raw_tags = getattr(args, "tags", None)
-    tags_list = None
+    tags_list: Optional[List[str]] = None
     if raw_tags:
         if isinstance(raw_tags, str):
             tags_list = [t.strip() for t in raw_tags.split(",") if t.strip()]
@@ -453,23 +454,10 @@ def cmd_design_cover(args):
 
     raw_style = getattr(args, "style", "auto")
     eff_style = None if raw_style == "auto" else raw_style
-
     base_img = getattr(args, "base_image", None)
     out_path = getattr(args, "output", None)
-    if base_img:
-        b_path = Path(base_img) if Path(base_img).exists() else (proj_dir / base_img)
-        target_out = Path(out_path) if out_path else (proj_dir / "delivery" / f"{proj_dir.name}_cover.jpg")
-        res = designer.design_cover(
-            base_image_path=b_path,
-            output_path=target_out,
-            hook_line1=getattr(args, "hook_line1", None) or "AI自动化制片实录",
-            hook_line2=getattr(args, "hook_line2", None) or "全流程高能亮点",
-            hook_line3=getattr(args, "hook_line3", None) or "60帧流畅成片！",
-            badge_text=getattr(args, "badge", None) or "ContentFlow 出品",
-            bottom_tags=tags_list,
-            cover_style=eff_style or "tech_split",
-        )
-    else:
+
+    try:
         res = designer.design_project_cover(
             project_dir=proj_dir,
             hook_line1=getattr(args, "hook_line1", None),
@@ -479,13 +467,29 @@ def cmd_design_cover(args):
             bottom_tags=tags_list,
             output_path=out_path,
             cover_style=eff_style,
+            base_image_override=base_img,
         )
+    except Exception as exc:
+        print(f"[-] design-cover failed: {exc}")
+        return 1
+
+    if bool(getattr(args, "json", False)):
+        print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+        return 0
 
     print(f"[+] Bilibili 16:9 High-CTR Cover rendered for '{proj_dir.name}':")
     print(f"    - Layout Mode:     {res.layout_mode} (from {res.source_size[0]}x{res.source_size[1]})")
     print(f"    - 16:9 Cover JPG:  {res.output_path} ({res.width}x{res.height})")
     print(f"    - 4:3 Safe Crop:   {res.output_4x3_path} (1440x1080)")
     print(f"    - Hook Lines:      {' | '.join(res.hook_lines)}")
+    if res.dark_ratio_16x9_pct is not None:
+        dark_4x3_str = f" | 4:3={res.dark_ratio_4x3_pct:.2f}%" if res.dark_ratio_4x3_pct is not None else ""
+        luma_str = f" | mean_luma={res.mean_luma_16x9:.1f}" if res.mean_luma_16x9 is not None else ""
+        print(f"    - Dark Ratio:      16:9={res.dark_ratio_16x9_pct:.2f}%{dark_4x3_str}{luma_str}")
+    if res.text_zone_busyness is not None:
+        print(f"    - Text Busyness:   {res.text_zone_busyness:.2f}")
+    for warn in res.warnings:
+        print(f"    [WARN] {warn}")
     return 0
 
 
@@ -1447,6 +1451,24 @@ def cmd_daily_ops(args: Any) -> int:
     return 0 if bool(report.get("ok", False)) else 1
 
 
+def _scrub_cli_secret(text: str, secret: str) -> str:
+    """Replaces any occurrences of `secret` in CLI output or errors with `<REDACTED>`."""
+    cleaned = str(text or "")
+    token = str(secret or "").strip()
+    if token:
+        cleaned = cleaned.replace(token, "<REDACTED>")
+    return cleaned
+
+
+def _format_manifest_issue(issue: Any, default_code: str = "ERROR") -> str:
+    if isinstance(issue, dict):
+        code = str(issue.get("code") or default_code)
+        target = str(issue.get("target") or "manifest")
+        message = str(issue.get("message") or "")
+        return f"[{code}] {target}: {message}"
+    return f"[{default_code}] {issue}"
+
+
 def _resolve_manifest_path(args: Any, default_rel: str) -> Optional[Path]:
     raw_manifest = getattr(args, "manifest", None)
     if raw_manifest:
@@ -1454,8 +1476,9 @@ def _resolve_manifest_path(args: Any, default_rel: str) -> Optional[Path]:
     raw_project = getattr(args, "project", None)
     if not raw_project:
         return None
-    proj_dir = resolve_project_dir(str(raw_project))
-    if not proj_dir.exists():
+    raw_proj_path = Path(str(raw_project)).expanduser()
+    proj_dir = raw_proj_path.resolve() if raw_proj_path.is_dir() else resolve_project_dir(str(raw_project))
+    if not proj_dir.exists() or not proj_dir.is_dir():
         return None
     return proj_dir / default_rel
 
@@ -1465,11 +1488,16 @@ def cmd_lint_manifest(args: Any) -> int:
     from core.manifest_runner import lint_prompt_manifest
 
     manifest_path = _resolve_manifest_path(args, "assets/prompt_manifest.json")
-    if not manifest_path or not manifest_path.exists():
+    if not manifest_path or not manifest_path.is_file():
         print("[-] Manifest not found. Pass --manifest <path> or --project <id>.")
         return 1
 
-    result = lint_prompt_manifest(manifest_path)
+    try:
+        result = lint_prompt_manifest(manifest_path)
+    except Exception as exc:
+        print(f"[-] lint-manifest failed: {exc}")
+        return 1
+
     if bool(getattr(args, "json", False)):
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
@@ -1480,9 +1508,9 @@ def cmd_lint_manifest(args: Any) -> int:
             f"errors={len(result.get('errors', []))}, warnings={len(result.get('warnings', []))})"
         )
         for err in result.get("errors", []):
-            print(f"  [ERROR] {err}")
+            print(f"  {_format_manifest_issue(err, default_code='ERROR')}")
         for warn in result.get("warnings", []):
-            print(f"  [WARN]  {warn}")
+            print(f"  [WARN] {_format_manifest_issue(warn, default_code='WARNING')}")
     return 0 if bool(result.get("ok", False)) else 1
 
 
@@ -1491,7 +1519,7 @@ def cmd_render_manifest(args: Any) -> int:
     from core.manifest_runner import pull_manifest_i2v, render_manifest_keyframes, submit_manifest_i2v
 
     manifest_path = _resolve_manifest_path(args, "assets/prompt_manifest.json")
-    if not manifest_path or not manifest_path.exists():
+    if not manifest_path or not manifest_path.is_file():
         print("[-] Manifest not found. Pass --manifest <path> or --project <id>.")
         return 1
 
@@ -1503,6 +1531,7 @@ def cmd_render_manifest(args: Any) -> int:
         print("[-] ZHIPU_API_KEY is not configured (or is a placeholder). Set ZHIPU_API_KEY or pass --dry-run.")
         return 1
 
+    base_url = getattr(args, "base_url", None) or _read_env_or_dotenv("ZHIPU_BASE_URL", dotenv_path) or None
     raw_shots = getattr(args, "shots", None)
     shot_ids: Optional[List[str]] = [str(s).strip() for s in raw_shots if str(s).strip()] if raw_shots else None
     force = bool(getattr(args, "force", False))
@@ -1515,6 +1544,7 @@ def cmd_render_manifest(args: Any) -> int:
                 dry_run=dry_run,
                 force=force,
                 keyframe_ids=shot_ids,
+                base_url=base_url,
             )
         elif stage == "submit-i2v":
             result = submit_manifest_i2v(
@@ -1523,6 +1553,7 @@ def cmd_render_manifest(args: Any) -> int:
                 shot_ids=shot_ids,
                 dry_run=dry_run,
                 force=force,
+                base_url=base_url,
             )
         elif stage == "pull-i2v":
             result = pull_manifest_i2v(
@@ -1531,20 +1562,71 @@ def cmd_render_manifest(args: Any) -> int:
                 shot_ids=shot_ids,
                 crop_badge=not bool(getattr(args, "no_crop", False)),
                 build_contact_sheet=not bool(getattr(args, "no_sheet", False)),
+                dry_run=dry_run,
                 force=force,
+                base_url=base_url,
             )
         else:
             print(f"[-] Unsupported render-manifest stage: {stage}")
             return 1
     except Exception as exc:
-        msg = str(exc).replace(api_key, "<REDACTED>") if api_key else str(exc)
-        print(f"[-] render-manifest ({stage}) failed: {msg}")
+        print(f"[-] render-manifest ({stage}) failed: {_scrub_cli_secret(str(exc), api_key)}")
         return 1
 
     if bool(getattr(args, "json", False)):
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(_scrub_cli_secret(json.dumps(result, ensure_ascii=False, indent=2), api_key))
     else:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        ok = bool(result.get("ok", True))
+        mode_tag = "DRY-RUN" if result.get("dry_run") else str(result.get("status") or "DONE").upper()
+        lines: List[str] = [
+            f"[{'+' if ok else '-'}] render-manifest ({stage}) [{mode_tag}] {result.get('project_id', manifest_path.name)}"
+        ]
+        if result.get("status") == "lint_failed":
+            lint_block = result.get("lint") or {}
+            for err in lint_block.get("errors", []):
+                lines.append(f"  {_format_manifest_issue(err, default_code='ERROR')}")
+        elif stage == "keyframes":
+            rendered = result.get("rendered") or []
+            skipped = result.get("skipped") or []
+            est_cny = float(result.get("estimated_cny") or 0.0)
+            lines.append(f"  • Rendered: {len(rendered)} | Skipped: {len(skipped)} | Est. Cost: ¥{est_cny:.2f} CNY")
+            for item in rendered:
+                lines.append(f"    - {item['id']} [{item.get('status')}] -> {item.get('output_clean')}")
+            for item in skipped:
+                lines.append(f"    - {item['id']} [skipped:{item.get('reason')}]")
+        elif stage == "submit-i2v":
+            submitted = result.get("submitted") or []
+            skipped = result.get("skipped") or []
+            est_cny = float(result.get("estimated_cny") or 0.0)
+            lines.append(f"  • Submitted: {len(submitted)} | Skipped: {len(skipped)} | Est. Cost: ¥{est_cny:.2f} CNY")
+            for item in submitted:
+                tid = f" task_id={item['task_id']}" if item.get("task_id") else ""
+                lines.append(f"    - {item['id']} ({item.get('model')}) [{item.get('status')}]{tid}")
+            for item in skipped:
+                lines.append(f"    - {item['id']} [skipped:{item.get('reason')}]")
+        elif stage == "pull-i2v":
+            if dry_run:
+                planned = result.get("planned_actions") or []
+                lines.append(
+                    f"  • Planned: {len(planned)} | Already clean: {len(result.get('already_clean', []))} | "
+                    f"Missing tasks: {len(result.get('missing_tasks', []))} | Skipped: {len(result.get('skipped', []))}"
+                )
+                for act in planned:
+                    tid = f" (task_id={act['task_id']})" if act.get("task_id") else ""
+                    lines.append(f"    - {act['id']}: {act['action']}{tid}")
+            else:
+                lines.append(
+                    f"  • Completed: {len(result.get('completed', []))} | "
+                    f"Already clean: {len(result.get('already_clean', []))} | "
+                    f"Pending: {len(result.get('pending', []))} | "
+                    f"Failed: {len(result.get('failed', []))} | "
+                    f"Missing tasks: {len(result.get('missing_tasks', []))}"
+                )
+                if result.get("contact_sheet_path"):
+                    lines.append(f"  • Audit Sheet: {result['contact_sheet_path']}")
+                for err in result.get("failed", []):
+                    lines.append(f"    [FAIL] {err.get('id')}: {err.get('error')}")
+        print(_scrub_cli_secret("\n".join(lines), api_key))
     return 0 if bool(result.get("ok", True)) else 1
 
 
@@ -1553,7 +1635,7 @@ def cmd_render_voice(args: Any) -> int:
     from core.voice_compiler import compile_episode_voice
 
     manifest_path = _resolve_manifest_path(args, "assets/dialogue.json")
-    if not manifest_path or not manifest_path.exists():
+    if not manifest_path or not manifest_path.is_file():
         print("[-] Dialogue manifest not found. Pass --manifest <path> or --project <id>.")
         return 1
 
@@ -1568,7 +1650,34 @@ def cmd_render_voice(args: Any) -> int:
         print(f"[-] render-voice failed: {exc}")
         return 1
 
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if bool(getattr(args, "json", False)):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        ok = bool(result.get("ok", True))
+        status_tag = str(result.get("status") or ("dry_run" if result.get("dry_run") else "compiled")).upper()
+        print(f"[{'+' if ok else '-'}] render-voice [{status_tag}] ({manifest_path.name})")
+        if result.get("status") == "validation_failed":
+            val = result.get("validation") or {}
+            for err in val.get("errors", []):
+                print(f"  {_format_manifest_issue(err, default_code='ERROR')}")
+        else:
+            extra_parts: List[str] = []
+            if "shot_count" in result:
+                extra_parts.append(f"Shots: {result['shot_count']}")
+            if "max_atempo_used" in result:
+                extra_parts.append(f"Max atempo: {result['max_atempo_used']}x")
+            extra_str = (" | " + " | ".join(extra_parts)) if extra_parts else ""
+            print(
+                f"  • Duration:   {result.get('total_duration_sec')}s | Lines: {result.get('line_count', 0)}{extra_str}"
+            )
+            print(f"  • Output WAV: {result.get('output_wav')}")
+            print(f"  • Output SRT: {result.get('output_srt')}")
+            if result.get("bgm_path") is not None:
+                print(f"  • BGM:        {result['bgm_path']} (exists={result.get('bgm_exists')})")
+            elif result.get("bgm_used") is not None:
+                print(f"  • BGM Duck:   {'enabled' if result['bgm_used'] else 'voice-only'}")
+            if result.get("timeline_json"):
+                print(f"  • Timeline:   {result['timeline_json']}")
     return 0 if bool(result.get("ok", True)) else 1
 
 
@@ -1649,7 +1758,11 @@ def build_parser() -> argparse.ArgumentParser:
         "analytics", help="Fetch Bilibili account views, archive performance, and viral track radar"
     )
     p_ana.add_argument("--radar", action="store_true", help="Include real-time Bilibili partition trending radar")
-    p_ana.add_argument("--no-save", action="store_true", help="Do not write snapshot files to library/analytics/")
+    p_ana.add_argument(
+        "--no-save",
+        action="store_true",
+        help="Do not write snapshot files to ~/.contentflow/accounts/analytics/",
+    )
     p_ana.set_defaults(func=cmd_analytics)
 
     # sync-pins
@@ -1708,6 +1821,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["auto", "tech_split", "vivid_scene", "daylight_anchor"],
         help="Cover visual style (default: auto honors brief.json cover_spec or selects vivid_scene)",
     )
+    p_dc.add_argument("--json", action="store_true", help="Output structured JSON result to stdout")
     p_dc.set_defaults(func=cmd_design_cover)
 
     # benchmark
@@ -1787,7 +1901,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_synth.add_argument(
         "--emotion",
         default=None,
-        help="Expressive emotion or livestream mood (e.g. happy, excited, calm, 破防, 吐槽)",
+        help="Expressive emotion or speaking tone (e.g. happy, excited, calm, 破防, 吐槽)",
     )
     p_synth.add_argument("--voice", default=None, help="Explicit voice ID or Fish reference ID override")
     p_synth.add_argument("--speed", type=float, default=None, help="Explicit speaking speed multiplier")
@@ -1978,6 +2092,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pipeline stage to execute (default: keyframes)",
     )
     p_rm.add_argument("--shots", nargs="+", default=None, help="Optional subset of keyframe/shot IDs")
+    p_rm.add_argument(
+        "--base-url",
+        default=None,
+        help="Optional Zhipu API base URL override (defaults to ZHIPU_BASE_URL or BigModel paas v4)",
+    )
     p_rm.add_argument("--dry-run", action="store_true", help="Validate and estimate cost without cloud calls")
     p_rm.add_argument("--force", action="store_true", help="Regenerate/resubmit even if outputs already exist")
     p_rm.add_argument("--no-crop", action="store_true", help="Skip proportional badge crop on pull-i2v")

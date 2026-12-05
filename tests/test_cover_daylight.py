@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 
 from core.cover_designer import (
     CoverDesigner,
+    DaylightAnchorOptions,
     _shift_anchor_with_feathered_mirror,
     generate_cover,
     render_daylight_anchor_covers,
@@ -382,3 +383,216 @@ def test_brief_json_daylight_anchor_auto_dispatch_and_options(tmp_path: Path) ->
         far_left_with_scrim = float(np.asarray(im_scrim.crop((0, 0, 140, 1080)).convert("L"), dtype=np.float32).mean())
     assert far_left_with_scrim < far_left_no_scrim
     assert far_left_with_scrim > 100.0
+
+
+def test_design_project_cover_base_image_priority_and_no_delivery_fallback(tmp_path: Path) -> None:
+    """Explicit cover_spec.base_image overrides default cover_anchor_clean.png, and delivery/*_cover.jpg is never reused."""
+    proj = tmp_path / "101_priority_proj"
+    (proj / "assets" / "clean_anchors").mkdir(parents=True)
+    (proj / "assets" / "custom").mkdir(parents=True)
+
+    # Default clean anchor is blue; explicit cover_spec.base_image is bright warm gold
+    Image.new("RGB", (1920, 1080), (140, 200, 250)).save(
+        proj / "assets" / "clean_anchors" / "cover_anchor_clean.png", format="PNG"
+    )
+    Image.new("RGB", (1920, 1080), (252, 232, 160)).save(
+        proj / "assets" / "custom" / "explicit_anchor.png", format="PNG"
+    )
+    brief = {
+        "project_id": "101_priority_proj",
+        "cover_spec": {
+            "style": "daylight_anchor",
+            "base_image": "assets/custom/explicit_anchor.png",
+            "headline": "显式底图优先\n覆盖默认锚点",
+        },
+    }
+    (proj / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    res = CoverDesigner().design_project_cover(proj)
+    with Image.open(res.output_path) as im:
+        # Check far-right region (clear of left text) matches warm gold explicit base_image, not blue clean anchor
+        patch = np.asarray(im.crop((1400, 300, 1700, 600)), dtype=np.float32)
+        assert float(patch[:, :, 0].mean()) > 235.0
+        assert float(patch[:, :, 2].mean()) < 185.0
+
+    # Project containing ONLY delivery/*_cover.jpg (no source anchor) must raise FileNotFoundError
+    empty_proj = tmp_path / "102_only_delivery_cover"
+    (empty_proj / "delivery").mkdir(parents=True)
+    Image.new("RGB", (1920, 1080), (240, 240, 240)).save(
+        empty_proj / "delivery" / "102_only_delivery_cover_cover.jpg", format="JPEG"
+    )
+    with pytest.raises(FileNotFoundError, match="No suitable base image"):
+        CoverDesigner().design_project_cover(empty_proj)
+
+
+def test_daylight_anchor_raw_fallback_auto_cleans_badge_and_handles_null_spec(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Falling back to raw assets/keyframes/cover_anchor.png auto-enables clean_badge via clean_corner_badge; JSON nulls stay safe."""
+    import core.cheap_video_providers as cvp
+
+    # 1. Explicit JSON null fields in DaylightAnchorOptions.from_spec must not raise TypeError
+    opts = DaylightAnchorOptions.from_spec(
+        {
+            "shift_x_px": None,
+            "text_x": None,
+            "max_text_w": None,
+            "crop_4x3_x0": None,
+            "scrim_alpha": None,
+            "scrim_width": None,
+            "busyness_warn_threshold": None,
+            "badge_y": None,
+            "headline_y": None,
+            "tags_y": None,
+            "headline_sizes": [None, 96, None],
+        }
+    )
+    assert opts.shift_x_px == 0
+    assert opts.text_x == 254
+    assert opts.max_text_w == 432
+    assert opts.crop_4x3_x0 == 240
+    assert opts.headline_sizes == (104, 96, 98)
+
+    # 2. Raw assets/keyframes/cover_anchor.png fallback auto-cleans bottom-right Zhipu badge via clean_corner_badge
+    proj = tmp_path / "103_raw_badge_fallback"
+    (proj / "assets" / "keyframes").mkdir(parents=True)
+    raw_anchor = _make_bright_daylight_anchor((1920, 1080))
+    draw = ImageDraw.Draw(raw_anchor)
+    draw.rectangle([1724, 990, 1912, 1072], fill=(220, 25, 25))
+    raw_anchor.save(proj / "assets" / "keyframes" / "cover_anchor.png", format="PNG")
+    (proj / "brief.json").write_text(
+        json.dumps(
+            {"cover_spec": {"style": "daylight_anchor", "headline": "自动去角标\n兜底测试"}}, ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
+
+    called = {"count": 0}
+    orig_clean = cvp.clean_corner_badge
+
+    def spy_clean(*args: object, **kwargs: object) -> dict[str, object]:
+        called["count"] += 1
+        return orig_clean(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(cvp, "clean_corner_badge", spy_clean)
+    res = CoverDesigner().design_project_cover(proj)
+    assert called["count"] == 1
+    with Image.open(res.output_path) as im:
+        corner = np.asarray(im.crop((1740, 1000, 1900, 1065)), dtype=np.float32)
+        # Bright red badge was cleaned into bright marble/sky background (green & blue restored)
+        assert float(corner[:, :, 1].mean()) > 160.0
+        assert float(corner[:, :, 2].mean()) > 150.0
+
+
+def test_daylight_anchor_bottom_tags_stay_within_max_text_w(tmp_path: Path) -> None:
+    """Two 6-char CJK bottom pills auto-scale inside options.max_text_w without spilling onto characters."""
+    anchor_path = tmp_path / "sky_only.png"
+    Image.new("RGB", (1920, 1080), (220, 238, 252)).save(anchor_path, format="PNG")
+    out_cover = tmp_path / "tags_bounded.jpg"
+
+    res = generate_cover(
+        anchor_path,
+        out_cover,
+        style="daylight_anchor",
+        text_x=254,
+        max_text_w=392,
+        headline="双标签约束\n不压人物测试",
+        tags=["95秒原创剧情", "全片免费公播"],
+    )
+    assert res.output_path.is_file()
+    with Image.open(res.output_path) as im:
+        # Column strictly to the right of text_x + max_text_w (= 646) in bottom tag band must stay pure bright sky
+        spill_zone = np.asarray(im.crop((654, 850, 840, 960)).convert("L"), dtype=np.uint8)
+        assert float(np.mean(spill_zone < 180)) == 0.0
+
+
+def test_cli_design_cover_daylight_anchor_base_image_and_help_hygiene(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """cli.py design-cover --base-image still honors brief.json cover_spec/deliverables, prints metrics/warnings, supports --json."""
+    import cli
+
+    proj = tmp_path / "104_cli_cover_proj"
+    (proj / "delivery").mkdir(parents=True)
+    ext_anchor = tmp_path / "external_cluttered_anchor.png"
+    _make_bright_daylight_anchor((1920, 1080), add_left_clutter=True).save(ext_anchor, format="PNG")
+
+    brief = {
+        "project_id": "104_cli_cover_proj",
+        "cover_spec": {
+            "style": "daylight_anchor",
+            "headline": "真实企划标题\n覆盖旧硬编码!",
+            "badge": "原创试播",
+            "tags": ["95秒试播", "原创番剧"],
+        },
+        "deliverables": {
+            "cover_16x9": "delivery/custom_16x9_cover.jpg",
+            "cover_4x3": "delivery/custom_4x3_cover.jpg",
+        },
+    }
+    (proj / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    parser = cli.build_parser()
+    rc = cli.cmd_design_cover(
+        parser.parse_args(
+            [
+                "design-cover",
+                "--project",
+                str(proj),
+                "--style",
+                "daylight_anchor",
+                "--base-image",
+                str(ext_anchor),
+            ]
+        )
+    )
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert (proj / "delivery" / "custom_16x9_cover.jpg").is_file()
+    assert (proj / "delivery" / "custom_4x3_cover.jpg").is_file()
+    assert "真实企划标题" in out
+    assert "AI自动化制片实录" not in out
+    assert "Dark Ratio:" in out
+    assert "Text Busyness:" in out
+    assert "[WARN]" in out
+
+    # --json output
+    rc_json = cli.cmd_design_cover(
+        parser.parse_args(
+            [
+                "design-cover",
+                "--project",
+                str(proj),
+                "--style",
+                "daylight_anchor",
+                "--base-image",
+                str(ext_anchor),
+                "--json",
+            ]
+        )
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert rc_json == 0
+    assert payload["layout_mode"] == "daylight_anchor_16x9"
+    assert payload["hook_lines"] == ["真实企划标题", "覆盖旧硬编码!"]
+    assert payload["dark_ratio_16x9_pct"] is not None
+    assert payload["text_zone_busyness"] is not None
+    assert len(payload["warnings"]) >= 1
+
+    # Missing base image returns exit 1 cleanly via try/except
+    rc_missing = cli.cmd_design_cover(
+        parser.parse_args(
+            ["design-cover", "--project", str(proj), "--base-image", str(tmp_path / "does_not_exist.png")]
+        )
+    )
+    assert rc_missing == 1
+    assert "design-cover failed" in capsys.readouterr().out
+
+    # Verify stale help strings fixed
+    sub_actions = [a for a in parser._actions if isinstance(getattr(a, "choices", None), dict)]
+    sub_map = sub_actions[0].choices
+    assert isinstance(sub_map, dict)
+    ana_help = sub_map["analytics"].format_help()
+    synth_help = sub_map["synthesize-speech"].format_help()
+    assert "~/.contentflow/accounts/analytics/" in ana_help
+    assert "livestream mood" not in synth_help
