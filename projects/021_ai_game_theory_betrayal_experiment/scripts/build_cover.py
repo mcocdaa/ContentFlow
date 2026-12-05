@@ -20,7 +20,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 BASE_IMG = PROJECT_DIR / "assets" / "cover_noir_base_16x9.png"
 OUT_16X9 = PROJECT_DIR / "delivery" / "AI博弈实验_5个AI密室分1000万_cover.jpg"
 OUT_4X3 = PROJECT_DIR / "delivery" / "AI博弈实验_5个AI密室分1000万_cover_4x3.jpg"
-BRAIN_COPY = Path("/home/mcocdaa/.gemini/antigravity-cli/brain/06163c88-6b15-4b1d-b169-dab62ec7a80f/ep021_cover.jpg")
+BRAIN_COPY = PROJECT_DIR / "output" / "ep021_cover.jpg"
 
 FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 FONT_REG = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"

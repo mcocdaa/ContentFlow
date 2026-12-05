@@ -658,14 +658,16 @@ def test_etiquette_no_at_shareholder_and_dar_mismatch_guard(tmp_path: Path) -> N
         "* **简介**：\n"
         "  📋 【借物表 (Credits)】角色原型：CAFFEIN；开源字体：Noto Sans CJK SC（GB 45438-2025）\n"
         "* **置顶评论**：\n"
-        '  "感谢 @白的黑板 支持！"\n'
+        '  "感谢 @example_viewer 支持！"\n'
     )
     (proj_spam / "delivery" / "bilibili.md").write_text(md_base, encoding="utf-8")
     comp_spam = gate._eval_compliance(proj_spam, [])
     assert comp_spam.score == 16.0
     assert any("礼仪规范警告" in iss for iss in comp_spam.issues)
 
-    (proj_spam / "delivery" / "bilibili.md").write_text(md_base.replace("@白的黑板", "「白的黑板」"), encoding="utf-8")
+    (proj_spam / "delivery" / "bilibili.md").write_text(
+        md_base.replace("@example_viewer", "「example_viewer」"), encoding="utf-8"
+    )
     comp_clean = gate._eval_compliance(proj_spam, [])
     assert comp_clean.score == 20.0
     assert not any("礼仪规范警告" in iss for iss in comp_clean.issues)

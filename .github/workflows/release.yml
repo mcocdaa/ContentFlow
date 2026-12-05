@@ -23,6 +23,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+
       - name: Verify version matches git tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -51,9 +56,9 @@ jobs:
 
       - name: Run quality & unit checks
         run: |
-          ruff check cli.py core/ config/ tests/
+          ruff check cli.py core/ config/ tests/ .agents/skills/bilibili-viral-studio/scripts/schedule_after_queue.py
           ruff format --check .
-          mypy cli.py core/ config/ tests/
+          mypy cli.py core/ config/ tests/ .agents/skills/bilibili-viral-studio/scripts/schedule_after_queue.py
           pytest -v
 
       - name: Build Python package

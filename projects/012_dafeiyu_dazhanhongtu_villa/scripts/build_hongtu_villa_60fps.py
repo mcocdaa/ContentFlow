@@ -32,9 +32,7 @@ ACT1_RAW_MP4 = PROJ_DIR / "output" / "act1_tea_boss_5s_1080p.mp4"
 ACT2_RAW_MP4 = PROJ_DIR / "output" / "act2_hongtu_popping_10s_1080p.mp4"
 HERO_ANCHOR_IMG = ASSETS_DIR / "dafeiyu_act1_villa_tea_16x9.jpg"
 CUTOUT_PNG = CUTOUTS_DIR / "dafeiyu_villa_boss_cutout.png"
-LOCAL_HONGTU_MP4 = Path(
-    "/home/mcocdaa/.gemini/antigravity-cli/brain/41ad8e76-ac57-4779-8d42-6235758b0251/scratch/hongtu_popping.mp4"
-)
+LOCAL_HONGTU_MP4 = Path.home() / ".contentflow" / "scratch" / "hongtu_popping.mp4"
 
 OUT_MP4 = DELIV_DIR / "大肥鱼爆改别墅大展鸿图机械舞_final.mp4"
 OUT_SRT = DELIV_DIR / "大肥鱼爆改别墅大展鸿图机械舞_subtitle.srt"

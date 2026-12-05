@@ -19,7 +19,7 @@ PROJ_DIR = Path(__file__).resolve().parent.parent
 RAW_HERO = PROJ_DIR / "assets" / "kling_cover_hero_raw.png"
 OUT_16X9 = PROJ_DIR / "delivery" / "AI整活工具_毒舌AI监工防摸鱼_cover.jpg"
 OUT_4X3 = PROJ_DIR / "delivery" / "AI整活工具_毒舌AI监工防摸鱼_cover_4x3.jpg"
-BRAIN_COPY = Path("/home/mcocdaa/.gemini/antigravity-cli/brain/d89cb67e-4fab-42d5-b0b5-fc891f1b66db/ep023_cover.jpg")
+BRAIN_COPY = PROJ_DIR / "output" / "ep023_cover.jpg"
 
 FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 

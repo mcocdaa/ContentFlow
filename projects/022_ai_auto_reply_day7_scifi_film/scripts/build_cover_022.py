@@ -21,7 +21,7 @@ PROJ_DIR = Path(__file__).resolve().parent.parent
 RAW_COVER = PROJ_DIR / "assets" / "cover_cinema_noir_16x9.jpg"
 OUT_16X9 = PROJ_DIR / "delivery" / "科幻悬疑短片_消失7天没人发现_cover.jpg"
 OUT_4X3 = PROJ_DIR / "delivery" / "科幻悬疑短片_消失7天没人发现_cover_4x3.jpg"
-BRAIN_COPY = Path("/home/mcocdaa/.gemini/antigravity-cli/brain/b8ac2b71-c4cc-46d6-b00d-699a12ea426c/ep022_cover.jpg")
+BRAIN_COPY = PROJ_DIR / "output" / "ep022_cover.jpg"
 
 FONT_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 

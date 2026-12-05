@@ -11,7 +11,7 @@ from pathlib import Path
 import edge_tts
 
 PROXY = "http://127.0.0.1:7890"
-PROJ = Path("/home/mcocdaa/AI_CODE/ContentFlow/projects/044_battery_lifespan_system_ep3")
+PROJ = Path(__file__).resolve().parents[1]
 AUDIO_DIR = PROJ / "assets" / "audio"
 LINES_DIR = AUDIO_DIR / "lines"
 

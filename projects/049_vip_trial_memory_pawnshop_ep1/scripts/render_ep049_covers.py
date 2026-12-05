@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-REPO_ROOT = Path("/home/mcocdaa/AI_CODE/ContentFlow")
+REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.cover_designer import CoverDesigner  # noqa: E402

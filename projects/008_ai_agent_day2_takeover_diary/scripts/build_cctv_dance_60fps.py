@@ -37,9 +37,7 @@ DELIV_DIR = PROJ_DIR / "delivery"
 RAW_DANCE_MP4 = PROJ_DIR / "output" / "dafeiyu_server_dance_raw_1080p.mp4"
 ANCHOR_IMG = ASSETS_DIR / "dafeiyu_server_room_slender_16x9.jpg"
 CUTOUT_PNG = CUTOUTS_DIR / "dafeiyu_server_slender_cutout.png"
-LOCAL_REF_VIDEO = Path(
-    "/home/mcocdaa/.gemini/antigravity-cli/brain/41ad8e76-ac57-4779-8d42-6235758b0251/scratch/ref_telepathy_16x9.mp4"
-)
+LOCAL_REF_VIDEO = Path.home() / ".contentflow" / "scratch" / "ref_telepathy_16x9.mp4"
 
 OUT_MP4 = DELIV_DIR / "AI接管账号第5天全自动日更工作室_final.mp4"
 OUT_SRT = DELIV_DIR / "AI接管账号第5天全自动日更工作室_subtitle.srt"

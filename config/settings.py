@@ -1,5 +1,5 @@
 """ContentFlow configuration settings.
-Centralizes paths, default voice configs, channels, and integration with MoneyPrinterTurbo.
+Centralizes paths, default voice configs, fonts, aspect ratios, and external audio router settings.
 """
 
 from pathlib import Path
@@ -32,13 +32,7 @@ def _load_env_file(dotenv_path: Path):
 _load_env_file(CONTENTFLOW_ROOT / ".env")
 
 VENDOR_DIR = CONTENTFLOW_ROOT / "vendor"
-
-MONEYPRINTER_DIR = VENDOR_DIR / "MoneyPrinterTurbo"
-MONEYPRINTER_VENV_PYTHON = MONEYPRINTER_DIR / ".venv" / "bin" / "python"
-MONEYPRINTER_CLI = MONEYPRINTER_DIR / "cli.py"
-
 PROJECTS_DIR = CONTENTFLOW_ROOT / "projects"
-TEMPLATES_DIR = CONTENTFLOW_ROOT / "templates"
 OUTPUT_DIR = CONTENTFLOW_ROOT / "output"
 
 # Video generation presets

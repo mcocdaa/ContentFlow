@@ -34,7 +34,7 @@
 ```bash
 git clone https://github.com/mcocdaa/ContentFlow.git
 cd ContentFlow
-python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && ./.venv/bin/pip install -e .
 ```
 
 ### 1. 选题调研、混合制片与质检 CLI

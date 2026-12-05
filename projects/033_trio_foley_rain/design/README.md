@@ -3,7 +3,7 @@
 从仓库根目录运行。封面文件写入本期 `delivery/`。通用视频渲染器要求新输出路径。机器上的 Playwright 若不在默认 Node 搜索路径，可像下面这样指定。
 
 ```bash
-export PLAYWRIGHT_MODULE=/home/mcocdaa/AI_CODE/TermFlow/node_modules/playwright
+export PLAYWRIGHT_MODULE="${PLAYWRIGHT_MODULE:-/path/to/node_modules/playwright}"
 free -m
 node projects/033_trio_foley_rain/design/cover.cjs
 free -m
@@ -21,7 +21,7 @@ node scripts/render_motion_cards.cjs projects/033_trio_foley_rain/design/index.h
 ```bash
 proj=projects/033_trio_foley_rain
 free -m
-./.venv/bin/python -m scripts.narrate_motion_cards "$proj" 90
+./.venv/bin/python cli.py render-voice --project "$proj"
 free -m
 ./.venv/bin/python "$proj/scripts/foley.py"
 bash "$proj/scripts/mix.sh"

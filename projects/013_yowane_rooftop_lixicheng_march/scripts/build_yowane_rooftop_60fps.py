@@ -31,9 +31,7 @@ ACT1_RAW_MP4 = PROJ_DIR / "output" / "act1_rooftop_sleepy_5s_1080p.mp4"
 ACT2_RAW_MP4 = PROJ_DIR / "output" / "act2_rooftop_march_9s_1080p.mp4"
 HERO_ANCHOR_IMG = ASSETS_DIR / "yowane_cover_hero_16x9.jpg"
 CUTOUT_PNG = CUTOUTS_DIR / "yowane_rooftop_hero_cutout.png"
-LOCAL_XUEROU_MP4 = Path(
-    "/home/mcocdaa/.gemini/antigravity-cli/brain/41ad8e76-ac57-4779-8d42-6235758b0251/scratch/013_cand_lixicheng_xuerou.mp4"
-)
+LOCAL_XUEROU_MP4 = Path.home() / ".contentflow" / "scratch" / "013_cand_lixicheng_xuerou.mp4"
 BVID_XUEROU = "BV1bsXQYAEn4"
 
 OUT_MP4 = DELIV_DIR / "早八弱音樱花天台李羲承进行曲_final.mp4"

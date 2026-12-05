@@ -30,9 +30,7 @@ ACT1_RAW_MP4 = PROJ_DIR / "output" / "act1_office_rage_5s_1080p.mp4"
 ACT2_RAW_MP4 = PROJ_DIR / "output" / "act2_street_dance_10s_1080p.mp4"
 HERO_ANCHOR_IMG = ASSETS_DIR / "yowane_act1_office_rage_16x9.jpg"
 CUTOUT_PNG = CUTOUTS_DIR / "yowane_office_rage_cutout.png"
-LOCAL_STREET_REF = Path(
-    "/home/mcocdaa/.gemini/antigravity-cli/brain/41ad8e76-ac57-4779-8d42-6235758b0251/scratch/ref_street_cand2.mp4"
-)
+LOCAL_STREET_REF = Path.home() / ".contentflow" / "scratch" / "ref_street_cand2.mp4"
 
 OUT_MP4 = DELIV_DIR / "社畜弱音回答我下班街头潮舞_final.mp4"
 OUT_SRT = DELIV_DIR / "社畜弱音回答我下班街头潮舞_subtitle.srt"

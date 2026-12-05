@@ -31,9 +31,7 @@ ACT1_RAW_MP4 = PROJ_DIR / "output" / "act1_beach_luggage_5s_1080p.mp4"
 ACT2_RAW_MP4 = PROJ_DIR / "output" / "act2_beach_meimei_10s_1080p.mp4"
 HERO_ANCHOR_IMG = ASSETS_DIR / "dafeiyu_cover_hero_16x9.jpg"
 CUTOUT_PNG = CUTOUTS_DIR / "dafeiyu_beach_hero_cutout.png"
-LOCAL_JCOOKIE_MP4 = Path(
-    "/home/mcocdaa/.gemini/antigravity-cli/brain/41ad8e76-ac57-4779-8d42-6235758b0251/scratch/014_meimei_jcookie.mp4"
-)
+LOCAL_JCOOKIE_MP4 = Path.home() / ".contentflow" / "scratch" / "014_meimei_jcookie.mp4"
 BVID_JCOOKIE = "BV173GHzBEf3"
 
 OUT_MP4 = DELIV_DIR / "大肥鱼海滩度假美美桑内_final.mp4"

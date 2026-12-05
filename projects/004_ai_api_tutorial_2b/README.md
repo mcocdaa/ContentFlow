@@ -61,7 +61,7 @@
 
 ## 📦 中央数字资产库沉淀（`library/characters/yorha_2b/`）
 
-按照 ContentFlow 资产管理架构，所有 2B 教学资产已入库并登记至 [`library/registry.json`](file:///home/mcocdaa/AI_CODE/ContentFlow/library/registry.json)：
+按照 ContentFlow 资产管理架构，所有 2B 教学资产已入库并登记至 [`library/registry.json`](../../library/registry.json)：
 
 ```text
 library/characters/yorha_2b/

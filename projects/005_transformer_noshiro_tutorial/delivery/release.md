@@ -12,16 +12,16 @@
 
 ## 核心交付文件清单
 1. **1080P 超清成片 (已内嵌高对比度边框字幕)**:
-   - [能代教你大模型核心基石_Transformer原理解析_final.mp4](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/能代教你大模型核心基石_Transformer原理解析_final.mp4)
+   - `projects/005_transformer_noshiro_tutorial/delivery/能代教你大模型核心基石_Transformer原理解析_final.mp4`（本地渲染产物，不纳入仓库跟踪）
 2. **高保真独立原声音频 (MP3)**:
-   - [能代教你大模型核心基石_Transformer原理解析_shuangkuaisisi.mp3](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/能代教你大模型核心基石_Transformer原理解析_shuangkuaisisi.mp3)
+   - `projects/005_transformer_noshiro_tutorial/delivery/能代教你大模型核心基石_Transformer原理解析_shuangkuaisisi.mp3`（本地渲染产物，不纳入仓库跟踪）
 3. **独立中文字幕文件 (SRT)**:
-   - [能代教你大模型核心基石_Transformer原理解析_subtitle.srt](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/能代教你大模型核心基石_Transformer原理解析_subtitle.srt)
+   - [能代教你大模型核心基石_Transformer原理解析_subtitle.srt](能代教你大模型核心基石_Transformer原理解析_subtitle.srt)
 4. **16:9 横屏高清封面 (JPG)**:
-   - [能代教你大模型核心基石_Transformer原理解析_cover.jpg](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/能代教你大模型核心基石_Transformer原理解析_cover.jpg)
+   - [能代教你大模型核心基石_Transformer原理解析_cover.jpg](能代教你大模型核心基石_Transformer原理解析_cover.jpg)
 5. **全渠道发布图文脚本**:
-   - Bilibili: [bilibili.md](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/bilibili.md)
-   - 微信公众号: [wechat.md](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/wechat.md)
-   - 小红书: [xiaohongshu.md](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/xiaohongshu.md)
-   - 知乎: [zhihu.md](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/zhihu.md)
-   - V2EX: [v2ex.md](file:///home/mcocdaa/AI_CODE/ContentFlow/projects/transformer_noshiro_tutorial/delivery/v2ex.md)
+   - Bilibili: [bilibili.md](bilibili.md)
+   - 微信公众号: [wechat.md](wechat.md)
+   - 小红书: [xiaohongshu.md](xiaohongshu.md)
+   - 知乎: [zhihu.md](zhihu.md)
+   - V2EX: [v2ex.md](v2ex.md)

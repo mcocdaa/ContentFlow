@@ -13,21 +13,12 @@ ENV/
 output/
 staged_clips/
 temp_clips/
-seedance_raw/
-seedream_raw/
-Seedream-Images/
-Seedance-Videos/
 .cache/
 *.mp4
 *.mov
 *.mp3
 *.wav
 *.aac
-
-# Ignore vendor local storages and venvs if any leak through
-vendor/MoneyPrinterTurbo/storage/
-vendor/MoneyPrinterTurbo/.venv/
-vendor/MoneyPrinterTurbo/config.toml
 
 # Environment & credentials
 .env
@@ -38,9 +29,6 @@ vendor/MoneyPrinterTurbo/config.toml
 
 # Local vendor binaries
 vendor/bin/
-vendor/blender/
-vendor/ebsynth/
-vendor/ComfyUI/
 vendor/kling_cli/
 projects/*/delivery/staged_*/
 projects/*/delivery/bilibili_verify_receipt.json
@@ -65,6 +53,5 @@ dist/
 uv.lock
 *.srt
 *.timeline.json
-projects/agenteverywhereflow_rem/
 
 

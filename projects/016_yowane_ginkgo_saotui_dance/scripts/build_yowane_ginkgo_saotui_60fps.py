@@ -39,9 +39,7 @@ HERO_ANCHOR_IMG = ASSETS_DIR / "trio_ginkgo_cover_hero_16x9.jpg"
 CLEAN_BG_IMG = ASSETS_DIR / "yowane_ginkgo_clean_bg_16x9.jpg"
 CUTOUT_PNG = CUTOUTS_DIR / "yowane_ginkgo_hero_cutout.png"
 
-LOCAL_SAOTUI_MP4 = Path(
-    "/home/mcocdaa/.gemini/antigravity-cli/brain/39f8b9d2-5144-4147-abc6-0d24e37e1d80/scratch/saotui_1080_full.mp4"
-)
+LOCAL_SAOTUI_MP4 = Path.home() / ".contentflow" / "scratch" / "saotui_1080_full.mp4"
 BVID_SAOTUI = "BV1MA3gzHEsh"
 BVID_COMEDY_BGM = "BV1o4KwzPERi"
 
