@@ -4,7 +4,7 @@
 
 ## 用真实操作制作教程
 
-[便利店配音间](convenience_dub/index.html)首页可直接播放工作室自编的完整节目，也能换词试配，听一句话晚半秒说出口的效果。[法庭拟音台](gavel_foley/index.html)可单独盲听同一记落槌的两种录音，揭晓后查看录音出处。[现场试验与复盘](../../docs/LIVE_PROGRAM_TRIO_SHOW.md#小场试验--便利店配音间)
+[便利店配音间](convenience_dub/index.html)首页可直接播放工作室自编的完整节目，也能换词试配，听一句话晚半秒说出口的效果。[法庭拟音台](gavel_foley/index.html)可单独盲听同一记落槌的两种录音，揭晓后查看录音出处。新剧集的 60FPS 动效卡与投票尾卡统一优先复用共享运行库 [canvas_kit.js](canvas_kit.js)（内置 `clamp01`/`easeOutCubic`/`rrect`/`txt`/`mountMotionCard`/`renderVoteCard`，自动避让底部 `y=900..1080` 字幕安全区）。
 
 | 示例 | 可复用入口 | 如何核对画面与结果 |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ node scripts/render_motion_cards.cjs projects/024_ai_reverse_interview_human_bos
 
 如复用外部工具环境，可通过 `PLAYWRIGHT_MODULE` 指定已安装的 Playwright 模块，`CHROMIUM_PATH` 指定相应 Chromium 可执行文件。每次输出使用新文件名。导出帧率 60 fps，尺寸 1920×1080。
 
-025、026 的 `episode_spec.json` 给出了项目内画面输入、讲解音轨和最终 MP4 的路径。从仓库根目录核对清单，先生成讲解，再将网页导出到清单指定的画面路径，最后运行 `cli.py assemble-episode --spec <清单路径>`。本机配音、导出、装配和质量门禁串行，启动每项前检查可用内存至少 5000 MiB。[讲解生成器](../../scripts/narrate_motion_cards.py) · [025 装配清单](../../projects/025_whale_png_motion_lab/episode_spec.json) · [026 装配清单](../../projects/026_cover_crop_focus_lab/episode_spec.json)
+025、026 的 `episode_spec.json` 给出了项目内画面输入、讲解音轨和最终 MP4 的路径。从仓库根目录核对清单，先用 `cli.py render-voice` 编译配音与字幕，再将网页导出到清单指定的画面路径，最后运行 `cli.py assemble-episode --spec <清单路径>`。本机配音、导出、装配和质量门禁串行，启动每项前检查可用内存至少 5000 MiB。[025 装配清单](../../projects/025_whale_png_motion_lab/episode_spec.json) · [026 装配清单](../../projects/026_cover_crop_focus_lab/episode_spec.json)
 
 通用网页导出命令可在输出文件名后追加起帧和结束帧。例如 `0 1800` 覆盖第 0～1799 帧，下一段从 1800 起。两段均用全片帧号计算 `draw(t)`，分别产出无声视频。按帧号顺序拼接、核对总帧数后，再按清单一次装入完整音轨。[网页分段导出器](../../scripts/render_motion_cards.cjs)
 

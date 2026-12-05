@@ -7,7 +7,7 @@ import os
 import stat
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, List, Optional
 
 # Add project root to sys.path
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -1447,6 +1447,131 @@ def cmd_daily_ops(args: Any) -> int:
     return 0 if bool(report.get("ok", False)) else 1
 
 
+def _resolve_manifest_path(args: Any, default_rel: str) -> Optional[Path]:
+    raw_manifest = getattr(args, "manifest", None)
+    if raw_manifest:
+        return Path(str(raw_manifest)).expanduser()
+    raw_project = getattr(args, "project", None)
+    if not raw_project:
+        return None
+    proj_dir = resolve_project_dir(str(raw_project))
+    if not proj_dir.exists():
+        return None
+    return proj_dir / default_rel
+
+
+def cmd_lint_manifest(args: Any) -> int:
+    """Lints a project's prompt_manifest.json for sky-text aspect words, Zhipu 1301 triggers, and schema errors."""
+    from core.manifest_runner import lint_prompt_manifest
+
+    manifest_path = _resolve_manifest_path(args, "assets/prompt_manifest.json")
+    if not manifest_path or not manifest_path.exists():
+        print("[-] Manifest not found. Pass --manifest <path> or --project <id>.")
+        return 1
+
+    result = lint_prompt_manifest(manifest_path)
+    if bool(getattr(args, "json", False)):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        status = "PASS" if result.get("ok") else "FAIL"
+        print(
+            f"[{'+' if result.get('ok') else '-'}] lint-manifest [{status}] {result.get('project_id', manifest_path.name)} "
+            f"(keyframes={result.get('checked_keyframes', 0)}, i2v={result.get('checked_i2v', 0)}, "
+            f"errors={len(result.get('errors', []))}, warnings={len(result.get('warnings', []))})"
+        )
+        for err in result.get("errors", []):
+            print(f"  [ERROR] {err}")
+        for warn in result.get("warnings", []):
+            print(f"  [WARN]  {warn}")
+    return 0 if bool(result.get("ok", False)) else 1
+
+
+def cmd_render_manifest(args: Any) -> int:
+    """Executes declarative Zhipu keyframes or non-blocking batch I2V stages from prompt_manifest.json."""
+    from core.manifest_runner import pull_manifest_i2v, render_manifest_keyframes, submit_manifest_i2v
+
+    manifest_path = _resolve_manifest_path(args, "assets/prompt_manifest.json")
+    if not manifest_path or not manifest_path.exists():
+        print("[-] Manifest not found. Pass --manifest <path> or --project <id>.")
+        return 1
+
+    stage = str(getattr(args, "stage", "keyframes") or "keyframes").strip().lower()
+    dry_run = bool(getattr(args, "dry_run", False))
+    dotenv_path = CONTENTFLOW_ROOT / ".env"
+    api_key = _read_env_or_dotenv("ZHIPU_API_KEY", dotenv_path)
+    if not dry_run and (not api_key or api_key in _IMAGE_PLACEHOLDER_KEYS):
+        print("[-] ZHIPU_API_KEY is not configured (or is a placeholder). Set ZHIPU_API_KEY or pass --dry-run.")
+        return 1
+
+    raw_shots = getattr(args, "shots", None)
+    shot_ids: Optional[List[str]] = [str(s).strip() for s in raw_shots if str(s).strip()] if raw_shots else None
+    force = bool(getattr(args, "force", False))
+
+    try:
+        if stage == "keyframes":
+            result = render_manifest_keyframes(
+                manifest_path,
+                api_key=api_key,
+                dry_run=dry_run,
+                force=force,
+                keyframe_ids=shot_ids,
+            )
+        elif stage == "submit-i2v":
+            result = submit_manifest_i2v(
+                manifest_path,
+                api_key=api_key,
+                shot_ids=shot_ids,
+                dry_run=dry_run,
+                force=force,
+            )
+        elif stage == "pull-i2v":
+            result = pull_manifest_i2v(
+                manifest_path,
+                api_key=api_key,
+                shot_ids=shot_ids,
+                crop_badge=not bool(getattr(args, "no_crop", False)),
+                build_contact_sheet=not bool(getattr(args, "no_sheet", False)),
+                force=force,
+            )
+        else:
+            print(f"[-] Unsupported render-manifest stage: {stage}")
+            return 1
+    except Exception as exc:
+        msg = str(exc).replace(api_key, "<REDACTED>") if api_key else str(exc)
+        print(f"[-] render-manifest ({stage}) failed: {msg}")
+        return 1
+
+    if bool(getattr(args, "json", False)):
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if bool(result.get("ok", True)) else 1
+
+
+def cmd_render_voice(args: Any) -> int:
+    """Compiles shot-windowed episode dialogue JSON into 48kHz -14 LUFS master WAV + UTF-8 SRT."""
+    from core.voice_compiler import compile_episode_voice
+
+    manifest_path = _resolve_manifest_path(args, "assets/dialogue.json")
+    if not manifest_path or not manifest_path.exists():
+        print("[-] Dialogue manifest not found. Pass --manifest <path> or --project <id>.")
+        return 1
+
+    try:
+        result = compile_episode_voice(
+            manifest_path,
+            dry_run=bool(getattr(args, "dry_run", False)),
+            max_tempo_ratio=getattr(args, "max_tempo", None),
+            proxy=getattr(args, "proxy", None),
+        )
+    except Exception as exc:
+        print(f"[-] render-voice failed: {exc}")
+        return 1
+
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if bool(result.get("ok", True)) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ContentFlow: Universal Multi-Modal Content & Video Engine")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1580,8 +1705,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_dc.add_argument(
         "--style",
         default="auto",
-        choices=["auto", "tech_split", "vivid_scene"],
-        help="Cover visual style (default: auto selects vivid_scene for dance/meme projects)",
+        choices=["auto", "tech_split", "vivid_scene", "daylight_anchor"],
+        help="Cover visual style (default: auto honors brief.json cover_spec or selects vivid_scene)",
     )
     p_dc.set_defaults(func=cmd_design_cover)
 
@@ -1828,6 +1953,50 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _configure_daily_ops_parser(p_do)
     p_do.set_defaults(func=cmd_daily_ops)
+
+    # lint-manifest
+    p_lm = subparsers.add_parser(
+        "lint-manifest",
+        help="Pre-flight lint prompt_manifest.json for glm-image sky-text aspect words and Zhipu 1301 risks",
+    )
+    p_lm.add_argument("--manifest", default=None, help="Explicit path to prompt_manifest.json")
+    p_lm.add_argument("--project", default=None, help="Project ID/name (resolves assets/prompt_manifest.json)")
+    p_lm.add_argument("--json", action="store_true", help="Output structured JSON lint report to stdout")
+    p_lm.set_defaults(func=cmd_lint_manifest)
+
+    # render-manifest
+    p_rm = subparsers.add_parser(
+        "render-manifest",
+        help="Run declarative Zhipu keyframe / batch I2V stages (lint -> render -> pull/crop/audit sheet)",
+    )
+    p_rm.add_argument("--manifest", default=None, help="Explicit path to prompt_manifest.json")
+    p_rm.add_argument("--project", default=None, help="Project ID/name (resolves assets/prompt_manifest.json)")
+    p_rm.add_argument(
+        "--stage",
+        default="keyframes",
+        choices=["keyframes", "submit-i2v", "pull-i2v"],
+        help="Pipeline stage to execute (default: keyframes)",
+    )
+    p_rm.add_argument("--shots", nargs="+", default=None, help="Optional subset of keyframe/shot IDs")
+    p_rm.add_argument("--dry-run", action="store_true", help="Validate and estimate cost without cloud calls")
+    p_rm.add_argument("--force", action="store_true", help="Regenerate/resubmit even if outputs already exist")
+    p_rm.add_argument("--no-crop", action="store_true", help="Skip proportional badge crop on pull-i2v")
+    p_rm.add_argument("--no-sheet", action="store_true", help="Skip audit contact sheet on pull-i2v")
+    p_rm.add_argument("--json", action="store_true", help="Output structured JSON result to stdout")
+    p_rm.set_defaults(func=cmd_render_manifest)
+
+    # render-voice
+    p_rv = subparsers.add_parser(
+        "render-voice",
+        help="Compile declarative shot-windowed dialogue JSON into 48kHz -14 LUFS master WAV and UTF-8 SRT",
+    )
+    p_rv.add_argument("--manifest", default=None, help="Explicit path to dialogue JSON manifest")
+    p_rv.add_argument("--project", default=None, help="Project ID/name (resolves assets/dialogue.json)")
+    p_rv.add_argument("--dry-run", action="store_true", help="Validate dialogue manifest without synthesizing")
+    p_rv.add_argument("--max-tempo", type=float, default=None, help="Max WSOLA atempo ratio (default: 1.18)")
+    p_rv.add_argument("--proxy", default=None, help="Optional HTTP proxy URL for Edge-TTS")
+    p_rv.add_argument("--json", action="store_true", help="Output structured JSON result to stdout")
+    p_rv.set_defaults(func=cmd_render_voice)
 
     return parser
 

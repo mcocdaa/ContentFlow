@@ -25,7 +25,7 @@
 - **100-Point Objective Quality Gate & 9:16 Vertical Exporter**: `core/quality_gate.py` enforces duration (`>=60s`), `1080p60 bt709` spec, loudness, cover luminance (`dark <20%`), novelty, and `GB 45438-2025` compliance; `core/vertical_exporter.py` converts mastered episodes into `1080×1920 @ 60fps` vertical promo clips.
 - **End-to-End Bilibili Growth Ops & Trial Evaluation**: Built-in small-account dark-horse radar (`breakout-radar`), `upper.top` pin verifier (`sync-pins`), Space Series / Official Season sync (`sync-collections`), T+24h/72h free-trial evaluator (`evaluate-trials`), and unified safe-by-default daily ops (`daily-ops`).
 - **Compliance & Zero-PII by Design**: Enforces `GB 45438-2025` AIGC declarations, Bilibili native AI disclosure (`含AI生成内容`), open-source CJK typography (`Noto Sans CJK SC`), zero `@user` spam, and `0700`/`0600` credential isolation under `~/.contentflow/accounts/` with redacted telemetry snapshots and submission receipts.
-- **Pluggable `StudioPack` & Canonical HTTP API**: Keeps the open-source engine cleanly decoupled from channel-specific persona packs (`core/studio_pack.py`), alongside a zero-dependency standard-library Studio WebUI & HTTP JSON API (`cli.py serve`).
+- **Declarative Building Blocks & `StudioPack` Isolation**: Declarative `prompt_manifest.json` linter/runner (`lint-manifest` / `render-manifest`), shot-windowed voice/SRT/BGM compiler (`render-voice`), declarative `daylight_anchor` cover spec, shared `library/motion_cards/canvas_kit.js`, and pluggable `StudioPack` (`core/studio_pack.py`) decoupling engine code from channel-specific persona configs.
 
 ---
 
@@ -46,14 +46,15 @@ python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
 # 2. Fetch a 48kHz stereo BGM slice with auto-generated Credits attribution
 ./.venv/bin/python cli.py fetch-bgm --query "无版权 轻快 BGM" --limit 8
 
-# 3. Generate a Zhipu keyframe anchor and strip the corner AI badge (use --dry-run to estimate CNY cost)
-./.venv/bin/python cli.py generate-image --model glm-image --size 1728x960 \
-  --prompt "阳光明亮的现代校园天台动画场景" --normalize-1080p --clean-badge --output anchor.png
+# 3. Pre-flight lint and execute declarative Zhipu keyframes/I2V (or single-image generate-image)
+./.venv/bin/python cli.py lint-manifest --project <project_id>
+./.venv/bin/python cli.py render-manifest --project <project_id> --stage keyframes --dry-run
+./.venv/bin/python cli.py render-voice --project <project_id> --dry-run
 
 # 4. Assemble multi-act AI clips + 60FPS HTML5 Canvas renders into 1080p60 bt709 (-14 LUFS)
 ./.venv/bin/python cli.py assemble-episode --spec projects/<project_id>/episode_spec.json
 
-# 5. Render 16:9 + 4:3 high-CTR covers and run the 100-point Quality Gate (default threshold: 90, saves output/quality_check.json)
+# 5. Render 16:9 + 4:3 high-CTR covers (daylight_anchor / vivid_scene / tech_split) and run the 100-point Quality Gate
 ./.venv/bin/python cli.py design-cover --project <project_id> --style auto
 ./.venv/bin/python cli.py quality-check --project <project_id>
 
@@ -87,37 +88,20 @@ For official Creator Center scheduled submission (`official_web_submit.cjs`), to
 
 ---
 
-## 🤖 Studio WebUI & Canonical HTTP API
-
-Launch the zero-dependency standard-library WebUI and `/api/v1/*` JSON server:
-
-```bash
-./.venv/bin/python cli.py serve --port 8090
-```
-
-| Endpoint | Method | Description |
-| :--- | :--- | :--- |
-| `/api/v1/health` | `GET` | Service liveness & version check |
-| `/api/v1/status` | `GET` | Workspace readiness & configured provider status |
-| `/api/v1/library/characters` | `GET` / `POST` | List or register reusable character assets & poses |
-| `/api/v1/projects` | `GET` / `POST` | List project workspaces or initialize a new project |
-| `/api/v1/projects/{name}/reuse-asset` | `POST` | Copy a registered character asset from `library/` into a project |
-| `/api/v1/format-html` | `POST` | Render Markdown/script notes into XSS-safe inline-CSS HTML |
-
----
-
 ## 📁 Project Structure
 
 ```text
 ContentFlow/
 ├── AGENTS.md                        # Always-loaded workspace rules & attention chain
-├── cli.py                           # Unified CLI (fetch-bgm, generate-image, assemble-episode, quality-check, export-vertical, breakout-radar, sync-pins, sync-collections, evaluate-trials, daily-ops, publish, serve)
+├── cli.py                           # Unified CLI (lint-manifest, render-manifest, render-voice, fetch-bgm, generate-image, assemble-episode, design-cover, quality-check, export-vertical, breakout-radar, sync-pins, sync-collections, evaluate-trials, daily-ops, publish)
 ├── config/                          # Channel specs, voice presets, and global paths
 ├── core/
+│   ├── manifest_runner.py           # Declarative Zhipu prompt linter, keyframe/I2V batch runner & badge cropper
+│   ├── voice_compiler.py            # Declarative shot-windowed TTS, pitch-safe WSOLA atempo, SRT & -14 LUFS mixer
 │   ├── cheap_video_providers.py     # Zhipu BigModel (glm-image / cogvideox-3 / flash), DashScope Wanx & Vidu adapters
 │   ├── video_api_router.py          # Tiered cloud video routing (Kling flagship CLI & multi-provider backends)
 │   ├── episode_assembler.py         # O(1) two-frame sliding-window 60FPS optical-flow assembler & -14 LUFS mastering
-│   ├── cover_designer.py            # High-luminance 16:9 vivid_scene / tech_split & 4:3 safe-crop cover engine
+│   ├── cover_designer.py            # High-luminance 16:9 daylight_anchor / vivid_scene / tech_split & 4:3 cover engine
 │   ├── quality_gate.py              # 100-point objective VideoQualityGate (tech, audio, visual, cover, compliance)
 │   ├── vertical_exporter.py         # Data-driven 9:16 (1080x1920 @ 60fps) vertical promo exporter
 │   ├── bgm_hunter.py                # Bilibili WBI BGM hunter, 48kHz slice extractor & pitch-safe WSOLA mixer
@@ -128,12 +112,11 @@ ContentFlow/
 │   ├── publisher.py                 # Bilibili publisher, native AI disclosure, pin sync & PII redaction
 │   ├── analytics.py                 # Paginated Bilibili creator telemetry & redacted snapshot exporter
 │   ├── auth_vault.py                # 0600-permissioned local session vault (~/.contentflow/) & QR login
-│   ├── studio_pack.py               # Pluggable open-source / private channel persona & config loader
-│   └── server.py                    # Zero-dependency Studio WebUI & Canonical HTTP JSON API
+│   └── studio_pack.py               # Pluggable open-source / private channel persona & config loader
 ├── scripts/                         # HTML5 Canvas exporter (render_motion_cards.cjs) & flock daily-ops wrapper
 ├── .agents/skills/                  # Domain SOPs (bilibili-viral-studio, viral-meme-innovation, bilibili-breakout-radar)
 ├── docs/EVOLUTION_BACKLOG.md        # Living studio report, verified baseline & prioritized active queue
-├── library/                         # Reusable characters, HTML5 motion_cards, collections manifest & audience notes
+├── library/                         # Reusable characters, canvas_kit.js, collections manifest & audience notes
 └── tests/                           # Offline Pytest unit & integration test suite
 ```
 

@@ -47,20 +47,15 @@
   - `12-11 / 12-13 18:30`：`Ep034`《零元修仙》T+24h / T+72h。
 - [ ] **12-13 统一判分与残酷剪枝**：运行 `cli.py evaluate-trials --tier all` 与 `cli.py daily-ops`，淘汰未达 L1 线且无自然评论起色的 IP；仅保留 **1–2 个胜出系列**回归 **`1` 集/日** 专注节奏，并强制执行 **“续集滞后于 Ep1 观众投票”** 机制（解冻前禁止生产 `Ep044–046 / 050`）。
 
-### P1 · Wave 1 收口（工程护栏 `K32` + 知识真相 `K33`）
+### P1 · Wave 1 & Wave 2 架构减法与声明式基建（已全部完工归档 `archive/pre-wave2-cleanup`）
 
-- [x] **`K33` 知识与文档收口**：`EVOLUTION_BACKLOG.md` 转为本动态战报、`AGENTS.md` 压缩为高信噪比常驻入口、`README*.md` 与 3 份 Skills 去重校准并删除过时 `market_research_7day_plan.md`。
-- [ ] **`K32` 工程护栏合入验证**：合并单幕 `max_duration_sec` 裁剪 + `-shortest` 零崩溃、`quality_gate` 标题钩子对齐、`vertical_exporter` 千分位逗号修复、`auth status` 零 PII 脱敏、`quality-check` 默认 `90.0` 自动落盘 `output/quality_check.json`、`official_web_submit.cjs` 投前门禁与 `schedule_after_queue.py` 话题标签回读镜像、`scripts/run_daily_ops_cron.sh`。
+- [x] **Wave 1（`K32` + `K33`）**：回收 `~4.4 GiB` 死体积、结构化 `.gitignore`、6 项机器防呆（`EpisodeAssembler` 单幕截断与 `-shortest` 断管保护、`quality-check` 默认 `90.0` 落盘与投前门禁、移除 `【】` 假阳性扣分、`vertical_exporter` 千分位保护、`auth status` PII 脱敏、`scripts/run_daily_ops_cron.sh`）及活文档/Skills 收口。
+- [x] **Wave 2A 存量减法**：打安全归档 tag `archive/pre-wave2-cleanup` 后净删 **`22,633` 行**休眠/死代码（`core/live_studio/`、`server.py`、`studio_renderer.py`、`seed_tts.py`、v1 残余模块与 10 个废弃 CLI 命令，并移除 `MoneyPrinterTurbo` / `blender_mmd_tools` 死子模块）。
+- [x] **Wave 2B/2C 声明式积木**：落地 `core/manifest_runner.py`（`cli.py lint-manifest` / `render-manifest`）、`core/voice_compiler.py`（`cli.py render-voice`）、`library/motion_cards/canvas_kit.js` 与 `CoverDesigner` 声明式 `daylight_anchor` 样式（`cli.py design-cover --style daylight_anchor`），终结今后每集复制 `500+` 行胶水脚本。
 
-### P1 · Wave 2 代码减法与声明式基建（Koala：先抽象消除重复，再删除负资产）
+### P2 · 后续增量微调（12-13 实盘验证之后按需推进）
 
-> 当前 `projects/*/scripts/` 与 `design/` 逐期复制代码已超 `core/` 主体。Wave 2 目标是用 **4 个声明式原子积木** 替代逐期复制脚本，并清理休眠/废弃子系统，使总代码量净减少：
-
-- [ ] **`cli.py render-manifest` / `lint-manifest`**：以声明式 `prompt_manifest.json` 统一驱动智谱生图、批量图生视频、等比视频去角标、抽帧联系表，并内置前置检查自动拦阻 `glm-image` 画幅词（如 `Ep044–046` 残留的 `十六比九`/`四比三`）与智谱 `1301` 风险词。
-- [ ] **`cli.py render-voice --manifest dialogue.json`**：统一分镜窗口配音、保音高 `atempo <= 1.18x` 校验、SRT 生成与侧链 BGM 混音，彻底取代逐期复制的 `synth_ep*_voice.py`。
-- [ ] **`CoverDesigner` 声明式 `daylight_anchor` 样式**：由 `brief.json.cover_spec` 驱动位移、描边、4:3 裁切与去角标，彻底取代逐期复制的 `render_ep*_covers.py`。
-- [ ] **`library/motion_cards/canvas_kit.js`**：抽离共享 `1920×1080` Canvas 原语（`clamp01`/`easeOutCubic`/`rrect`/`txt`/`window.motionCards`）与数据驱动投票卡模板，大幅削减 60+ 份重复 HTML 样板。
-- [ ] **存量代码减法与 CLI 统一**：剥离或归档长期休眠的 `core/live_studio/` 及废弃 v1 模块（如 `studio_renderer`、`seed_tts`、过期 Ark/Seedance 分支、重复的 PII 清洗与 WBI 签名层），收敛 `cli.py` 参数命名并统一全命令 `--json` 契约。
+- [ ] **收敛 `core/` 重复底层工具**：将分散的 PII 清洗、`.env` 读取与 WBI 签名收束为单一共享工具模块，并统一剩余 CLI 命令的 `--json` / `--analytics` / `--save` 参数风格。
 
 ---
 

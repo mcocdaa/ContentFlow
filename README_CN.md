@@ -25,7 +25,7 @@
 - **100 分制客观质量门禁与 9:16 竖屏导出**：`core/quality_gate.py` 自动验收成片时长（`>=60s`）、编码流规范、响度、封面暗部占比（`<20%`）、防重与 `GB 45438-2025` 合规声明；`core/vertical_exporter.py` 一键将横屏正片转制为 `1080×1920 @ 60fps` 站外引流竖屏切片。
 - **B 站数据雷达与增长运营闭环**：内置小号黑马雷达（`breakout-radar`）、真实 `upper.top` 置顶核验（`sync-pins`）、空间视频列表/官方合集同步（`sync-collections`）、T+24h/72h 免费试播赛马评估（`evaluate-trials`）及默认安全只读的一键日常巡检（`daily-ops`）。
 - **零 PII 与 AIGC 合规内建**：遵循 `GB 45438-2025` 生成合成标识与 B 站原生 AI 声明（`含AI生成内容`）、全开源字体 `Noto Sans CJK SC`、严禁群发 `@用户`；登录凭据隔离在仓库外 `~/.contentflow/accounts/`（`0700` 目录 / `0600` 文件），遥测快照与投稿回执自动脱敏账号标识。
-- **可插拔 `StudioPack` 与零依赖 Canonical HTTP API**：通过 `core/studio_pack.py` 将开源核心与私有人设配置解耦，并提供纯 Python 标准库驱动的 Studio WebUI 与统一 HTTP JSON 接口（`cli.py serve`）。
+- **声明式出片积木与 `StudioPack` 解耦**：内置声明式 `prompt_manifest.json` 预检/生图/批量视频执行器（`lint-manifest` / `render-manifest`）、分镜窗口配音与 SRT 编译器（`render-voice`）、`daylight_anchor` 声明式封面、共享 `library/motion_cards/canvas_kit.js` 与 `core/studio_pack.py` 私有配置隔离。
 
 ---
 
@@ -46,14 +46,15 @@ python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
 # 2. 检索并提取 48kHz 立体声伴奏切片（自动附带借物表致谢）
 ./.venv/bin/python cli.py fetch-bgm --query "无版权 轻快 BGM" --limit 8
 
-# 3. 调用智谱生成关键帧锚点并自动去除右下角 AI 角标（加 --dry-run 可先估价）
-./.venv/bin/python cli.py generate-image --model glm-image --size 1728x960 \
-  --prompt "阳光明亮的现代校园天台动画场景" --normalize-1080p --clean-badge --output anchor.png
+# 3. 声明式预检并驱动智谱关键帧/批量 I2V 与分镜配音编译（均支持 --dry-run）
+./.venv/bin/python cli.py lint-manifest --project <project_id>
+./.venv/bin/python cli.py render-manifest --project <project_id> --stage keyframes --dry-run
+./.venv/bin/python cli.py render-voice --project <project_id> --dry-run
 
 # 4. 将 AI 镜头与 60FPS HTML5 Canvas 动效装配为 1080P60 bt709（-14 LUFS）母版
 ./.venv/bin/python cli.py assemble-episode --spec projects/<project_id>/episode_spec.json
 
-# 5. 生成 16:9 / 4:3 高明度封面并跑 100 分制门禁（默认阈值 90，自动落盘 output/quality_check.json）
+# 5. 生成 16:9 / 4:3 高明度封面（daylight_anchor / vivid_scene / tech_split）并跑 100 分制门禁
 ./.venv/bin/python cli.py design-cover --project <project_id> --style auto
 ./.venv/bin/python cli.py quality-check --project <project_id>
 
@@ -87,37 +88,20 @@ python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
 
 ---
 
-## 🤖 Studio WebUI 与统一 HTTP API
-
-启动零外部框架依赖的 Studio WebUI 与 `/api/v1/*` JSON 接口服务：
-
-```bash
-./.venv/bin/python cli.py serve --port 8090
-```
-
-| 接口路径 | 方法 | 功能说明 |
-| :--- | :--- | :--- |
-| `/api/v1/health` | `GET` | 服务存活与版本健康检查 |
-| `/api/v1/status` | `GET` | 查询工作区就绪度与外部引擎配置状态 |
-| `/api/v1/library/characters` | `GET` / `POST` | 查询或注册中央角色与姿态资产 |
-| `/api/v1/projects` | `GET` / `POST` | 列出项目工作区或初始化新项目 |
-| `/api/v1/projects/{name}/reuse-asset` | `POST` | 将 `library/` 中已登记资产复用到目标项目 |
-| `/api/v1/format-html` | `POST` | 将 Markdown/脚本转换为防 XSS 的全内联 CSS HTML |
-
----
-
 ## 📁 目录结构
 
 ```text
 ContentFlow/
 ├── AGENTS.md                        # 常驻工作区准则与知识指针链入口
-├── cli.py                           # 统一命令行入口（fetch-bgm, generate-image, assemble-episode, quality-check, export-vertical, breakout-radar, sync-pins, sync-collections, evaluate-trials, daily-ops, publish, serve）
+├── cli.py                           # 统一命令行入口（lint-manifest, render-manifest, render-voice, fetch-bgm, generate-image, assemble-episode, design-cover, quality-check, export-vertical, breakout-radar, sync-pins, sync-collections, evaluate-trials, daily-ops, publish）
 ├── config/                          # 渠道规格、音色预设与全局路径配置
 ├── core/
+│   ├── manifest_runner.py           # 声明式智谱提示词预检、关键帧/批量 I2V 与等比去角标执行器
+│   ├── voice_compiler.py            # 声明式分镜窗口配音、保音高 WSOLA、SRT 与 -14 LUFS 混音编译器
 │   ├── cheap_video_providers.py     # 智谱 BigModel（glm-image / cogvideox-3 / flash）、通义万相与 Vidu 适配器
 │   ├── video_api_router.py          # 分层云端视频路由器（可灵旗舰 CLI 与多引擎后端）
 │   ├── episode_assembler.py         # O(1) 两帧滑窗 60FPS 光流装配与 -14 LUFS 母带混音引擎
-│   ├── cover_designer.py            # 16:9 高明度 vivid_scene / tech_split 与 4:3 安全区封面引擎
+│   ├── cover_designer.py            # 16:9 高明度 daylight_anchor / vivid_scene / tech_split 与 4:3 封面引擎
 │   ├── quality_gate.py              # 100 分制客观质量门禁（技术、音频、视觉、封面、合规防重）
 │   ├── vertical_exporter.py         # 数据驱动 9:16（1080x1920 @ 60fps）站外引流竖屏引擎
 │   ├── bgm_hunter.py                # B 站 WBI 热门伴奏检索、48kHz 切片与保音高 WSOLA 混音器
@@ -128,12 +112,11 @@ ContentFlow/
 │   ├── publisher.py                 # B 站投稿器、原生 AI 声明、置顶同步与 PII 脱敏
 │   ├── analytics.py                 # 自动翻页 B 站创作中心遥测与脱敏快照导出器
 │   ├── auth_vault.py                # 0600 权限本地会话保险箱（~/.contentflow/）与扫码登录
-│   ├── studio_pack.py               # 开源引擎与私有人设配置解耦加载器
-│   └── server.py                    # 零依赖 Studio WebUI 与统一 HTTP JSON API 服务端
+│   └── studio_pack.py               # 开源引擎与私有人设配置解耦加载器
 ├── scripts/                         # HTML5 Canvas 导出器（render_motion_cards.cjs）与 flock 日巡封装
 ├── .agents/skills/                  # 领域 SOP 技能库（bilibili-viral-studio, viral-meme-innovation, bilibili-breakout-radar）
 ├── docs/EVOLUTION_BACKLOG.md        # 动态工作室战报、已核实基线与活跃待办队列
-├── library/                         # 角色资产库、HTML5 动效卡、合集清单与观众研究
+├── library/                         # 角色资产库、canvas_kit.js、合集清单与观众研究
 └── tests/                           # 离线 Pytest 单元与集成测试套件
 ```
 

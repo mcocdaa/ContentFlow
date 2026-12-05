@@ -24,9 +24,10 @@
 
 - **素材与制片**：
   - `cli.py fetch-bgm`（48kHz 立体声伴奏与借物表行）、`cli.py generate-image`（K26/K27 智谱生图 + `--clean-badge` 去角标）；
+  - `cli.py lint-manifest` / `cli.py render-manifest`（Wave 2 声明式智谱关键帧/批量 I2V/画幅词与 `1301` 预检/等比去角标一条龙）、`cli.py render-voice`（声明式分镜窗口配音 + 保音高 WSOLA + `-14 LUFS` 混音与 SRT）；
   - `cli.py assemble-episode`（`O(1)` 两帧滑窗 60FPS 流式装配 + K32 单幕 `max_duration_sec` 精准截帧 + `-14 LUFS`）；
-  - `cli.py design-cover`（高明度 `vivid_scene` / `tech_split` 双比例封面）、`cli.py quality-check`（K32 默认阈值 `90.0` 并自动落盘 `output/quality_check.json`）；
-  - `cli.py export-vertical`（K25/K27/K32 一键输出 9:16 `1080×1920 @ 60fps` 站外引流竖屏切片）。
+  - `cli.py design-cover`（高明度 `daylight_anchor` / `vivid_scene` / `tech_split` 声明式双比例封面）、`cli.py quality-check`（K32 默认阈值 `90.0` 并自动落盘 `output/quality_check.json`）；
+  - `cli.py export-vertical`（K25/K27/K32 一键输出 9:16 `1080×1920 @ 60fps` 站外引流竖屏切片）；共享 Canvas 动效库 `library/motion_cards/canvas_kit.js`。
 - **调研、运营与投递**：
   - `cli.py breakout-radar`（K24 `--preset anime_short --max-age-days`）、`cli.py benchmark`、`cli.py evaluate-trials`（K28 T+24h/T+72h L1/L2 试播判分）；
   - `cli.py sync-pins`（K24 真实 `upper.top` 置顶核验）、`cli.py sync-collections`（K29 空间视频列表/官方合集同步）、`cli.py daily-ops`（K30/K31 一键日巡，定时经 K32 `scripts/run_daily_ops_cron.sh`）；
